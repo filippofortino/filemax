@@ -183,9 +183,15 @@ function DropRow({ drop }: { drop: Drop }) {
                             onClick={copy}
                         >
                             <HugeiconsIcon
+                                key={copied ? 'copied' : 'copy'}
                                 icon={copied ? Tick02Icon : Copy01Icon}
                                 size={16}
                                 aria-hidden="true"
+                                className={
+                                    copied
+                                        ? 'transition-[opacity,scale,filter] duration-150 ease-out starting:opacity-0 starting:blur-[2px] motion-safe:starting:scale-90'
+                                        : undefined
+                                }
                             />
                             {copied ? 'Copied' : 'Copy link'}
                         </Button>

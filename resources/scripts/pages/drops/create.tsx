@@ -181,7 +181,7 @@ export default function CreateDrop() {
                 <main className="flex flex-1 items-center justify-center bg-muted px-5 py-6 md:p-10">
                     <section
                         key="ready"
-                        className="flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-background px-5 py-7 transition-[opacity,translate] duration-300 ease-out md:p-10 starting:opacity-0 motion-safe:starting:translate-y-2"
+                        className="flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-background px-5 py-7 transition-opacity duration-300 ease-out md:p-10 starting:opacity-0"
                     >
                         <div className="flex flex-col items-center gap-3.5 text-center">
                             <span className="inline-flex size-18 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-[opacity,scale] [transition-delay:80ms] duration-300 ease-out starting:opacity-0 motion-safe:starting:scale-90">

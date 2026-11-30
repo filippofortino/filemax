@@ -56,6 +56,41 @@ Each plan was prepared by a separate subagent and independently reviewed.
 
 **Remaining manual verification:** Screen-reader speech, native OS file-picker interaction, native cancellation-dialog interaction and real session recovery across tabs. Earlier full-repository formatting warnings concern five unchanged configuration files; resource checks are clean. References in older documents to missing 018 or 022 do not create extra dependencies.
 
+## Second animation audit — 2026-11-30
+
+An `improve-animations` audit at commit `3dccb41`, run straight after a `remove-animations` pass. That pass is uncommitted: it switched the toggle from `transition-all` to `transition-colors`, removed the badge transition, dropped the success-card slide and set the zip ring to 250ms. Commit it before running these plans, or plans 026 and 027 will see drift.
+
+The motion is in good shape. Easing comes from one shared token, enter and exit motion uses interruptible transitions, reduced motion keeps fades, and no keyboard-triggered UI animates. What's left is polish and one missed moment.
+
+| # | Plan | Severity | Status |
+|---|---|---|---|
+| 026 | [Make the zip progress ring move continuously](026-zip-progress-ring-linear.md) | LOW | DONE |
+| 027 | [Give the view switcher and breadcrumbs the house hover timing](027-color-transition-timing.md) | LOW | DONE |
+| 028 | [Ease out the Grinch when he ducks away](028-grinch-exit-ease-out.md) | LOW | DONE |
+| 029 | [Let the recipient details panel open with its chevron](029-recipient-panel-height.md) | LOW | DONE |
+
+**Order:** 026 → 027 → 028 → 029. Each touches a different file, so there are no dependencies and they can run in parallel.
+
+**Considered and left alone:** the folder tree opens instantly on purpose, because it can be long and people browse it often. The welcome-step dots animate `width`, but there are only three tiny elements on a page people see once. Snow, lights and the candy-cane progress stripes are the documented seasonal feature, and Grinch Mode turns them off.
+
+## Animation opportunities — 2026-11-30
+
+These come from a `find-animation-opportunities` sweep at commit `3dccb41`. Only two places cleared the bar.
+
+| # | Plan | Severity | Status |
+|---|---|---|---|
+| 030 | [Let the secret come into focus when it's revealed](030-secret-reveal.md) | LOW | DONE |
+| 031 | [Give every copy button the same tick animation](031-copy-icon-confirmation.md) | LOW | DONE |
+
+**Order:** 030 → 031. Both edit `resources/scripts/pages/shared/secret.tsx`, in different elements (the secret text and the Copy secret icon), so run them one after the other, not in parallel.
+
+**Rejected, don't re-propose:**
+- **Upload rows:** animating rows as they're added or removed. The list can hold hundreds of files people are reading.
+- **Form errors:** fading in error messages. Errors must appear immediately.
+- **Wrong password or key:** a shake. The error text already says what went wrong.
+- **Deletes:** hold-to-confirm. Deletes already confirm in a dialog.
+- **Navigation:** tab and view switching and moving between lightbox images. These are used too often, or from the keyboard.
+
 ## Earlier animation audit
 
 These plans come from an `improve-animations` audit at commit `fb24325`. Each plan is self-contained: hand one file to any agent, or run `improve-animations execute plans/<file>`.
