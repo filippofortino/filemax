@@ -424,7 +424,7 @@ export default function SharedSecretPage({
                             <div
                                 id="secret-body"
                                 translate="no"
-                                className="rounded-lg bg-muted px-4 py-3 font-mono text-base leading-relaxed wrap-anywhere whitespace-pre-wrap"
+                                className="rounded-lg bg-muted px-4 py-3 font-mono text-base leading-relaxed wrap-anywhere whitespace-pre-wrap transition-[opacity,filter] duration-300 ease-out starting:opacity-0 starting:blur-[4px]"
                             >
                                 {opened.text}
                             </div>
@@ -440,6 +440,11 @@ export default function SharedSecretPage({
                                         size={20}
                                         strokeWidth={2}
                                         aria-hidden="true"
+                                        className={
+                                            copied
+                                                ? 'transition-[opacity,scale,filter] duration-150 ease-out starting:opacity-0 starting:blur-[2px] motion-safe:starting:scale-90'
+                                                : undefined
+                                        }
                                     />
                                     {copied ? 'Copied' : 'Copy secret'}
                                 </Button>

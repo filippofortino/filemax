@@ -338,84 +338,91 @@ export function People({
                                     aria-hidden="true"
                                 />
                             </CollapsibleTrigger>
-                            <CollapsibleContent className="flex flex-col gap-2.5 pb-4 pl-12">
-                                <p className="text-sm text-muted-foreground">
-                                    {[
-                                        person.name && person.email,
-                                        person.sent_at &&
-                                            `${person.name ? 'Also sent' : 'Sent'} by email ${dateTime(person.sent_at)}`,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                                {person.activity.length > 0 ? (
-                                    <ul className="flex flex-col gap-2">
-                                        {person.activity.map((activity) => (
-                                            <li
-                                                key={`${activity.kind}:${activity.file_id ?? activity.folder ?? ''}`}
-                                                className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm"
-                                            >
-                                                <HugeiconsIcon
-                                                    icon={icon(activity)}
-                                                    size={16}
-                                                    className="shrink-0 text-muted-foreground"
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="min-w-0 flex-1 wrap-anywhere">
-                                                    {label(activity)}
-                                                </span>
-                                                <span className="shrink-0 text-muted-foreground tabular-nums">
-                                                    {when(activity.last_at)}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <>
-                                        <p className="text-sm text-muted-foreground">
-                                            Nothing yet: opening the email alone
-                                            doesn’t count.
-                                        </p>
-                                        {canSend && (
-                                            <Form
-                                                action={sendByEmail(
-                                                    transfer.id,
-                                                )}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                                className="flex flex-col gap-2"
-                                            >
-                                                {({ errors, processing }) => (
-                                                    <>
-                                                        <input
-                                                            type="hidden"
-                                                            name="emails[]"
-                                                            value={person.email}
-                                                        />
-                                                        <Button
-                                                            type="submit"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="self-start"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                            aria-label={`Send the email to ${person.email} again`}
-                                                        >
-                                                            Send again
-                                                        </Button>
-                                                        <ErrorMessage>
-                                                            {Object.values(
-                                                                errors,
-                                                            ).join(' ')}
-                                                        </ErrorMessage>
-                                                    </>
-                                                )}
-                                            </Form>
-                                        )}
-                                    </>
-                                )}
+                            <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0">
+                                <div className="flex flex-col gap-2.5 pb-4 pl-12">
+                                    <p className="text-sm text-muted-foreground">
+                                        {[
+                                            person.name && person.email,
+                                            person.sent_at &&
+                                                `${person.name ? 'Also sent' : 'Sent'} by email ${dateTime(person.sent_at)}`,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </p>
+                                    {person.activity.length > 0 ? (
+                                        <ul className="flex flex-col gap-2">
+                                            {person.activity.map((activity) => (
+                                                <li
+                                                    key={`${activity.kind}:${activity.file_id ?? activity.folder ?? ''}`}
+                                                    className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm"
+                                                >
+                                                    <HugeiconsIcon
+                                                        icon={icon(activity)}
+                                                        size={16}
+                                                        className="shrink-0 text-muted-foreground"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="min-w-0 flex-1 wrap-anywhere">
+                                                        {label(activity)}
+                                                    </span>
+                                                    <span className="shrink-0 text-muted-foreground tabular-nums">
+                                                        {when(activity.last_at)}
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <>
+                                            <p className="text-sm text-muted-foreground">
+                                                Nothing yet: opening the email
+                                                alone doesn’t count.
+                                            </p>
+                                            {canSend && (
+                                                <Form
+                                                    action={sendByEmail(
+                                                        transfer.id,
+                                                    )}
+                                                    options={{
+                                                        preserveScroll: true,
+                                                    }}
+                                                    className="flex flex-col gap-2"
+                                                >
+                                                    {({
+                                                        errors,
+                                                        processing,
+                                                    }) => (
+                                                        <>
+                                                            <input
+                                                                type="hidden"
+                                                                name="emails[]"
+                                                                value={
+                                                                    person.email
+                                                                }
+                                                            />
+                                                            <Button
+                                                                type="submit"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="self-start"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                aria-label={`Send the email to ${person.email} again`}
+                                                            >
+                                                                Send again
+                                                            </Button>
+                                                            <ErrorMessage>
+                                                                {Object.values(
+                                                                    errors,
+                                                                ).join(' ')}
+                                                            </ErrorMessage>
+                                                        </>
+                                                    )}
+                                                </Form>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
                             </CollapsibleContent>
                         </Collapsible>
                     ))}

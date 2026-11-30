@@ -478,7 +478,7 @@ export function ChristmasSettings() {
                         width={88}
                         height={66}
                         className={cn(
-                            'block size-full translate-y-full transition-transform duration-250 ease-in',
+                            'block size-full translate-y-full transition-transform duration-250 ease-out',
                             grinch &&
                                 'translate-y-0 delay-1100 duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
                         )}
