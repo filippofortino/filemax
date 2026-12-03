@@ -25,20 +25,6 @@ function createToken(User $user, array $overrides = []): TestResponse
         ]);
 }
 
-/** Issues a token directly and returns its plain text. */
-/** @param list<string> $abilities */
-function plainToken(User $user, ?string $organizationId = null, array $abilities = ['read', 'write'], ?DateTimeInterface $expiresAt = null): string
-{
-    $plainText = $user->generateTokenString();
-    PersonalAccessToken::factory()->for($user, 'tokenable')->plainText($plainText)->create(array_filter([
-        'organization_id' => $organizationId,
-        'abilities' => $abilities,
-        'expires_at' => $expiresAt,
-    ]));
-
-    return $plainText;
-}
-
 test('the tokens tab asks to confirm the password and lists the user’s tokens', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();

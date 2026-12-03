@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Resources\DropResource;
+use App\Models\Drop;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
+
+final class CloseDropController
+{
+    /**
+     * Close a Drop.
+     *
+     * Stops accepting uploads now. What you already received stays.
+     */
+    public function __invoke(Drop $drop): DropResource
+    {
+        Gate::authorize('update', $drop);
+        $drop->close();
+
+        return new DropResource($drop->refresh()->loadCount(['submissions' => fn (Builder $submissions) => $submissions->where('status', 'ready')]));
+    }
+}

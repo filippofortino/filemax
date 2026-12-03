@@ -21,6 +21,7 @@ final class IndexDropsRequest extends FormRequest
         return [
             'status' => ['bail', 'nullable', 'string', Rule::in(['all', 'open', 'closed'])],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ];
     }
 }

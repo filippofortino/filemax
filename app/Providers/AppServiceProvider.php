@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\Drop;
 use App\Models\PersonalAccessToken;
+use App\Models\Transfer;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -37,10 +41,25 @@ final class AppServiceProvider extends ServiceProvider
             && $token->tokenable instanceof User
             && $token->organization->hasMember($token->tokenable));
 
+        // A token reaches only its own organization's records; anything else looks missing.
+        Gate::before(function (User $user, string $ability, array $arguments): ?Response {
+            $token = $user->currentAccessToken();
+            $model = $arguments[0] ?? null;
+
+            return $token instanceof PersonalAccessToken
+                && ($model instanceof Transfer || $model instanceof Drop)
+                && $model->organization_id !== $token->organization_id
+                ? Response::denyAsNotFound()
+                : null;
+        });
+
+        // Docs are public: anyone may read how the API works.
+        Gate::define('viewApiDocs', fn (?User $user): bool => true);
+
         RateLimiter::for('api', function (Request $request): Limit {
             $user = $request->user('sanctum');
 
-            return Limit::perMinute(120)->by($user instanceof User ? $user->id : $request->ip());
+            return Limit::perMinute(600)->by($user instanceof User ? $user->id : $request->ip());
         });
 
         RateLimiter::for('drop-submissions', fn (Request $request): Limit => Limit::perHour(30)

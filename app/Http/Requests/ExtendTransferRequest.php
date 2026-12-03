@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Transfer;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 final class ExtendTransferRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $transfer = $this->route('transfer');
 
-        return $transfer instanceof Transfer && ($this->user()?->can('update', $transfer) ?? false);
+        // An inspected response keeps the policy's status, so an API token sees another organization's transfer as missing.
+        return $transfer instanceof Transfer ? Gate::inspect('update', $transfer) : false;
     }
 
     /** @return array<string, array<int, string>> */

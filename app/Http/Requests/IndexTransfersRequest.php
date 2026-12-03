@@ -23,6 +23,7 @@ final class IndexTransfersRequest extends FormRequest
             'status' => ['bail', 'nullable', 'string', Rule::in(['all', 'active', 'soon', 'expired'])],
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ];
     }
 

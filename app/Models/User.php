@@ -81,9 +81,18 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->belongsToMany(Organization::class)->withPivot('role')->withTimestamps();
     }
 
-    /** The organization chosen in the header, or Personal when none is chosen or the user has since left it. */
+    /**
+     * The organization chosen in the header, or Personal when none is chosen or the user has since left it.
+     * Through the API it is always the token's organization.
+     */
     public function currentOrganization(): Organization
     {
+        $token = $this->currentAccessToken();
+        if ($token instanceof PersonalAccessToken) {
+            // The shared lock lets a member removal wait for a create in flight, as EnsureCurrentOrganization does on the web.
+            return $this->organizations()->whereKey($token->organization_id)->sharedLock()->firstOrFail();
+        }
+
         return $this->organizations()
             ->where(fn (Builder $query) => $query->whereKey($this->current_organization_id)->orWhere('personal', true))
             ->orderBy('personal')
