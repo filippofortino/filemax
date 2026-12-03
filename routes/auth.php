@@ -17,7 +17,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::put('account/settings', [AccountSettingsController::class, 'update'])->name('account.settings.update');
 
     Route::get('account/settings/tokens', [AccountSettingsController::class, 'show'])
-        ->defaults('section', 'tokens')->middleware('password.confirm')->name('account.settings.tokens');
+        ->defaults('section', 'tokens')->middleware(['password.confirm', 'cache.headers:private;no_store'])->name('account.settings.tokens');
     Route::post('account/tokens', [ApiTokenController::class, 'store'])->middleware(['password.confirm', 'throttle:20,1'])->name('account.tokens.store');
     Route::delete('account/tokens/{token}', [ApiTokenController::class, 'destroy'])->whereNumber('token')->name('account.tokens.destroy');
 });

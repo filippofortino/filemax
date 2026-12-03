@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\IndexReceivedRequest;
 use App\Http\Resources\ReceivedTransferResource;
 use App\Models\Transfer;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -33,12 +34,16 @@ final class ReceivedController
     /**
      * Get a received upload.
      *
-     * Marks it as opened. Download its files with the transfer download endpoint.
+     * With a Full access token it marks the upload as opened; a Read only token leaves it unread.
+     * Download its files with the transfer download endpoint.
      */
-    public function show(Transfer $transfer): ReceivedTransferResource
+    public function show(Request $request, Transfer $transfer): ReceivedTransferResource
     {
         Gate::authorize('viewReceived', $transfer);
-        Transfer::query()->whereKey($transfer->id)->whereNull('first_opened_at')->update(['first_opened_at' => now()]);
+        if ($request->user()?->tokenCan('write') === true) {
+            Transfer::query()->whereKey($transfer->id)->whereNull('first_opened_at')->update(['first_opened_at' => now()]);
+            $transfer->refresh();
+        }
 
         return new ReceivedTransferResource($transfer->load(['files', 'drop']));
     }

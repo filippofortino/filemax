@@ -1054,7 +1054,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             )}
 
             <Dialog open={creating} onOpenChange={setCreating}>
-                <DialogContent className="max-w-xl">
+                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Create an API token</DialogTitle>
                         <DialogDescription>
@@ -1143,8 +1143,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             id="token-organization-hint"
                                             className="text-sm text-muted-foreground"
                                         >
-                                            Where its transfers, secrets and
-                                            drops live.
+                                            Where its transfers and Drops live.
                                         </p>
                                         <ErrorMessage>
                                             {errors.organization_id}
@@ -1235,6 +1234,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 </fieldset>
                                 <DialogFooter>
                                     <DialogClose
+                                        disabled={processing}
                                         render={<Button variant="outline" />}
                                     >
                                         Cancel
@@ -1299,7 +1299,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 Try it
                             </span>
                             <pre className="m-0 overflow-x-auto rounded-lg bg-slate-900 px-4 py-3 font-mono text-[13px] leading-relaxed text-slate-100">
-                                {`curl ${window.location.origin}/api/v1/user \\\n  -H "Authorization: Bearer ${created.plainText.slice(0, 8)}…"`}
+                                {`curl ${window.location.origin}/api/v1/user \\\n  -H "Authorization: Bearer ${created.plainText}"`}
                             </pre>
                             <p className="text-sm text-muted-foreground">
                                 Everything else is in the{' '}
@@ -1350,7 +1350,11 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                     onStart: () => setBusy(true),
                                     onFinish: () => {
                                         setBusy(false);
-                                        setRevoking(null);
+                                        setRevoking((current) =>
+                                            current?.id === revoking.id
+                                                ? null
+                                                : current,
+                                        );
                                     },
                                 });
                             }}

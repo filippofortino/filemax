@@ -33,8 +33,9 @@ test('the tokens tab asks to confirm the password and lists the user’s tokens'
 
     $this->actingAs($user)->get(route('account.settings.tokens'))->assertRedirect(route('password.confirm'));
 
-    $this->withSession(['auth.password_confirmed_at' => time()])->get(route('account.settings.tokens'))
-        ->assertOk()
+    $response = $this->withSession(['auth.password_confirmed_at' => time()])->get(route('account.settings.tokens'));
+    expect($response->headers->getCacheControlDirective('no-store'))->toBeTrue();
+    $response->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('account/settings')
             ->where('section', 'tokens')
@@ -47,6 +48,7 @@ test('the tokens tab asks to confirm the password and lists the user’s tokens'
 test('creating a token flashes it once and stores only its hash', function (): void {
     $user = User::factory()->create();
     $organization = joinOrganization($user);
+    $this->freezeTime();
 
     createToken($user, ['access' => 'read', 'expires_in_days' => '30'])->assertRedirect()->assertInertiaFlash('token');
 

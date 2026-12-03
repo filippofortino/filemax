@@ -216,8 +216,10 @@ test('admins change roles and remove members, but never themselves or outsiders'
     $admin = User::factory()->create();
     $organization = joinOrganization($admin, 'admin');
     $member = User::factory()->create();
+    plainToken($member);
     joinOrganization($member, 'member', $organization);
     $outsider = User::factory()->create();
+    plainToken($member, $organization->id);
 
     $this->actingAs($admin)->get(route('organization.members'))->assertInertia(fn (Assert $page): Assert => $page
         ->has('members', 2)->where('members', fn ($members): bool => collect($members)->pluck('role', 'id')->all() === [$admin->id => 'admin', $member->id => 'member'] || collect($members)->pluck('role', 'id')->all() === [$member->id => 'member', $admin->id => 'admin']));
@@ -235,7 +237,8 @@ test('admins change roles and remove members, but never themselves or outsiders'
     $this->delete(route('organization.members.destroy', $member), ['organization_id' => $organization->id])->assertInertiaFlash('toast.title', 'Member removed');
     expect($organization->hasMember($member))->toBeFalse()
         ->and($member->refresh()->current_organization_id)->toBeNull()
-        ->and($member->currentOrganization()->personal)->toBeTrue();
+        ->and($member->currentOrganization()->personal)->toBeTrue()
+        ->and($member->tokens()->pluck('organization_id')->all())->toBe([$member->currentOrganization()->id]);
 });
 
 test('admins invite people by email, skipping members, and can resend or cancel', function (): void {

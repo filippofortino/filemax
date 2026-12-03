@@ -198,7 +198,14 @@ it('lists, opens, downloads and deletes received files', function (): void {
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.is_new', true)
         ->assertJsonStructure(['data' => [['id', 'sender_name', 'title', 'drop' => ['id', 'title'], 'files', 'total_size', 'received_at', 'expires_at', 'available', 'is_new']], 'links', 'meta']);
-    $this->getJson(route('api.received.show', $received))->assertOk()->assertJsonPath('data.sender_name', 'Ada Lovelace');
+    auth()->forgetGuards();
+    $this->withToken(plainToken($user, abilities: ['read']))->getJson(route('api.received.show', $received))->assertOk()->assertJsonPath('data.is_new', true);
+    expect($received->refresh()->first_opened_at)->toBeNull();
+    auth()->forgetGuards();
+    $this->withToken(plainToken($user))->getJson(route('api.received.show', $received))
+        ->assertOk()
+        ->assertJsonPath('data.sender_name', 'Ada Lovelace')
+        ->assertJsonPath('data.is_new', false);
     expect($received->refresh()->first_opened_at)->not->toBeNull();
 
     $this->postJson(route('api.transfers.files.download', [$received, $file]))->assertOk();
