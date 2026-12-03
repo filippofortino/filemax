@@ -14,7 +14,7 @@ final class CloseDropController
     /**
      * Close a Drop.
      *
-     * Stops accepting uploads now. What you already received stays.
+     * Stops accepting new uploads now. Uploads already started have a day to finish. What you already received stays.
      */
     public function __invoke(Drop $drop): DropResource
     {

@@ -1324,7 +1324,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             <Dialog
                 open={revoking !== null}
                 onOpenChange={(open) => {
-                    if (!open) setRevoking(null);
+                    if (!open && !busy) setRevoking(null);
                 }}
             >
                 <DialogContent className="max-w-md">
@@ -1337,7 +1337,10 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
-                        <DialogClose render={<Button variant="outline" />}>
+                        <DialogClose
+                            disabled={busy}
+                            render={<Button variant="outline" />}
+                        >
                             Keep it
                         </DialogClose>
                         <Button
@@ -1350,11 +1353,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                     onStart: () => setBusy(true),
                                     onFinish: () => {
                                         setBusy(false);
-                                        setRevoking((current) =>
-                                            current?.id === revoking.id
-                                                ? null
-                                                : current,
-                                        );
+                                        setRevoking(null);
                                     },
                                 });
                             }}
