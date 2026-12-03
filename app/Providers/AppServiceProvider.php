@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 final class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +29,18 @@ final class AppServiceProvider extends ServiceProvider
             if ($event->user instanceof User) {
                 $event->user->joinOrganizationsByDomain();
             }
+        });
+
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+        // A token stops working once its owner leaves its organization.
+        Sanctum::authenticateAccessTokensUsing(fn (PersonalAccessToken $token, bool $isValid): bool => $isValid
+            && $token->tokenable instanceof User
+            && $token->organization->hasMember($token->tokenable));
+
+        RateLimiter::for('api', function (Request $request): Limit {
+            $user = $request->user('sanctum');
+
+            return Limit::perMinute(120)->by($user instanceof User ? $user->id : $request->ip());
         });
 
         RateLimiter::for('drop-submissions', fn (Request $request): Limit => Limit::perHour(30)

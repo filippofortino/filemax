@@ -15,12 +15,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property-read string $id
@@ -45,6 +47,8 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 #[Fillable(['name', 'email', 'password'])]
 final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    use HasApiTokens;
+
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
@@ -63,6 +67,12 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         self::created(function (self $user): void {
             $user->organizations()->save(new Organization()->forceFill(['name' => 'Personal', 'personal' => true]), ['role' => 'admin']);
         });
+    }
+
+    /** @return MorphMany<PersonalAccessToken, $this> */
+    public function tokens(): MorphMany
+    {
+        return $this->morphMany(PersonalAccessToken::class, 'tokenable');
     }
 
     /** @return BelongsToMany<Organization, $this> */
