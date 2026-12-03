@@ -8,9 +8,13 @@ use App\Models\PersonalAccessToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Who the token acts as, where, and with which abilities: the CLI's "whoami". */
 final class CurrentUserController
 {
+    /**
+     * Get the current user.
+     *
+     * Who the token acts as, in which organization, and with which abilities: a CLI's "whoami".
+     */
     public function __invoke(Request $request): JsonResponse
     {
         $user = $request->user() ?? abort(401);

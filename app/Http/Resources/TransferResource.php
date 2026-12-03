@@ -37,9 +37,12 @@ final class TransferResource extends JsonResource
             'expiring_soon' => $available && $this->expires_at?->lte(now()->addHours(24)) === true,
             'expires_in' => $available ? $this->expires_at?->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE) : null,
             'can_extend' => $this->canExtend(),
+            /** @var string|null */
             'retained_until' => $this->expires_at?->addDays(30)->toIso8601String(),
+            /** @var int */
             'total_size' => $this->files->sum('size'),
             'files_count' => $this->files->count(),
+            /** @var list<TransferFileResource> */
             'files' => TransferFileResource::collection($this->files)->resolve($request),
             'organization' => $this->organization->publicName(),
             'url' => $this->status === 'ready' ? url('/t/'.$this->token) : null,

@@ -31,8 +31,10 @@ final class ReceivedTransferResource extends JsonResource
                 'closed_at' => $drop->closedAt()->toIso8601String(),
                 'closed_early' => $drop->closed_at !== null,
             ],
+            /** @var list<TransferFileResource> */
             'files' => TransferFileResource::collection($this->files)->resolve($request),
             'files_count' => $this->files->count(),
+            /** @var int */
             'total_size' => $this->files->sum('size'),
             'keep_days' => $this->expires_in_days,
             'received_at' => $this->received_at?->toIso8601String(),

@@ -899,7 +899,13 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                     <p className="text-sm text-muted-foreground">
                         Let the Filemax command line or your own scripts act as
                         you. Each token works in one organization, and you can
-                        revoke it at any time.
+                        revoke it at any time.{' '}
+                        <a
+                            href="/docs/api"
+                            className="font-semibold text-primary underline hover:text-primary/90"
+                        >
+                            API reference
+                        </a>
                     </p>
                 </div>
                 {tokens.length > 0 && (
@@ -1295,6 +1301,18 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                             <pre className="m-0 overflow-x-auto rounded-lg bg-slate-900 px-4 py-3 font-mono text-[13px] leading-relaxed text-slate-100">
                                 {`curl ${window.location.origin}/api/v1/user \\\n  -H "Authorization: Bearer ${created.plainText.slice(0, 8)}…"`}
                             </pre>
+                            <p className="text-sm text-muted-foreground">
+                                Everything else is in the{' '}
+                                <a
+                                    href="/docs/api"
+                                    target="_blank"
+                                    rel="noopener"
+                                    className="font-semibold text-primary underline hover:text-primary/90"
+                                >
+                                    API reference
+                                </a>
+                                .
+                            </p>
                         </div>
                     )}
                     <DialogFooter>
