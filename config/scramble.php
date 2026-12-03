@@ -81,7 +81,7 @@ return [
         1. **Create a transfer** with each file's name and size. The response lists each file's `id` and `part_size`.
         2. **Sign parts** of a file, up to 100 at a time. Part `n` is the bytes from `(n - 1) × part_size` up to `n × part_size`, or to the end of the file.
         3. **PUT** each part's bytes to its `url`, with its `headers`. Skip parts marked `completed`: that's how an interrupted upload resumes.
-        4. **Complete** each file once all its parts are up.
+        4. **Complete** each file once all its parts are up. If that call fails or times out, retry it before signing again: storage may already have the whole file.
         5. **Finalize** the transfer. Its `url` is the link to share.
 
         Upload and download URLs usually point at the storage service. Send your token only to this API's host, never to a storage URL.
