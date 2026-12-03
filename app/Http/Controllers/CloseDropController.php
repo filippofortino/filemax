@@ -15,8 +15,7 @@ final class CloseDropController
     {
         Gate::authorize('update', $drop);
 
-        // A Drop past its deadline stays "reached its deadline" rather than "closed by you".
-        Drop::query()->whereKey($drop->id)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
+        $drop->close();
 
         Inertia::flash('toast', ['title' => 'Drop closed', 'description' => "“{$drop->title}” no longer accepts files. What you’ve received stays in Received."]);
 

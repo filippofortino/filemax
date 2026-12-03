@@ -223,22 +223,40 @@ final class TransferStorage
             : 5242880;
     }
 
-    /** @return array{url: string, method: string, headers: array<string, string>, completed: bool} */
+    /** @return array{part: int, url: string, method: string, headers: array<string, string>, completed: bool} */
     public function sign(TransferFile $file, int $part): array
     {
-        $this->validatePart($file, $part);
+        return $this->signParts($file, [$part])[0];
+    }
+
+    /**
+     * Upload URLs for several parts of a file at once. On S3 the whole batch costs one listing, so clients can sign ahead.
+     * A local disk receives the bytes on `$localRoute`, or on the web upload route by default.
+     *
+     * @param  non-empty-list<int>  $parts
+     * @return non-empty-list<array{part: int, url: string, method: string, headers: array<string, string>, completed: bool}>
+     */
+    public function signParts(TransferFile $file, array $parts, ?string $localRoute = null): array
+    {
+        foreach ($parts as $part) {
+            $this->validatePart($file, $part);
+        }
+
         $completed = $file->status === 'ready';
+        $headers = ['Content-Type' => 'application/octet-stream'];
 
         if (! $this->disk() instanceof AwsS3V3Adapter) {
-            $path = $this->partPath($file, $part);
+            $route = $localRoute ?? ($file->transfer->drop_id === null ? 'transfers.uploads.upload' : 'shared.drops.uploads.upload');
 
-            $route = $file->transfer->drop_id === null ? 'transfers.uploads.upload' : 'shared.drops.uploads.upload';
+            return array_map(function (int $part) use ($file, $route, $headers, $completed): array {
+                $path = $this->partPath($file, $part);
 
-            return ['url' => route($route, [$file->transfer_id, $file->id, $part]), 'method' => 'PUT', 'headers' => ['Content-Type' => 'application/octet-stream'], 'completed' => $completed || ($this->disk()->exists($path) && $this->disk()->size($path) === $file->partBytes($part))];
+                return ['part' => $part, 'url' => route($route, [$file->transfer_id, $file->id, $part]), 'method' => 'PUT', 'headers' => $headers, 'completed' => $completed || ($this->disk()->exists($path) && $this->disk()->size($path) === $file->partBytes($part))];
+            }, $parts);
         }
 
         if ($completed) {
-            return ['url' => '', 'method' => 'PUT', 'headers' => [], 'completed' => true];
+            return array_map(fn (int $part): array => ['part' => $part, 'url' => '', 'method' => 'PUT', 'headers' => [], 'completed' => true], $parts);
         }
 
         if ($file->upload_id === null) {
@@ -249,8 +267,19 @@ final class TransferStorage
             $file->update(['upload_id' => $uploadId]);
         }
 
+        $uploaded = [];
+        $marker = min($parts) - 1;
+        $last = max($parts);
         try {
-            $existing = $this->remoteParts($file, $part - 1, 1)['parts'][0] ?? null;
+            do {
+                $listing = $this->remoteParts($file, $marker, min(1000, $last - $marker));
+                foreach ($listing['parts'] as $existing) {
+                    $uploaded[$existing['PartNumber']] = $existing['Size'];
+                }
+
+                $advanced = $listing['next'] > $marker;
+                $marker = $listing['next'];
+            } while ($listing['more'] && $advanced && $marker < $last);
         } catch (S3Exception $s3Exception) {
             if ($s3Exception->getAwsErrorCode() === 'NoSuchUpload') {
                 $file->update(['upload_id' => null]);
@@ -259,12 +288,12 @@ final class TransferStorage
             throw $s3Exception;
         }
 
-        $completed = $existing !== null && $existing['PartNumber'] === $part && $existing['Size'] === $file->partBytes($part);
+        return array_map(function (int $part) use ($file, $uploaded, $headers): array {
+            $command = $this->client()->getCommand('UploadPart', $this->objectArguments($file) + ['UploadId' => $file->upload_id, 'PartNumber' => $part, 'ContentLength' => $file->partBytes($part)]);
+            $request = $this->client()->createPresignedRequest($command, '+10 minutes');
 
-        $command = $this->client()->getCommand('UploadPart', $this->objectArguments($file) + ['UploadId' => $file->upload_id, 'PartNumber' => $part, 'ContentLength' => $file->partBytes($part)]);
-        $request = $this->client()->createPresignedRequest($command, '+10 minutes');
-
-        return ['url' => (string) $request->getUri(), 'method' => 'PUT', 'headers' => ['Content-Type' => 'application/octet-stream'], 'completed' => $completed];
+            return ['part' => $part, 'url' => (string) $request->getUri(), 'method' => 'PUT', 'headers' => $headers, 'completed' => ($uploaded[$part] ?? null) === $file->partBytes($part)];
+        }, $parts);
     }
 
     /** @param resource $stream */

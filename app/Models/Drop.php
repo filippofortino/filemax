@@ -9,6 +9,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\DropFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,6 +67,19 @@ final class Drop extends Model
         });
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applyStatus(Builder $query, string $status, CarbonInterface $now): Builder
+    {
+        return match ($status) {
+            'open' => $query->whereNull('closed_at')->where('closes_at', '>', $now),
+            'closed' => $query->where(fn (Builder $closed) => $closed->whereNotNull('closed_at')->orWhere('closes_at', '<=', $now)),
+            default => $query,
+        };
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -76,6 +90,12 @@ final class Drop extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(Transfer::class);
+    }
+
+    /** Stops accepting uploads now. A Drop past its deadline stays "reached its deadline" rather than "closed by you". */
+    public function close(): void
+    {
+        self::query()->whereKey($this->id)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
     }
 
     public function isOpen(): bool
