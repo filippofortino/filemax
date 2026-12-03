@@ -45,6 +45,8 @@ declare module '@inertiajs/core' {
                 title: string;
                 description?: string;
             };
+            /** A new API token, in plain text this one time. */
+            token?: { id: number; plain_text: string };
         };
     }
 }
