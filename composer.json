@@ -15,6 +15,7 @@
         "laravel/fortify": "^1.44",
         "laravel/framework": "^13.44.1",
         "laravel/octane": "^2.26.0",
+        "laravel/sanctum": "^4.5",
         "laravel/wayfinder": "^0.1.23",
         "league/flysystem-aws-s3-v3": "^3.35.3",
         "maennchen/zipstream-php": "^3.2.2",
