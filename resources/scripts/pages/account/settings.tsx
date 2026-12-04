@@ -1,9 +1,10 @@
 import {
     Add01Icon,
     AnonymousIcon,
+    ApiIcon,
     Calendar01Icon,
     Clock01Icon,
-    CodeIcon,
+    CodeXmlIcon,
     Delete02Icon,
     EncryptIcon,
     Key01Icon,
@@ -100,7 +101,12 @@ const sections = [
         icon: LockKeyIcon,
         href: securitySettings,
     },
-    { id: 'tokens', label: 'API tokens', icon: CodeIcon, href: tokenSettings },
+    {
+        id: 'tokens',
+        label: 'API tokens',
+        icon: CodeXmlIcon,
+        href: tokenSettings,
+    },
 ] as const;
 
 export default function Settings(
@@ -923,7 +929,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-input px-6 py-12 text-center">
                     <span className="inline-flex size-12 items-center justify-center rounded-full bg-accent text-primary">
                         <HugeiconsIcon
-                            icon={Key01Icon}
+                            icon={ApiIcon}
                             size={22}
                             aria-hidden="true"
                         />
@@ -960,7 +966,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                     )}
                                 >
                                     <HugeiconsIcon
-                                        icon={expired ? Clock01Icon : Key01Icon}
+                                        icon={expired ? Clock01Icon : ApiIcon}
                                         size={20}
                                         aria-hidden="true"
                                     />
