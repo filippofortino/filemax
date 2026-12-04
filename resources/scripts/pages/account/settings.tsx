@@ -1294,7 +1294,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                         <CopyLink noun="token" url={created.plainText} />
                     )}
                     {created && (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex min-w-0 flex-col gap-2">
                             <span className="text-sm font-semibold">
                                 Try it
                             </span>

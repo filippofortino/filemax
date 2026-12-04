@@ -52,6 +52,20 @@ it('saves the profile name and renders settings on desktop and phone', function 
     expect($user->refresh()->name)->toBe('Alice Updated');
 });
 
+it('fits the new token and its curl example inside the dialog', function (): void {
+    $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+
+    $page = visit('/account/settings/tokens')->resize(390, 844)
+        ->click('Create token')
+        ->fill('name', 'Deploy script')
+        ->click('[role="dialog"] button[type="submit"]')
+        ->assertSee('Your token is ready')
+        ->assertNoJavascriptErrors();
+
+    // The create dialog may still be closing, so measure the one holding the curl example.
+    expect($page->script('() => { const dialog = document.querySelector("pre").closest("[role=dialog]"); return dialog.scrollWidth <= dialog.clientWidth; }'))->toBeTrue();
+});
+
 it('keeps the active settings tab in view on a narrow phone', function (): void {
     $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
 
