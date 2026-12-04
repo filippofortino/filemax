@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @mixin Transfer */
+#[SchemaName('ReceivedUpload')]
 final class ReceivedTransferResource extends JsonResource
 {
     /** @return array<string, mixed> */

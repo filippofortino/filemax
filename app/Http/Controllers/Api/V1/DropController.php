@@ -9,10 +9,12 @@ use App\Http\Requests\IndexDropsRequest;
 use App\Http\Requests\StoreDropRequest;
 use App\Http\Resources\DropResource;
 use App\Models\Drop;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 
+#[Group('Drops', 'Links anyone can upload files to.', weight: 4)]
 final class DropController
 {
     /**

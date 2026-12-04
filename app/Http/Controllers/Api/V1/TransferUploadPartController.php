@@ -9,8 +9,10 @@ use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Services\TransferStorage;
 use App\Services\TransferUploadMutation;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 
+#[Group('Uploads', "Upload a draft transfer's files in parts, complete each file, then finalize the transfer. See **Sending files** in the introduction.", weight: 2)]
 final class TransferUploadPartController
 {
     /**

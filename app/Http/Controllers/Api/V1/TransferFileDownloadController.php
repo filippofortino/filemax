@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\DownloadTransferFile;
 use App\Models\Transfer;
 use App\Models\TransferFile;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+#[Group('Transfers', weight: 1)]
 final class TransferFileDownloadController
 {
     /**

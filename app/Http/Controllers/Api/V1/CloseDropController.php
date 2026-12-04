@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Resources\DropResource;
 use App\Models\Drop;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
+#[Group('Drops', weight: 4)]
 final class CloseDropController
 {
     /**

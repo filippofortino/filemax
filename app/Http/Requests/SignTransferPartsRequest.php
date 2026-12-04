@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class SignTransferPartsRequest extends FormRequest
 {
     /** @return array<string, array<int, string>> */

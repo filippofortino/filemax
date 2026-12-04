@@ -9,10 +9,12 @@ use App\Http\Requests\IndexTransfersRequest;
 use App\Http\Requests\StoreTransferRequest;
 use App\Http\Resources\TransferResource;
 use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
+#[Group('Transfers', 'Files you send behind one link.', weight: 1)]
 final class TransferController
 {
     /**
@@ -50,7 +52,11 @@ final class TransferController
         return new TransferResource($createTransfer->handle($request->user() ?? abort(403), $data, $password));
     }
 
-    /** Get a transfer, including a draft that is still uploading. */
+    /**
+     * Get a transfer.
+     *
+     * Includes drafts that are still uploading.
+     */
     public function show(Transfer $transfer): TransferResource
     {
         Gate::authorize('view', $transfer);

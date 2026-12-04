@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
+/** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class ExtendTransferRequest extends FormRequest
 {
     public function authorize(): bool|Response

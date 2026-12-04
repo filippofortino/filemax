@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
+/** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class StoreTransferRecipientsRequest extends FormRequest
 {
     public const int MAX_EMAILS = 10;

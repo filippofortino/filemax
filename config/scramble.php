@@ -106,7 +106,7 @@ return [
         'enabled' => env('SCRAMBLE_DEV_TOOLS', env('APP_DEBUG', false)),
     ],
 
-    'renderer' => 'fabric',
+    'renderer' => 'scalar',
 
     'renderers' => [
         /*
@@ -127,13 +127,24 @@ return [
          */
         'scalar' => [
             'view' => 'scramble::scalar',
-            'cdn' => 'https://cdn.jsdelivr.net/npm/@scalar/api-reference',
-            'theme' => 'laravel',
-            'proxyUrl' => 'https://proxy.scalar.com',
-            'darkMode' => false,
+            // Pinned: this script runs on our own domain.
+            'cdn' => 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.86.2',
+            'theme' => 'default',
+            // Overrides Scramble's default proxy, which would route "Try it" requests, bearer token included, through Scalar's servers.
+            'proxyUrl' => '',
+            'defaultHttpClient' => ['targetKey' => 'shell', 'clientKey' => 'curl'],
+            'documentDownloadType' => 'json',
             'showDeveloperTools' => 'never',
+            'telemetry' => false,
             'agent' => ['disabled' => true],
-            'credentials' => 'include',
+            // The API authenticates by bearer token only, so "Try it" needn't send the session cookie.
+            'credentials' => 'omit',
+            'favicon' => '/favicon.svg',
+            // Brand accent, and the Filemax mark before the title like the app's header.
+            'customCss' => <<<'CSS'
+                .light-mode, .dark-mode { --scalar-color-accent: #2140e0; }
+                .introduction-section .section-header-label::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 0.35em; vertical-align: -0.15em; background: url(/favicon.svg) center / contain no-repeat; }
+                CSS,
         ],
         'fabric' => [
             'view' => 'scramble::fabric',

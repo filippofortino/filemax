@@ -6,10 +6,12 @@ namespace App\Http\Resources;
 
 use App\Models\Transfer;
 use Carbon\CarbonInterface;
+use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @mixin Transfer */
+#[SchemaName('Transfer')]
 final class TransferResource extends JsonResource
 {
     /** @return array<string, mixed> */

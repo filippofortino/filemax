@@ -10,8 +10,10 @@ use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Services\TransferStorage;
 use App\Services\TransferUploadMutation;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 
+#[Group('Uploads', weight: 2)]
 final class TransferFileUploadController
 {
     /**

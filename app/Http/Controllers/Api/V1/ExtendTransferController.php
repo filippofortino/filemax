@@ -8,7 +8,9 @@ use App\Actions\ExtendTransfer;
 use App\Http\Requests\ExtendTransferRequest;
 use App\Http\Resources\TransferResource;
 use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\Group;
 
+#[Group('Transfers', weight: 1)]
 final class ExtendTransferController
 {
     /**

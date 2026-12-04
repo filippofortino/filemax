@@ -7,8 +7,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\SendTransfer;
 use App\Http\Requests\StoreTransferRecipientsRequest;
 use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Response;
 
+#[Group('Transfers', weight: 1)]
 final class TransferRecipientController
 {
     /**

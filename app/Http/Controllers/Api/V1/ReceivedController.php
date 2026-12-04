@@ -7,15 +7,17 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\IndexReceivedRequest;
 use App\Http\Resources\ReceivedTransferResource;
 use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
+#[Group('Received', 'Uploads people sent you through your Drops.', weight: 3)]
 final class ReceivedController
 {
     /**
-     * List received files.
+     * List received uploads.
      *
      * Uploads people sent you through your Drops in the token's organization, newest first.
      */
@@ -48,7 +50,11 @@ final class ReceivedController
         return new ReceivedTransferResource($transfer->load(['files', 'drop']));
     }
 
-    /** Delete a received upload and its files. */
+    /**
+     * Delete a received upload.
+     *
+     * Its files are deleted shortly after.
+     */
     public function destroy(Transfer $transfer): Response
     {
         Gate::authorize('viewReceived', $transfer);

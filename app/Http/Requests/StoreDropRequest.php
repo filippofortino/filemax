@@ -8,6 +8,7 @@ use App\Models\Drop;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class StoreDropRequest extends FormRequest
 {
     public function authorize(): bool
