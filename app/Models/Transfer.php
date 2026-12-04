@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Jobs\PurgeTransfer;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Notifications\TransferDownloaded;
 use Carbon\CarbonInterface;
@@ -93,6 +94,89 @@ final class Transfer extends Model
         return self::receivedBy($owner)->whereNull('first_opened_at')->whereNull('revoked_at')->whereNull('purged_at')->where('expires_at', '>', now())->count();
     }
 
+    /**
+     * The owner's sent transfers in their current organization, once their link exists.
+     *
+     * @return Builder<self>
+     */
+    public static function history(User $owner): Builder
+    {
+        return self::query()->where('user_id', $owner->id)->whereBelongsTo($owner->currentOrganization())->whereNull('drop_id')->where('status', 'ready');
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applyHistoryFilters(Builder $query, string $filter, string $search): Builder
+    {
+        if ($filter !== 'all') {
+            $query->where('visibility', $filter);
+        }
+
+        if ($search !== '') {
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+            $query->whereRaw(<<<'SQL'
+                LOWER(COALESCE(
+                    title,
+                    (
+                        SELECT COALESCE(folder, original_name)
+                        FROM transfer_files
+                        WHERE transfer_files.transfer_id = transfers.id
+                        ORDER BY position
+                        LIMIT 1
+                    ),
+                    'Untitled transfer'
+                )) LIKE LOWER(?) ESCAPE '!'
+                SQL, [$pattern]);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applyHistoryStatus(Builder $query, string $status, CarbonInterface $now): Builder
+    {
+        if ($status === 'expired') {
+            return $query->where(fn (Builder $query) => $query
+                ->whereNotNull('revoked_at')
+                ->orWhereNotNull('purged_at')
+                ->orWhereNull('expires_at')
+                ->orWhere('expires_at', '<=', $now));
+        }
+
+        if ($status === 'active' || $status === 'soon') {
+            $query->whereNull('revoked_at')->whereNull('purged_at')->where('expires_at', '>', $now);
+            if ($status === 'soon') {
+                $query->where('expires_at', '<=', $now->copy()->addHours(24));
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Received submissions whose sender or title matches.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applyReceivedSearch(Builder $query, string $search): Builder
+    {
+        if ($search === '') {
+            return $query;
+        }
+
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+        return $query->where(fn (Builder $matches) => $matches
+            ->whereRaw("LOWER(sender_name) LIKE LOWER(?) ESCAPE '!'", [$pattern])
+            ->orWhereRaw("LOWER(title) LIKE LOWER(?) ESCAPE '!'", [$pattern]));
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -175,6 +259,18 @@ final class Transfer extends Model
     public function files(): HasMany
     {
         return $this->hasMany(TransferFile::class)->orderBy('position')->chaperone();
+    }
+
+    /** Stops the link working and deletes the files in the background. Revoking twice is harmless. */
+    public function revoke(): void
+    {
+        DB::transaction(function (): void {
+            $transfer = self::query()->lockForUpdate()->findOrFail($this->id);
+            if ($transfer->revoked_at === null) {
+                $transfer->update(['revoked_at' => now()]);
+            }
+        });
+        dispatch(new PurgeTransfer($this->id));
     }
 
     public function isAvailable(): bool

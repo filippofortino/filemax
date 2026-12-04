@@ -3,12 +3,18 @@
 declare(strict_types=1);
 
 use App\Models\Organization;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
+use Aws\MockHandler;
+use Aws\S3\S3Client;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -39,6 +45,46 @@ function joinOrganization(User $user, string $role = 'member', ?Organization $or
     $user->forceFill(['current_organization_id' => $organization->id])->save();
 
     return $organization;
+}
+
+/**
+ * Issues a token directly and returns its plain text.
+ *
+ * @param  list<string>  $abilities
+ */
+function plainToken(User $user, ?string $organizationId = null, array $abilities = ['read', 'write'], ?DateTimeInterface $expiresAt = null): string
+{
+    $plainText = $user->generateTokenString();
+    PersonalAccessToken::factory()->for($user, 'tokenable')->plainText($plainText)->create(array_filter([
+        'organization_id' => $organizationId,
+        'abilities' => $abilities,
+        'expires_at' => $expiresAt,
+    ]));
+
+    return $plainText;
+}
+
+/**
+ * Points the transfer disk at a mocked S3 bucket whose client answers with `$results` in order.
+ *
+ * @param  list<mixed>  $results
+ */
+function fakeRemoteTransferStorage(array $results): MockInterface&AwsS3V3Adapter
+{
+    $client = new S3Client([
+        'version' => 'latest',
+        'region' => 'auto',
+        'credentials' => ['key' => 'test', 'secret' => 'test'],
+        'endpoint' => 'https://r2.example.com',
+        'handler' => new MockHandler($results),
+    ]);
+    $disk = Mockery::mock(AwsS3V3Adapter::class);
+    $disk->shouldReceive('getClient')->andReturn($client);
+    $disk->shouldReceive('getConfig')->andReturn(['bucket' => 'private-filemax']);
+    config(['filemax.disk' => 'r2']);
+    Storage::shouldReceive('disk')->with('r2')->andReturn($disk);
+
+    return $disk;
 }
 
 /** Defines window.dropFolder([name, [children…]]), dropping a folder the way the browser hands one over: as entries to walk. */

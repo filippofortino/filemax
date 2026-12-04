@@ -1,5 +1,12 @@
 import {
+    Add01Icon,
     AnonymousIcon,
+    ApiIcon,
+    Calendar01Icon,
+    Clock01Icon,
+    CodeXmlIcon,
+    Delete02Icon,
+    EncryptIcon,
     Key01Icon,
     LockKeyIcon,
     Notification01Icon,
@@ -12,19 +19,40 @@ import { useEffect, useRef, useState } from 'react';
 import { update as updateSettings } from '@/actions/App/Http/Controllers/AccountSettingsController';
 import { ChristmasSettings } from '@/christmas';
 import { Avatar } from '@/components/avatar';
-import { ErrorMessage, Shell } from '@/components/filemax';
+import {
+    CopyLink,
+    ErrorMessage,
+    NewBadge,
+    OrganizationMark,
+    RadioPill,
+    Shell,
+} from '@/components/filemax';
 import { sessionExpired } from '@/components/passkey-button';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
-import { date, passwordHint } from '@/lib/format';
+import { date, passwordHint, relativeDay } from '@/lib/format';
 import type { SharedProps, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { settings as profileSettings } from '@/routes/account';
 import {
     notifications as notificationSettings,
     security as securitySettings,
+    tokens as tokenSettings,
 } from '@/routes/account/settings';
+import {
+    destroy as destroyToken,
+    store as storeToken,
+} from '@/routes/account/tokens';
 import { destroy, registrationOptions, store } from '@/routes/passkey';
 import { confirm as confirmPassword } from '@/routes/password';
 import { update as updatePassword } from '@/routes/user-password';
@@ -35,6 +63,21 @@ type Passkey = {
     name: string;
     created_at: string;
     last_used_at: string | null;
+};
+
+type ApiToken = {
+    id: number;
+    name: string;
+    organization: {
+        id: string;
+        name: string;
+        personal: boolean;
+        logo_url: string | null;
+    };
+    access: 'read' | 'full';
+    created_at: string;
+    last_used_at: string | null;
+    expires_at: string | null;
 };
 
 type AccountSettings = {
@@ -58,12 +101,19 @@ const sections = [
         icon: LockKeyIcon,
         href: securitySettings,
     },
+    {
+        id: 'tokens',
+        label: 'API tokens',
+        icon: CodeXmlIcon,
+        href: tokenSettings,
+    },
 ] as const;
 
 export default function Settings(
     props:
         | { section: 'profile' | 'notifications'; settings: AccountSettings }
-        | { section: 'security'; passkeys: Passkey[] },
+        | { section: 'security'; passkeys: Passkey[] }
+        | { section: 'tokens'; tokens: ApiToken[] },
 ) {
     const { auth } = usePage<SharedProps>().props;
     const nav = useRef<HTMLElement>(null);
@@ -142,6 +192,9 @@ export default function Settings(
                                     <Password />
                                     <Passkeys passkeys={props.passkeys} />
                                 </>
+                            )}
+                            {props.section === 'tokens' && (
+                                <ApiTokens tokens={props.tokens} />
                             )}
                         </div>
                     </div>
@@ -805,6 +858,522 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                     ))}
                 </ul>
             )}
+        </section>
+    );
+}
+
+const tokenExpiries = [
+    { value: '30', label: '30 days' },
+    { value: '90', label: '90 days' },
+    { value: '365', label: '1 year' },
+    { value: 'never', label: 'No expiry' },
+] as const;
+
+function isExpired(token: ApiToken): boolean {
+    return (
+        token.expires_at !== null && new Date(token.expires_at) <= new Date()
+    );
+}
+
+function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
+    const { organizations } = usePage<SharedProps>().props.auth;
+    const [creating, setCreating] = useState(false);
+    const [expiry, setExpiry] = useState<string>('90');
+    const [created, setCreated] = useState<{
+        plainText: string;
+        token: ApiToken | undefined;
+    } | null>(null);
+    const [revoking, setRevoking] = useState<ApiToken | null>(null);
+    const [busy, setBusy] = useState(false);
+    const expiryDays = Number(expiry);
+
+    function openCreate() {
+        setExpiry('90');
+        setCreating(true);
+    }
+
+    return (
+        <section
+            aria-labelledby="tokens-title"
+            className="flex flex-col gap-5 rounded-xl border bg-background p-6"
+        >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex max-w-lg flex-col gap-1.5">
+                    <h2 id="tokens-title" className="text-xl">
+                        API tokens
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                        Let the Filemax command line or your own scripts act as
+                        you. Each token works in one organization, and you can
+                        revoke it at any time.{' '}
+                        <a
+                            href="/docs/api"
+                            className="font-semibold text-primary underline hover:text-primary/90"
+                        >
+                            API reference
+                        </a>
+                    </p>
+                </div>
+                {tokens.length > 0 && (
+                    <Button onClick={openCreate}>
+                        <HugeiconsIcon
+                            icon={Add01Icon}
+                            size={16}
+                            aria-hidden="true"
+                        />
+                        Create token
+                    </Button>
+                )}
+            </div>
+            {tokens.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-input px-6 py-12 text-center">
+                    <span className="inline-flex size-12 items-center justify-center rounded-full bg-accent text-primary">
+                        <HugeiconsIcon
+                            icon={ApiIcon}
+                            size={22}
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <strong className="text-lg">No tokens yet</strong>
+                    <p className="max-w-sm text-sm text-muted-foreground">
+                        Create one to upload and share from the terminal, or to
+                        connect Filemax to your own tools.
+                    </p>
+                    <Button className="mt-2" onClick={openCreate}>
+                        <HugeiconsIcon
+                            icon={Add01Icon}
+                            size={16}
+                            aria-hidden="true"
+                        />
+                        Create token
+                    </Button>
+                </div>
+            ) : (
+                <ul className="divide-y divide-slate-100 border-t border-slate-100">
+                    {tokens.map((token) => {
+                        const expired = isExpired(token);
+                        return (
+                            <li
+                                key={token.id}
+                                className="flex items-center gap-4 py-5"
+                            >
+                                <span
+                                    className={cn(
+                                        'inline-flex size-10 shrink-0 items-center justify-center rounded-lg',
+                                        expired
+                                            ? 'bg-muted text-muted-foreground'
+                                            : 'bg-accent text-primary',
+                                    )}
+                                >
+                                    <HugeiconsIcon
+                                        icon={expired ? Clock01Icon : ApiIcon}
+                                        size={20}
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <strong className="wrap-anywhere">
+                                            {token.name}
+                                        </strong>
+                                        {token.access === 'full' ? (
+                                            <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                                Full access
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                                                Read only
+                                            </span>
+                                        )}
+                                        {expired && (
+                                            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                                                Expired
+                                            </span>
+                                        )}
+                                        {created?.token?.id === token.id && (
+                                            <NewBadge>Just created</NewBadge>
+                                        )}
+                                    </div>
+                                    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                                            <OrganizationMark
+                                                name={token.organization.name}
+                                                logoUrl={
+                                                    token.organization.logo_url
+                                                }
+                                                personal={
+                                                    token.organization.personal
+                                                }
+                                                className="size-4 rounded text-[9px]"
+                                            />
+                                            {token.organization.name}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                            {token.last_used_at
+                                                ? `Last used ${relativeDay(token.last_used_at)}`
+                                                : expired
+                                                  ? 'Never used'
+                                                  : 'Not used yet'}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                            {token.expires_at === null
+                                                ? 'No expiry'
+                                                : `${expired ? 'Expired' : 'Expires'} ${date(token.expires_at)}`}
+                                        </span>
+                                    </p>
+                                </div>
+                                {expired ? (
+                                    <Form
+                                        action={destroyToken(token.id)}
+                                        options={{ preserveScroll: true }}
+                                    >
+                                        {({ processing }) => (
+                                            <Button
+                                                type="submit"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={processing}
+                                                aria-label={`Remove ${token.name}`}
+                                            >
+                                                {processing
+                                                    ? 'Removing…'
+                                                    : 'Remove'}
+                                            </Button>
+                                        )}
+                                    </Form>
+                                ) : (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        aria-label={`Revoke ${token.name}`}
+                                        onClick={() => setRevoking(token)}
+                                    >
+                                        Revoke
+                                    </Button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            <Dialog open={creating} onOpenChange={setCreating}>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>Create an API token</DialogTitle>
+                        <DialogDescription>
+                            The token can do what you can do in the organization
+                            you pick, and nothing outside it.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Form
+                        action={storeToken()}
+                        options={{ preserveScroll: true }}
+                        className="flex flex-col gap-5"
+                        onSuccess={(page) => {
+                            const flashed = page.flash.token;
+                            if (!flashed) return;
+                            setCreating(false);
+                            setCreated({
+                                plainText: flashed.plain_text,
+                                token: (page.props.tokens as ApiToken[]).find(
+                                    (token) => token.id === flashed.id,
+                                ),
+                            });
+                        }}
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div className="flex flex-col gap-2">
+                                        <label
+                                            className="text-sm font-semibold"
+                                            htmlFor="token-name"
+                                        >
+                                            Name
+                                        </label>
+                                        <input
+                                            id="token-name"
+                                            name="name"
+                                            placeholder="MacBook CLI"
+                                            required
+                                            maxLength={100}
+                                            aria-invalid={!!errors.name}
+                                            aria-describedby="token-name-hint"
+                                        />
+                                        <p
+                                            id="token-name-hint"
+                                            className="text-sm text-muted-foreground"
+                                        >
+                                            So you can tell your tokens apart.
+                                        </p>
+                                        <ErrorMessage>
+                                            {errors.name}
+                                        </ErrorMessage>
+                                    </div>
+                                    <div className="flex flex-col gap-2">
+                                        <label
+                                            className="text-sm font-semibold"
+                                            htmlFor="token-organization"
+                                        >
+                                            Organization
+                                        </label>
+                                        <select
+                                            id="token-organization"
+                                            name="organization_id"
+                                            defaultValue={
+                                                organizations.find(
+                                                    (organization) =>
+                                                        organization.current,
+                                                )?.id
+                                            }
+                                            aria-invalid={
+                                                !!errors.organization_id
+                                            }
+                                            aria-describedby="token-organization-hint"
+                                        >
+                                            {organizations.map(
+                                                (organization) => (
+                                                    <option
+                                                        key={organization.id}
+                                                        value={organization.id}
+                                                    >
+                                                        {organization.name}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                        <p
+                                            id="token-organization-hint"
+                                            className="text-sm text-muted-foreground"
+                                        >
+                                            Where its transfers and Drops live.
+                                        </p>
+                                        <ErrorMessage>
+                                            {errors.organization_id}
+                                        </ErrorMessage>
+                                    </div>
+                                </div>
+                                <fieldset>
+                                    <legend className="mb-2.5 text-sm font-semibold">
+                                        Access
+                                    </legend>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        {(
+                                            [
+                                                [
+                                                    'read',
+                                                    'Read only',
+                                                    'Lists and downloads. Can’t send, change or delete anything.',
+                                                ],
+                                                [
+                                                    'full',
+                                                    'Full access',
+                                                    'Also uploads, shares, extends and deletes.',
+                                                ],
+                                            ] as const
+                                        ).map(([value, label, hint]) => (
+                                            <label
+                                                key={value}
+                                                className="flex cursor-pointer flex-col gap-1 rounded-lg border border-input p-4 has-checked:border-primary has-checked:bg-primary/5 has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                                            >
+                                                <span className="flex items-center justify-between">
+                                                    <strong className="text-base">
+                                                        {label}
+                                                    </strong>
+                                                    <input
+                                                        type="radio"
+                                                        name="access"
+                                                        value={value}
+                                                        defaultChecked={
+                                                            value === 'full'
+                                                        }
+                                                    />
+                                                </span>
+                                                <span className="text-sm text-muted-foreground">
+                                                    {hint}
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <ErrorMessage>{errors.access}</ErrorMessage>
+                                </fieldset>
+                                <fieldset className="flex flex-col gap-2.5">
+                                    <legend className="mb-2.5 text-sm font-semibold">
+                                        Expires
+                                    </legend>
+                                    <div className="flex flex-wrap gap-2">
+                                        {tokenExpiries.map((option) => (
+                                            <RadioPill
+                                                key={option.value}
+                                                name="expires_in_days"
+                                                value={option.value}
+                                                checked={
+                                                    expiry === option.value
+                                                }
+                                                onChange={() =>
+                                                    setExpiry(option.value)
+                                                }
+                                            >
+                                                {option.label}
+                                            </RadioPill>
+                                        ))}
+                                    </div>
+                                    <p
+                                        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"
+                                        aria-live="polite"
+                                    >
+                                        <HugeiconsIcon
+                                            icon={Calendar01Icon}
+                                            size={16}
+                                            aria-hidden="true"
+                                        />
+                                        {expiry === 'never'
+                                            ? 'Never expires. Revoke it when you stop using it.'
+                                            : `Expires on ${date(new Date(Date.now() + expiryDays * 86_400_000).toISOString())}.`}
+                                    </p>
+                                    <ErrorMessage>
+                                        {errors.expires_in_days}
+                                    </ErrorMessage>
+                                </fieldset>
+                                <DialogFooter>
+                                    <DialogClose
+                                        disabled={processing}
+                                        render={<Button variant="outline" />}
+                                    >
+                                        Cancel
+                                    </DialogClose>
+                                    <Button type="submit" disabled={processing}>
+                                        {processing
+                                            ? 'Creating…'
+                                            : 'Create token'}
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={created !== null}
+                disablePointerDismissal
+                onOpenChange={(open) => {
+                    if (!open) setCreated(null);
+                }}
+            >
+                <DialogContent className="max-w-xl" showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Your token is ready</DialogTitle>
+                        {created?.token && (
+                            <DialogDescription>
+                                {created.token.name} ·{' '}
+                                {created.token.organization.name} ·{' '}
+                                {created.token.access === 'full'
+                                    ? 'Full access'
+                                    : 'Read only'}{' '}
+                                ·{' '}
+                                {created.token.expires_at
+                                    ? `expires ${date(created.token.expires_at)}`
+                                    : 'no expiry'}
+                            </DialogDescription>
+                        )}
+                    </DialogHeader>
+                    <div className="flex flex-col gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
+                        <strong className="inline-flex items-center gap-2">
+                            <HugeiconsIcon
+                                icon={EncryptIcon}
+                                size={16}
+                                aria-hidden="true"
+                            />
+                            Copy it now
+                        </strong>
+                        <p className="text-sm">
+                            Filemax only keeps a fingerprint of the token, so
+                            this is the only time you’ll see it. Lost it? Revoke
+                            it and create a new one.
+                        </p>
+                    </div>
+                    {created && (
+                        <CopyLink noun="token" url={created.plainText} />
+                    )}
+                    {created && (
+                        <div className="flex min-w-0 flex-col gap-2">
+                            <span className="text-sm font-semibold">
+                                Try it
+                            </span>
+                            <pre className="m-0 overflow-x-auto rounded-lg bg-slate-900 px-4 py-3 font-mono text-[13px] leading-relaxed text-slate-100">
+                                {`curl ${window.location.origin}/api/v1/user \\\n  -H "Authorization: Bearer ${created.plainText}"`}
+                            </pre>
+                            <p className="text-sm text-muted-foreground">
+                                Everything else is in the{' '}
+                                <a
+                                    href="/docs/api"
+                                    target="_blank"
+                                    rel="noopener"
+                                    className="font-semibold text-primary underline hover:text-primary/90"
+                                >
+                                    API reference
+                                </a>
+                                .
+                            </p>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button onClick={() => setCreated(null)}>Done</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={revoking !== null}
+                onOpenChange={(open) => {
+                    if (!open && !busy) setRevoking(null);
+                }}
+            >
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Revoke “{revoking?.name}”?</DialogTitle>
+                        <DialogDescription>
+                            Anything using it stops working right away: the
+                            command line, scripts, other tools. This can’t be
+                            undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose
+                            disabled={busy}
+                            render={<Button variant="outline" />}
+                        >
+                            Keep it
+                        </DialogClose>
+                        <Button
+                            variant="destructive"
+                            disabled={busy}
+                            onClick={() => {
+                                if (!revoking) return;
+                                router.delete(destroyToken.url(revoking.id), {
+                                    preserveScroll: true,
+                                    onStart: () => setBusy(true),
+                                    onFinish: () => {
+                                        setBusy(false);
+                                        setRevoking(null);
+                                    },
+                                });
+                            }}
+                        >
+                            <HugeiconsIcon
+                                icon={Delete02Icon}
+                                size={16}
+                                aria-hidden="true"
+                            />
+                            {busy ? 'Revoking…' : 'Revoke token'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </section>
     );
 }

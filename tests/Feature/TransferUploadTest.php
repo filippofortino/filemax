@@ -8,16 +8,12 @@ use App\Models\TransferFile;
 use App\Models\User;
 use App\Services\TransferStorage;
 use Aws\Command;
-use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\Exception\S3Exception;
-use Aws\S3\S3Client;
-use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
-use Mockery\MockInterface;
 
 beforeEach(function (): void {
     Storage::fake('local');
@@ -201,24 +197,6 @@ it('supports each timed expiry and zero byte files', function (int $days): void 
     $this->postJson(route('transfers.uploads.finalize', $id))->assertOk();
     expect(Transfer::query()->findOrFail($id)->expires_at->toDateTimeString())->toBe(now()->addDays($days)->toDateTimeString());
 })->with([1, 7, 14, 30]);
-
-function fakeRemoteTransferStorage(array $results): MockInterface&AwsS3V3Adapter
-{
-    $client = new S3Client([
-        'version' => 'latest',
-        'region' => 'auto',
-        'credentials' => ['key' => 'test', 'secret' => 'test'],
-        'endpoint' => 'https://r2.example.com',
-        'handler' => new MockHandler($results),
-    ]);
-    $disk = Mockery::mock(AwsS3V3Adapter::class);
-    $disk->shouldReceive('getClient')->andReturn($client);
-    $disk->shouldReceive('getConfig')->andReturn(['bucket' => 'private-filemax']);
-    config(['filemax.disk' => 'r2']);
-    Storage::shouldReceive('disk')->with('r2')->andReturn($disk);
-
-    return $disk;
-}
 
 it('signs direct multipart requests and verifies provider-listed bytes before completion', function (int|string $partSize): void {
     Queue::fake([GenerateFilePreview::class]);

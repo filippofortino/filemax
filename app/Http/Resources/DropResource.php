@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Drop;
+use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @mixin Drop */
+#[SchemaName('Drop')]
 final class DropResource extends JsonResource
 {
     /** @return array<string, mixed> */

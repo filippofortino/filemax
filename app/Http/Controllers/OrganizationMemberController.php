@@ -33,6 +33,7 @@ final class OrganizationMemberController
         DB::transaction(function () use ($organization, $user): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $organization->users()->detach($user->id);
+            $user->tokens()->where('organization_id', $organization->id)->delete();
             if ($user->current_organization_id === $organization->id) {
                 $user->forceFill(['current_organization_id' => null])->save();
             }

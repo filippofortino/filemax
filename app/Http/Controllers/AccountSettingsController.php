@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateAccountSettingsRequest;
+use App\Models\PersonalAccessToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,6 +27,22 @@ final class AccountSettingsController
                         'name' => $passkey->name,
                         'created_at' => $passkey->created_at?->toIso8601String(),
                         'last_used_at' => $passkey->last_used_at?->toIso8601String(),
+                    ]),
+            ]);
+        }
+
+        if ($section === 'tokens') {
+            return Inertia::render('account/settings', [
+                'section' => $section,
+                'tokens' => $user->tokens()->with('organization')->latest()->latest('id')->get()
+                    ->map(fn (PersonalAccessToken $token): array => [
+                        'id' => $token->id,
+                        'name' => $token->name,
+                        'organization' => $token->organization->only(['id', 'name', 'personal']) + ['logo_url' => $token->organization->logoUrl()],
+                        'access' => $token->can('write') ? 'full' : 'read',
+                        'created_at' => $token->created_at->toIso8601String(),
+                        'last_used_at' => $token->last_used_at?->toIso8601String(),
+                        'expires_at' => $token->expires_at?->toIso8601String(),
                     ]),
             ]);
         }

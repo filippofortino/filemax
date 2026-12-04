@@ -658,13 +658,16 @@ export function CopyLink({
     onCopied,
 }: {
     url: string;
-    noun?: 'link' | 'key';
+    noun?: 'link' | 'key' | 'token';
     hint?: ReactNode;
     onCopied?: () => void;
 }) {
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState('');
-    const id = noun === 'key' ? 'secret-key' : 'share-link';
+    const id = { link: 'share-link', key: 'secret-key', token: 'api-token' }[
+        noun
+    ];
+    const Noun = { link: 'Link', key: 'Key', token: 'Token' }[noun];
     async function copy() {
         try {
             await navigator.clipboard.writeText(url);
@@ -680,7 +683,7 @@ export function CopyLink({
     return (
         <div className="flex flex-col gap-2">
             <label className="text-sm font-semibold" htmlFor={id}>
-                {noun === 'key' ? 'Key' : 'Share this link'}
+                {noun === 'link' ? 'Share this link' : Noun}
             </label>
             <div className="flex flex-wrap gap-2 md:flex-nowrap">
                 <input
@@ -689,7 +692,9 @@ export function CopyLink({
                     value={url}
                     className={cn(
                         'basis-48 md:flex-1',
-                        noun === 'key' ? 'font-mono tracking-wide' : 'text-sm',
+                        noun === 'key' && 'font-mono tracking-wide',
+                        noun === 'link' && 'text-sm',
+                        noun === 'token' && 'font-mono text-sm',
                     )}
                     aria-describedby={hint ? `${id}-hint` : undefined}
                     onFocus={(event) => event.target.select()}
@@ -711,11 +716,7 @@ export function CopyLink({
                                 : undefined
                         }
                     />
-                    {copied
-                        ? 'Copied'
-                        : noun === 'key'
-                          ? 'Copy key'
-                          : 'Copy link'}
+                    {copied ? 'Copied' : `Copy ${noun}`}
                 </Button>
             </div>
             {hint && (
@@ -724,9 +725,7 @@ export function CopyLink({
                 </p>
             )}
             <span role="status" className="sr-only">
-                {copied
-                    ? `${noun === 'key' ? 'Key' : 'Link'} copied to clipboard`
-                    : ''}
+                {copied ? `${Noun} copied to clipboard` : ''}
             </span>
             <ErrorMessage>{error}</ErrorMessage>
         </div>

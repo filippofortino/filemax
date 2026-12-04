@@ -15,12 +15,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property-read string $id
@@ -45,6 +47,8 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 #[Fillable(['name', 'email', 'password'])]
 final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    use HasApiTokens;
+
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
@@ -65,15 +69,30 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         });
     }
 
+    /** @return MorphMany<PersonalAccessToken, $this> */
+    public function tokens(): MorphMany
+    {
+        return $this->morphMany(PersonalAccessToken::class, 'tokenable');
+    }
+
     /** @return BelongsToMany<Organization, $this> */
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class)->withPivot('role')->withTimestamps();
     }
 
-    /** The organization chosen in the header, or Personal when none is chosen or the user has since left it. */
+    /**
+     * The organization chosen in the header, or Personal when none is chosen or the user has since left it.
+     * Through the API it is always the token's organization.
+     */
     public function currentOrganization(): Organization
     {
+        $token = $this->currentAccessToken();
+        if ($token instanceof PersonalAccessToken) {
+            // The shared lock lets a member removal wait for a create in flight, as EnsureCurrentOrganization does on the web.
+            return $this->organizations()->whereKey($token->organization_id)->sharedLock()->firstOrFail();
+        }
+
         return $this->organizations()
             ->where(fn (Builder $query) => $query->whereKey($this->current_organization_id)->orWhere('personal', true))
             ->orderBy('personal')

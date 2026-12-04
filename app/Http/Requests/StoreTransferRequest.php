@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class StoreTransferRequest extends FormRequest
 {
     public function authorize(): bool
@@ -23,7 +24,11 @@ final class StoreTransferRequest extends FormRequest
         return [
             'title' => ['nullable', 'string', 'max:255'],
             'message' => ['nullable', 'string', 'max:5000'],
-            // Personal has nobody to restrict a link to.
+            /**
+             * `members` limits the link to the organization's members. Personal has nobody to restrict a link to, so it only takes `public`.
+             *
+             * @var 'public'|'members'
+             */
             'visibility' => ['required', Rule::in($this->user()?->currentOrganization()->personal === false ? ['public', 'members'] : ['public'])],
             'password_protected' => ['sometimes', 'boolean', Rule::prohibitedIf($this->input('visibility') !== 'public' && $this->boolean('password_protected'))],
             'password' => [
@@ -39,7 +44,9 @@ final class StoreTransferRequest extends FormRequest
                     }
                 },
             ],
+            /** @ignoreParam */
             'password_hash' => ['missing'],
+            /** @var 1|7|14|30 */
             'expires_in_days' => ['required', 'integer', Rule::in([1, 7, 14, 30])],
             'files' => ['required', 'array', 'list', 'min:1', 'max:1000'],
             'files.*' => ['required', 'array:name,size,type,folder'],

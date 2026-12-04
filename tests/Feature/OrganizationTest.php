@@ -216,8 +216,10 @@ test('admins change roles and remove members, but never themselves or outsiders'
     $admin = User::factory()->create();
     $organization = joinOrganization($admin, 'admin');
     $member = User::factory()->create();
+    plainToken($member);
     joinOrganization($member, 'member', $organization);
     $outsider = User::factory()->create();
+    plainToken($member, $organization->id);
 
     $this->actingAs($admin)->get(route('organization.members'))->assertInertia(fn (Assert $page): Assert => $page
         ->has('members', 2)->where('members', fn ($members): bool => collect($members)->pluck('role', 'id')->all() === [$admin->id => 'admin', $member->id => 'member'] || collect($members)->pluck('role', 'id')->all() === [$member->id => 'member', $admin->id => 'admin']));
@@ -235,7 +237,8 @@ test('admins change roles and remove members, but never themselves or outsiders'
     $this->delete(route('organization.members.destroy', $member), ['organization_id' => $organization->id])->assertInertiaFlash('toast.title', 'Member removed');
     expect($organization->hasMember($member))->toBeFalse()
         ->and($member->refresh()->current_organization_id)->toBeNull()
-        ->and($member->currentOrganization()->personal)->toBeTrue();
+        ->and($member->currentOrganization()->personal)->toBeTrue()
+        ->and($member->tokens()->pluck('organization_id')->all())->toBe([$member->currentOrganization()->id]);
 });
 
 test('admins invite people by email, skipping members, and can resend or cancel', function (): void {
@@ -444,7 +447,7 @@ test('admin bootstrap requires an existing verified user and supports revocation
 });
 
 test('the migration moves everything that existed into a first organization and gives each user a Personal one', function (): void {
-    $this->artisan('migrate:rollback', ['--step' => 6])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => 7])->assertSuccessful();
     expect(Schema::hasTable('organizations'))->toBeFalse()->and(Schema::hasTable('teams'))->toBeTrue();
 
     $now = now();
@@ -504,14 +507,14 @@ test('the migration moves everything that existed into a first organization and 
     $this->get(route('shared.show', $expired['token']))->assertGone();
     $this->flushSession()->actingAs(User::factory()->create())->get($restrictedUrl)->assertForbidden();
 
-    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 6])->run())->toThrow(RuntimeException::class, 'Restore a backup');
+    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 7])->run())->toThrow(RuntimeException::class, 'Restore a backup');
     expect(Schema::hasTable('teams'))->toBeFalse()->and($organization->domains()->count())->toBe(1);
 });
 
 test('organization rollback also protects workspaces with no remaining users', function (): void {
     $organization = Organization::factory()->create();
 
-    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 6])->run())->toThrow(RuntimeException::class, 'Restore a backup');
+    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 7])->run())->toThrow(RuntimeException::class, 'Restore a backup');
     $this->assertModelExists($organization);
     expect(Schema::hasTable('teams'))->toBeFalse();
 });

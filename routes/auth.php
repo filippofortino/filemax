@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AccountSettingsController;
+use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\SwitchAccountController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,4 +15,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('account/settings/security', [AccountSettingsController::class, 'show'])
         ->defaults('section', 'security')->middleware('password.confirm')->name('account.settings.security');
     Route::put('account/settings', [AccountSettingsController::class, 'update'])->name('account.settings.update');
+
+    Route::get('account/settings/tokens', [AccountSettingsController::class, 'show'])
+        ->defaults('section', 'tokens')->middleware(['password.confirm', 'cache.headers:private;no_store'])->name('account.settings.tokens');
+    Route::post('account/tokens', [ApiTokenController::class, 'store'])->middleware(['password.confirm', 'throttle:20,1'])->name('account.tokens.store');
+    Route::delete('account/tokens/{token}', [ApiTokenController::class, 'destroy'])->whereNumber('token')->name('account.tokens.destroy');
 });
