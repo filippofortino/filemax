@@ -8,6 +8,7 @@ use App\Models\DropHandleHold;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -330,4 +331,57 @@ it('leaves a Drop link pointed at another organization alone when its owner is r
     $this->actingAs($admin)->delete(route('organization.members.destroy', $owner), ['organization_id' => $organization->id])->assertRedirect();
 
     expect($link->fresh()->closed_at)->toBeNull()->and($link->fresh()->handle)->toBe('filippo');
+});
+
+it('blocks a sender from Received, once', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $transfer = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_email' => 'spam@example.com']);
+
+    $this->actingAs($user)->get(route('received.show', $transfer))->assertInertia(fn (Assert $page): Assert => $page
+        ->where('transfer.sender_email', 'spam@example.com')->where('transfer.can_block', true)->where('transfer.blocked', false));
+
+    $this->actingAs($user)->post(route('received.block', $transfer))->assertRedirect();
+    $this->actingAs($user)->post(route('received.block', $transfer))->assertRedirect();
+
+    expect($link->blockedSenders()->pluck('email')->all())->toBe(['spam@example.com']);
+    $this->actingAs($user)->get(route('received.show', $transfer))->assertInertia(fn (Assert $page): Assert => $page
+        ->where('transfer.can_block', false)->where('transfer.blocked', true));
+});
+
+it('refuses to block from a regular Drop’s transfer', function (): void {
+    $user = User::factory()->create();
+    $drop = Drop::factory()->for($user)->create();
+    $regular = Transfer::factory()->for($user)->create(['drop_id' => $drop->id, 'status' => 'ready', 'sender_email' => 'b@example.com']);
+
+    $this->actingAs($user)->get(route('received.show', $regular))->assertInertia(fn (Assert $page): Assert => $page->where('transfer.can_block', false));
+    $this->actingAs($user)->post(route('received.block', $regular))->assertNotFound();
+    expect(DB::table('drop_blocked_senders')->count())->toBe(0);
+});
+
+it('unblocks a sender', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $blocked = $link->blockedSenders()->create(['email' => 'spam@example.com']);
+
+    $this->actingAs($user)->delete(route('drops.link.blocked.destroy', $blocked))->assertRedirect();
+    expect($blocked->fresh())->toBeNull();
+
+});
+
+it('refuses to block from someone else’s transfer', function (): void {
+    $owner = User::factory()->create();
+    $link = Drop::factory()->for($owner)->personal('filippo')->create();
+    $transfer = Transfer::factory()->for($owner)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_email' => 'a@example.com']);
+
+    $this->actingAs(User::factory()->create())->post(route('received.block', $transfer))->assertForbidden();
+    expect($link->blockedSenders()->count())->toBe(0);
+});
+
+it('refuses another owner’s unblock', function (): void {
+    $link = Drop::factory()->for(User::factory()->create())->personal('filippo')->create();
+    $blocked = $link->blockedSenders()->create(['email' => 'spam@example.com']);
+
+    $this->actingAs(User::factory()->create())->delete(route('drops.link.blocked.destroy', $blocked))->assertNotFound();
+    expect($blocked->fresh())->not->toBeNull();
 });

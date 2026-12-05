@@ -18,11 +18,15 @@ final class ReceivedTransferResource extends JsonResource
     {
         $available = $this->isAvailable();
         $drop = $this->drop;
+        $blocked = $drop !== null && $this->sender_email !== null && $drop->blockedSenders->contains('email', $this->sender_email);
 
         return [
             'id' => $this->id,
             'token' => $available ? $this->token : null,
             'sender_name' => $this->sender_name,
+            'sender_email' => $this->sender_email,
+            'can_block' => $drop?->personal === true && $this->sender_email !== null && ! $blocked,
+            'blocked' => $blocked,
             'title' => $this->displayTitle(),
             'message' => $this->message,
             'drop' => $drop === null ? null : [

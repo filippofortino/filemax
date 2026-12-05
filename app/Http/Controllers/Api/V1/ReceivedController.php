@@ -26,7 +26,7 @@ final class ReceivedController
         $user = $request->user() ?? abort(403);
 
         return ReceivedTransferResource::collection(Transfer::applyReceivedSearch(Transfer::receivedBy($user), $request->string('search')->toString())
-            ->with(['files', 'drop'])
+            ->with(['files', 'drop.blockedSenders'])
             ->latest('received_at')
             ->latest('id')
             ->paginate($request->integer('per_page', 25))
@@ -47,7 +47,7 @@ final class ReceivedController
             $transfer->refresh();
         }
 
-        return new ReceivedTransferResource($transfer->load(['files', 'drop']));
+        return new ReceivedTransferResource($transfer->load(['files', 'drop.blockedSenders']));
     }
 
     /**
