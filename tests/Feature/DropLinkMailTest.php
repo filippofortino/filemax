@@ -19,7 +19,7 @@ beforeEach(function (): void {
     Storage::fake('local');
     config(['filemax.disk' => 'local']);
     Notification::fake();
-    $this->travelTo(Date::parse('2026-12-05 18:03', 'Europe/Rome'));
+    $this->travelTo(Date::parse('2026-12-05 18:03', 'Europe/Rome')->utc());
 });
 
 /** Sends one file through the link and finalizes it. */
@@ -48,6 +48,7 @@ function receivedThroughLink(Drop $link, array $attributes = []): Transfer
         'user_id' => $link->user_id,
         'sender_email' => 'giulia@example.com',
         'sender_name' => 'Giulia Neri',
+        'received_at' => now()->subHour(),
         ...$attributes,
     ]);
     TransferFile::factory()->create(['transfer_id' => $transfer->id, 'size' => 1_000_000]);
@@ -115,13 +116,13 @@ it('sends one summary with every submission of the last 24 hours', function (): 
 
 it('summarises from yesterday 18:00 up to but not including today 18:00', function (): void {
     $link = Drop::factory()->personal('filippo')->create(['notify_each_upload' => false]);
-    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 17:59', 'Europe/Rome')]);
-    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 18:00', 'Europe/Rome')]);
-    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-05 18:00', 'Europe/Rome')]);
+    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 17:59', 'Europe/Rome')->utc()]);
+    $atWindowStart = receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 18:00', 'Europe/Rome')->utc()]);
+    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-05 18:00', 'Europe/Rome')->utc()]);
 
     $this->artisan('filemax:send-drop-link-summaries')->assertSuccessful();
 
-    Notification::assertSentTo($link->user, DropLinkSummary::class, fn (DropLinkSummary $notification): bool => $notification->transfers->count() === 1);
+    Notification::assertSentTo($link->user, DropLinkSummary::class, fn (DropLinkSummary $notification): bool => $notification->transfers->pluck('id')->all() === [$atWindowStart->id]);
 });
 
 it('sends no summary on a day without uploads, to a quiet owner, or in each mode', function (): void {

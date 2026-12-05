@@ -19,8 +19,9 @@ final class SendDropLinkSummariesCommand extends Command
     public function handle(): int
     {
         $count = 0;
-        $until = now(Config::string('filemax.timezone'))->setTime(18, 0);
-        $since = $until->copy()->subDay();
+        $sixPm = now(Config::string('filemax.timezone'))->setTime(18, 0);
+        $until = $sixPm->copy()->utc();
+        $since = $sixPm->copy()->subDay()->utc();
 
         Drop::query()->with('user.settings')
             ->where('personal', true)->whereNull('closed_at')->where('notify_each_upload', false)
