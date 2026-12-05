@@ -521,7 +521,7 @@ Expected: PASS
   - **Request a code:** `POST d/{drop:token}/sender` → `shared.drops.sender.store`, with middleware `throttle:drop-sender-codes`.
     - Body `{email}`, required, `email:rfc`, max 254, lowercased.
     - Responds `202 {sent: true, resend_in: 60}`.
-    - Responds `429 {reason: 'sender_limit'}` when that email's sender bucket is already full.
+    - Responds `429 {reason: 'sender_limit'}` when that email has already reached the sender cap today.
   - **Verify it:** `POST d/{drop:token}/sender/verify` → `shared.drops.sender.verify`.
     - Body `{code}` (6 digits). Success responds `200 {verified: true}`.
     - Errors use `{reason}`:
@@ -545,7 +545,7 @@ Rules:
 - A blocked email or a paused link gives the same 202 as a normal request, and no code is sent.
 - When the link has `require_email_code`, `store` takes `sender_email` from `session('drop_senders.{drop_id}')`, never from the request. With no verified email it responds 403 `{message: 'Confirm your email first.'}` before any row is written.
 - `store` also re-checks the block list, and a blocked email gets the same 403.
-- The sender cap bucket key becomes the verified email.
+- With the code on, the sender cap counts this link's submissions since Rome midnight with that `sender_email` and `revoked_at` null, under the same row lock, instead of the network bucket.
 
 The code email, from board PD-Mail-Code:
 - Subject: "{code} is your code to send files to {owner name}"
