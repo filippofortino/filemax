@@ -25,7 +25,7 @@ final class ReceivedTransferResource extends JsonResource
             'token' => $available ? $this->token : null,
             'sender_name' => $this->sender_name,
             'sender_email' => $this->sender_email,
-            'can_block' => $drop?->personal === true && $this->sender_email !== null && ! $blocked,
+            'can_block' => $drop?->personal === true && $drop->closed_at === null && $this->sender_email !== null && ! $blocked,
             'blocked' => $blocked,
             'title' => $this->displayTitle(),
             'message' => $this->message,

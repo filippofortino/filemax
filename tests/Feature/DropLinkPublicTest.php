@@ -8,7 +8,7 @@ use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\DropSenderCode;
 use Illuminate\Notifications\AnonymousNotifiable;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -34,6 +34,7 @@ function startLinkSubmission(Drop $link, array $overrides = []): TestResponse
 function unavailableLink(TestResponse $response): void
 {
     $response->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex')
+        ->assertHeader('Cache-Control')
         ->assertInertia(fn (Assert $page): Assert => $page->component('shared/unavailable')->where('reason', 'link')->missing('drop')->missing('branding'));
 }
 
@@ -80,7 +81,11 @@ it('does not forward an expired hold', function (): void {
 });
 
 it('redirects a capitalised handle to the lowercase one', function (): void {
+    Drop::factory()->personal('filippo')->create();
+
     $this->get(route('drop-link.show', 'Filippo'))->assertRedirect(route('drop-link.show', 'filippo'));
+    $this->followingRedirects()->get(route('drop-link.show', 'Filippo'))->assertOk();
+    $this->get(route('drop-link.show', 'filippo').'/')->assertOk();
 });
 
 it('does not serve handles on the main domain', function (): void {
@@ -121,6 +126,10 @@ it('lets uploads started before a pause finish', function (): void {
     $this->call('PUT', route('shared.drops.uploads.upload', [$id, $fileId, 1]), [], [], [], ['CONTENT_TYPE' => 'application/octet-stream', 'HTTP_ACCEPT' => 'application/json'], 'hello')->assertOk();
     $this->postJson(route('shared.drops.uploads.complete', [$id, $fileId]))->assertOk();
     $this->postJson(route('shared.drops.uploads.finalize', $id))->assertOk();
+
+    $transfer = Transfer::query()->findOrFail($id);
+    expect($transfer->status)->toBe('ready');
+    $this->actingAs($link->user)->get(route('received.index'))->assertInertia(fn (Assert $page): Assert => $page->where('received.data.0.id', $id));
 });
 
 it('stops at the daily link cap and says so on the page', function (): void {
@@ -139,12 +148,12 @@ it('does not count cancelled submissions toward the cap', function (): void {
 });
 
 it('resets the link cap at midnight Rome time', function (): void {
-    $this->travelTo(Carbon::parse('2026-12-05 22:30', 'UTC')); // 23:30 in Rome
+    $this->travelTo(Date::parse('2026-12-05 22:30', 'UTC')); // 23:30 in Rome
     $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 5, 'sender_daily_limit' => 20]);
     Transfer::factory()->count(5)->create(['drop_id' => $link->id, 'user_id' => $link->user_id]);
     startLinkSubmission($link)->assertStatus(429);
 
-    $this->travelTo(Carbon::parse('2026-12-05 23:05', 'UTC')); // 00:05 in Rome
+    $this->travelTo(Date::parse('2026-12-05 23:05', 'UTC')); // 00:05 in Rome
     startLinkSubmission($link)->assertCreated();
 });
 
@@ -295,6 +304,15 @@ it('keeps a verified sender verified for the session', function (): void {
     $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'giulia@studiorossi.it'])->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
 });
 
+it('refuses a blocked sender over the cap with the same 429', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create(['sender_daily_limit' => 1]);
+    $link->blockedSenders()->create(['email' => 'giulia@studiorossi.it']);
+    Transfer::factory()->create(['drop_id' => $link->id, 'user_id' => $link->user_id, 'sender_email' => 'giulia@studiorossi.it']);
+
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'giulia@studiorossi.it'])->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
+});
+
 it('counts the sender cap by email, not by network, and ignores cancelled submissions', function (): void {
     Notification::fake();
     $link = Drop::factory()->personal()->create(['sender_daily_limit' => 1]);
@@ -322,7 +340,7 @@ it('writes the owner and organization names into the code email without double e
     $link = Drop::factory()->for($owner)->personal()->create();
     $link->organization->forceFill(['name' => 'Rossi & [Figli]', 'personal' => false])->save();
 
-    $rendered = (new DropSenderCode($link->fresh(), '123456'))->toMail(new AnonymousNotifiable())->render()->toHtml();
+    $rendered = new DropSenderCode($link->fresh(), '123456')->toMail(new AnonymousNotifiable())->render()->toHtml();
 
     expect($rendered)->toContain('Luca D’Angelo &amp; Co')->not->toContain('&amp;amp;')->not->toContain('&#039;')
         ->and($rendered)->toContain('Rossi &amp; [Figli]');

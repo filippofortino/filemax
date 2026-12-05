@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Models\Drop;
+use App\Models\Transfer;
 use App\Notifications\Concerns\FormatsTransferMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -39,7 +40,7 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
             ->subject('Your Drop link reached today’s limit')
             ->greeting('Your Drop link reached today’s limit')
             ->line(Config::string('filemax.drop_domain').'/'.$link->handle.' has received '.$link->daily_limit.' submissions today, the most you allow. People who open it now are asked to try again tomorrow. It accepts files again at midnight.')
-            ->line(new HtmlString("| | |\n|:--|--:|\n| Submissions today | {$link->daily_limit} of {$link->daily_limit} |\n| Different senders | {$senders} |\n| Received today | ".$this->bytes((int) $submissions->sum('files_sum_size')).' |'))
+            ->line(new HtmlString("| | |\n|:--|--:|\n| Submissions today | {$link->daily_limit} of {$link->daily_limit} |\n| Different senders | {$senders} |\n| Received today | ".$this->bytes($submissions->sum(fn (Transfer $transfer): int => (int) $transfer->files_sum_size)).' |'))
             ->action('Review uploads', route('received.index'))
             ->line('Expected the extra traffic? Raise the daily limit in ['.'Drop link settings]('.route('drops.link.edit').').')
             ->line('Looks like spam? Pause the link there, and block senders from their uploads in Received.')

@@ -9,7 +9,7 @@ use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropLinkSummary;
 use App\Notifications\DropReceived;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
@@ -19,6 +19,7 @@ beforeEach(function (): void {
     Storage::fake('local');
     config(['filemax.disk' => 'local']);
     Notification::fake();
+    $this->travelTo(Date::parse('2026-12-05 18:03', 'Europe/Rome'));
 });
 
 /** Sends one file through the link and finalizes it. */
@@ -112,6 +113,17 @@ it('sends one summary with every submission of the last 24 hours', function (): 
     });
 });
 
+it('summarises from yesterday 18:00 up to but not including today 18:00', function (): void {
+    $link = Drop::factory()->personal('filippo')->create(['notify_each_upload' => false]);
+    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 17:59', 'Europe/Rome')]);
+    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-04 18:00', 'Europe/Rome')]);
+    receivedThroughLink($link, ['received_at' => Date::parse('2026-12-05 18:00', 'Europe/Rome')]);
+
+    $this->artisan('filemax:send-drop-link-summaries')->assertSuccessful();
+
+    Notification::assertSentTo($link->user, DropLinkSummary::class, fn (DropLinkSummary $notification): bool => $notification->transfers->count() === 1);
+});
+
 it('sends no summary on a day without uploads, to a quiet owner, or in each mode', function (): void {
     $empty = Drop::factory()->personal('empty')->create(['notify_each_upload' => false]);
     $quiet = Drop::factory()->personal('quiet')->create(['notify_each_upload' => false]);
@@ -160,11 +172,11 @@ it('emails the owner once when the daily limit is reached', function (): void {
 });
 
 it('sends the limit email again the next Rome day', function (): void {
-    $this->travelTo(Carbon::parse('2026-12-05 10:00', 'UTC'));
+    $this->travelTo(Date::parse('2026-12-05 10:00', 'UTC'));
     $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);
     sendThroughLink($link);
 
-    $this->travelTo(Carbon::parse('2026-12-06 10:00', 'UTC'));
+    $this->travelTo(Date::parse('2026-12-06 10:00', 'UTC'));
     sendThroughLink($link);
 
     Notification::assertSentToTimes($link->user, DropLinkLimitReached::class, 2);
@@ -191,7 +203,7 @@ it('counts distinct senders in the limit email when the code is on', function ()
 });
 
 it('schedules the summaries at 18:00 Rome time', function (): void {
-    $event = collect(app(Schedule::class)->events())->first(fn ($event): bool => str_contains((string) $event->command, 'filemax:send-drop-link-summaries'));
+    $event = collect(resolve(Schedule::class)->events())->first(fn ($event): bool => str_contains((string) $event->command, 'filemax:send-drop-link-summaries'));
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('0 18 * * *')

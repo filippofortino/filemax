@@ -103,6 +103,10 @@ it('reports each handle status', function (string $handle, string $status): void
     ['fi', 'invalid'], ['9lives', 'invalid'], ['ends-', 'invalid'], ['a--b', 'invalid'], ['Filippo', 'invalid'],
 ]);
 
+it('rejects a handle check that is not a string', function (): void {
+    $this->actingAs(User::factory()->create())->getJson(route('drops.link.handle', ['handle' => ['x']]))->assertUnprocessable();
+});
+
 it('treats your own handle as current and your own hold as available', function (): void {
     $user = User::factory()->create();
     Drop::factory()->for($user)->personal('mine')->create();
@@ -281,6 +285,15 @@ it('shows the settings page with activity and blocked senders', function (): voi
         ->where('dropDomain', config('filemax.drop_domain')));
 });
 
+it('does not show a revoked upload as the latest', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Ada', 'created_at' => now()->subHour()]);
+    Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Spam', 'revoked_at' => now()]);
+
+    $this->actingAs($user)->get(route('drops.link.edit'))->assertInertia(fn (Assert $page): Assert => $page->where('link.latest.sender_name', 'Ada'));
+});
+
 it('keeps received files when the link is turned off', function (): void {
     $user = User::factory()->create();
     $link = Drop::factory()->for($user)->personal('filippo')->create();
@@ -347,6 +360,16 @@ it('blocks a sender from Received, once', function (): void {
     expect($link->blockedSenders()->pluck('email')->all())->toBe(['spam@example.com']);
     $this->actingAs($user)->get(route('received.show', $transfer))->assertInertia(fn (Assert $page): Assert => $page
         ->where('transfer.can_block', false)->where('transfer.blocked', true));
+});
+
+it('does not let you block from an upload received through a turned-off link', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create(['closed_at' => now()]);
+    $transfer = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_email' => 'spam@example.com']);
+
+    $this->actingAs($user)->get(route('received.show', $transfer))->assertInertia(fn (Assert $page): Assert => $page->where('transfer.can_block', false));
+    $this->actingAs($user)->post(route('received.block', $transfer))->assertNotFound();
+    expect(DB::table('drop_blocked_senders')->count())->toBe(0);
 });
 
 it('refuses to block from a regular Drop’s transfer', function (): void {

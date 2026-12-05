@@ -19,7 +19,7 @@ final class DropBlockedSenderController
         Gate::authorize('viewReceived', $transfer);
 
         $drop = $transfer->drop;
-        abort_if($drop === null || ! $drop->personal || $transfer->sender_email === null, 404);
+        abort_if($drop === null || ! $drop->personal || $drop->closed_at !== null || $transfer->sender_email === null, 404);
 
         $email = mb_strtolower(mb_trim($transfer->sender_email));
         $drop->blockedSenders()->firstOrCreate(['email' => $email]);

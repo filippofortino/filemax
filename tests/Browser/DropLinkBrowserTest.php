@@ -218,7 +218,7 @@ it('shows you’ve sent a lot today when one sender reaches their cap', function
     $page->script("() => window.dropFiles([['b.jpg', 4]])");
     $page->click('button[type="submit"]')
         ->assertSee('You’ve sent a lot today')
-        ->assertSee('You’ve already sent Filippo files 1 times today.')
+        ->assertSee('You’ve already sent Filippo files 1 time today.')
         ->assertNoJavascriptErrors();
 
     expect(Transfer::query()->count())->toBe(1);

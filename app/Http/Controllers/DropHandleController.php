@@ -14,6 +14,7 @@ final class DropHandleController
     public function __invoke(Request $request, CheckDropHandle $check): JsonResponse
     {
         $user = $request->user() ?? abort(403);
+        $request->validate(['handle' => ['required', 'string', 'max:30']]);
         $handle = $request->string('handle')->value();
         $status = $check->handle($handle, $user);
 

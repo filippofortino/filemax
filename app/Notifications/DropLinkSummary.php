@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Models\Drop;
 use App\Models\Transfer;
+use App\Models\TransferFile;
 use App\Notifications\Concerns\FormatsTransferMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -34,11 +35,11 @@ final class DropLinkSummary extends Notification implements ShouldQueue
     {
         $count = $this->transfers->count();
         $files = $this->transfers->sum(fn (Transfer $transfer): int => $transfer->files->count());
-        $size = $this->transfers->sum(fn (Transfer $transfer): int => $transfer->files->sum('size'));
+        $size = $this->transfers->sum(fn (Transfer $transfer): int => $transfer->files->sum(fn (TransferFile $file): int => $file->size));
         $headline = $count.' '.($count === 1 ? 'upload' : 'uploads');
 
         $rows = $this->transfers->map(fn (Transfer $transfer): string => '| '.$this->cell(($transfer->sender_name ?? 'Someone').($transfer->sender_email === null ? '' : ' · '.$transfer->sender_email)).' | '
-            .$transfer->files->count().' '.($transfer->files->count() === 1 ? 'file' : 'files').' · '.$this->bytes((int) $transfer->files->sum('size')).' | '
+            .$transfer->files->count().' '.($transfer->files->count() === 1 ? 'file' : 'files').' · '.$this->bytes((int) $transfer->files->sum(fn (TransferFile $file): int => $file->size)).' | '
             .$this->date($transfer->received_at, 'H:i').' |');
 
         return new MailMessage()

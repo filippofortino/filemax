@@ -145,10 +145,10 @@ final class DropSubmissionController
             $this->tooMany('link_limit', $firstName.' has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.');
         }
 
-        $tooManyFromSender = fn () => $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$drop->sender_daily_limit.' times today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
+        $tooManyFromSender = fn (int $limit): never => $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$limit.' '.Str::plural('time', $limit).' today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
         if ($senderEmail !== null) {
             if ($drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($senderEmail) >= $drop->sender_daily_limit) {
-                $tooManyFromSender();
+                $tooManyFromSender($drop->sender_daily_limit);
             }
 
             return $senderEmail;
@@ -157,7 +157,7 @@ final class DropSubmissionController
         // Without an email the sender is their network.
         $key = 'drop-sender:'.$drop->id.':'.AppServiceProvider::network((string) $request->ip());
         if ($drop->sender_daily_limit !== null && RateLimiter::tooManyAttempts($key, $drop->sender_daily_limit)) {
-            $tooManyFromSender();
+            $tooManyFromSender($drop->sender_daily_limit);
         }
         RateLimiter::hit($key, (int) max(1, ceil(now()->diffInSeconds(now(Config::string('filemax.timezone'))->addDay()->startOfDay(), true))));
 

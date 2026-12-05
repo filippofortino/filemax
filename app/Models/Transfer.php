@@ -51,6 +51,7 @@ use Illuminate\Support\Str;
  * @property ?CarbonInterface $received_at
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
+ * @property-read int|string|null $files_sum_size
  * @property-read User $user
  * @property-read Collection<int, TransferFile> $files
  * @property-read Collection<int, TransferArchive> $archives

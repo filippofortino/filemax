@@ -29,14 +29,16 @@ final class DropSenderController
         $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:254']]);
         $email = Str::lower($request->string('email')->trim()->toString());
 
-        $deliverable = $drop->require_email_code && $drop->isOpen() && ! $drop->blockedSenders()->where('email', $email)->exists();
-        if ($deliverable && $drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($email) >= $drop->sender_daily_limit) {
+        $accepting = $drop->require_email_code && $drop->isOpen();
+        if ($accepting && $drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($email) >= $drop->sender_daily_limit) {
             return response()->json(['message' => 'You’ve already sent files from this email as many times as today allows. You can send more tomorrow.', 'reason' => 'sender_limit'], 429);
         }
 
+        $deliverable = $accepting && ! $drop->blockedSenders()->where('email', $email)->exists();
+
         // A blocked, paused or code-off link does everything a normal request does except send, so verify can't tell them apart.
         $code = mb_str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        Cache::put(self::codeKey($drop, $email), Hash::make($code), self::CODE_TTL);
+        Cache::put($this->codeKey($drop, $email), Hash::make($code), self::CODE_TTL);
         $request->session()->put('drop_sender_pending.'.$drop->id, $email);
         if ($deliverable) {
             // After the response, not queued: a queued job would keep the plaintext code in the jobs table.
@@ -53,7 +55,7 @@ final class DropSenderController
         $code = $request->string('code')->toString();
 
         $email = $request->session()->get('drop_sender_pending.'.$drop->id);
-        $hash = is_string($email) ? Cache::get(self::codeKey($drop, $email)) : null;
+        $hash = is_string($email) ? Cache::get($this->codeKey($drop, $email)) : null;
         if (! is_string($email) || ! is_string($hash)) {
             return response()->json(['message' => 'This code has expired. Request a new one.', 'reason' => 'expired'], 422);
         }
@@ -68,7 +70,7 @@ final class DropSenderController
             return response()->json(['message' => 'That code isn’t right.', 'reason' => 'wrong', 'tries_left' => self::MAX_TRIES - $attempts], 422);
         }
 
-        Cache::forget(self::codeKey($drop, $email));
+        Cache::forget($this->codeKey($drop, $email));
         RateLimiter::clear($tries);
         $request->session()->forget('drop_sender_pending.'.$drop->id);
         $request->session()->put('drop_senders.'.$drop->id, $email);
@@ -76,7 +78,7 @@ final class DropSenderController
         return response()->json(['verified' => true]);
     }
 
-    private static function codeKey(Drop $drop, string $email): string
+    private function codeKey(Drop $drop, string $email): string
     {
         return 'drop-code:'.$drop->id.':'.sha1($email);
     }
