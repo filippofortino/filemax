@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Actions\CheckDropHandle;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Organization;
+use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -204,4 +206,130 @@ it('turns a race for the same handle into a validation error', function (): void
 
     $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput())->assertSessionHasErrors(['handle' => 'Someone already uses filippo.']);
     expect($user->dropLink)->toBeNull();
+});
+
+it('renames and holds the old handle for 90 days', function (): void {
+    $this->freezeTime();
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+
+    $this->actingAs($user)->put(route('drops.link.update'), newDropLinkInput(['handle' => 'filippo-fortino']))->assertRedirect();
+
+    $hold = DropHandleHold::query()->where('handle', 'filippo')->firstOrFail();
+    expect($link->fresh()->handle)->toBe('filippo-fortino')
+        ->and($hold->drop_id)->toBe($link->id)
+        ->and($hold->expires_at->isSameSecond(now()->addDays(90)))->toBeTrue();
+});
+
+it('saves settings without a rename', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+
+    $this->actingAs($user)->put(route('drops.link.update'), newDropLinkInput(['title' => 'New title']))
+        ->assertRedirect()->assertInertiaFlash('toast.title', 'Settings saved');
+
+    expect($link->fresh()->title)->toBe('New title')->and(DropHandleHold::query()->count())->toBe(0);
+});
+
+it('renames onto an expired hold or a handle the owner held, but not onto a taken one', function (): void {
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('filippo')->create();
+    DropHandleHold::factory()->create(['handle' => 'old-name', 'user_id' => $user->id, 'expires_at' => now()->addDays(10)]);
+
+    $this->actingAs($user)->put(route('drops.link.update'), newDropLinkInput(['handle' => 'old-name']))->assertRedirect();
+    expect($user->fresh()->dropLink->handle)->toBe('old-name');
+
+    Drop::factory()->personal('taken-one')->create();
+    $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'taken-one']))->assertSessionHasErrors('handle');
+});
+
+it('pauses and resumes', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+
+    $this->actingAs($user)->post(route('drops.link.pause'))->assertRedirect()->assertInertiaFlash('toast.title', 'Drop link paused');
+    expect($link->fresh()->isPaused())->toBeTrue();
+
+    $this->delete(route('drops.link.resume'))->assertRedirect()->assertInertiaFlash('toast.title', 'Drop link is on again');
+    expect($link->fresh()->isPaused())->toBeFalse();
+});
+
+it('lets uploads started before a pause finish')->todo();
+
+it('answers 404 when there is no Drop link to manage', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('drops.link.edit'))->assertNotFound();
+    $this->put(route('drops.link.update'), newDropLinkInput())->assertNotFound();
+    $this->post(route('drops.link.pause'))->assertNotFound();
+    $this->delete(route('drops.link.resume'))->assertNotFound();
+    $this->delete(route('drops.link.destroy'))->assertNotFound();
+});
+
+it('shows the settings page with activity and blocked senders', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Ada']);
+    $link->blockedSenders()->create(['email' => 'spam@example.com']);
+
+    $this->actingAs($user)->get(route('drops.link.edit'))->assertInertia(fn (Assert $page): Assert => $page
+        ->component('drops/link/edit')
+        ->where('link.handle', 'filippo')
+        ->where('link.today', 1)
+        ->where('link.last_7_days.count', 1)
+        ->where('link.latest.sender_name', 'Ada')
+        ->where('link.blocked.0.email', 'spam@example.com')
+        ->where('dropDomain', config('filemax.drop_domain')));
+});
+
+it('keeps received files when the link is turned off', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $received = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready']);
+
+    $this->actingAs($user)->delete(route('drops.link.destroy'))->assertRedirect(route('drops.index'));
+
+    expect($received->fresh())->not->toBeNull()
+        ->and($link->fresh()->handle)->toBeNull()
+        ->and($link->fresh()->closed_at)->not->toBeNull()
+        ->and($user->fresh()->dropLink)->toBeNull()
+        ->and(DropHandleHold::query()->where('handle', 'filippo')->value('user_id'))->toBe($user->id);
+});
+
+it('lets the owner reclaim a released handle', function (): void {
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('filippo')->create();
+    $this->actingAs($user)->delete(route('drops.link.destroy'));
+
+    expect(resolve(CheckDropHandle::class)->handle('filippo', User::factory()->create()))->toBe('reserved');
+    $this->get(route('drops.link.handle', ['handle' => 'filippo']))->assertJson(['status' => 'available']);
+    $this->post(route('drops.link.store'), newDropLinkInput())->assertSessionHasNoErrors();
+    expect($user->fresh()->dropLink->handle)->toBe('filippo');
+
+});
+
+it('turns off the link when its owner leaves the receiving organization', function (): void {
+    $admin = User::factory()->create();
+    $organization = joinOrganization($admin, 'admin');
+    $owner = User::factory()->create();
+    joinOrganization($owner, 'member', $organization);
+    $link = Drop::factory()->for($owner)->personal('filippo')->create(['organization_id' => $organization->id]);
+
+    $this->actingAs($admin)->delete(route('organization.members.destroy', $owner), ['organization_id' => $organization->id])->assertRedirect();
+
+    expect($link->fresh()->closed_at)->not->toBeNull()->and($link->fresh()->handle)->toBeNull()
+        ->and(DropHandleHold::query()->where('handle', 'filippo')->value('user_id'))->toBe($owner->id);
+});
+
+it('leaves a Drop link pointed at another organization alone when its owner is removed', function (): void {
+    $admin = User::factory()->create();
+    $organization = joinOrganization($admin, 'admin');
+    $owner = User::factory()->create();
+    $elsewhere = joinOrganization($owner, 'member');
+    joinOrganization($owner, 'member', $organization);
+    $link = Drop::factory()->for($owner)->personal('filippo')->create(['organization_id' => $elsewhere->id]);
+
+    $this->actingAs($admin)->delete(route('organization.members.destroy', $owner), ['organization_id' => $organization->id])->assertRedirect();
+
+    expect($link->fresh()->closed_at)->toBeNull()->and($link->fresh()->handle)->toBe('filippo');
 });

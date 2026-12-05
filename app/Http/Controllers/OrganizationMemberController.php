@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\TurnOffDropLink;
 use App\Http\Requests\UpdateOrganizationMemberRequest;
 use App\Models\Organization;
 use App\Models\Transfer;
@@ -26,11 +27,11 @@ final class OrganizationMemberController
         return back();
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user, TurnOffDropLink $turnOff): RedirectResponse
     {
         $organization = $this->organization($request, $user);
         Gate::authorize('update', $organization);
-        DB::transaction(function () use ($organization, $user): void {
+        DB::transaction(function () use ($organization, $user, $turnOff): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $organization->users()->detach($user->id);
             $user->tokens()->where('organization_id', $organization->id)->delete();
@@ -39,6 +40,11 @@ final class OrganizationMemberController
             }
 
             $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
+            $link = $user->dropLink;
+            if ($link?->organization_id === $organization->id) {
+                $turnOff->handle($link);
+            }
+
             Transfer::query()->whereBelongsTo($user)->whereBelongsTo($organization)->whereNotNull('drop_id')
                 ->where('status', 'uploading')->whereNull('revoked_at')->update(['revoked_at' => now()]);
         });
