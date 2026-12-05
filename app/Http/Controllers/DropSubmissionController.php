@@ -12,7 +12,7 @@ use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropReceived;
-use App\Providers\AppServiceProvider;
+use App\Services\Network;
 use App\Services\TransferStorage;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -155,7 +155,7 @@ final class DropSubmissionController
         }
 
         // Without an email the sender is their network.
-        $key = 'drop-sender:'.$drop->id.':'.AppServiceProvider::network((string) $request->ip());
+        $key = 'drop-sender:'.$drop->id.':'.Network::of((string) $request->ip());
         if ($drop->sender_daily_limit !== null && RateLimiter::tooManyAttempts($key, $drop->sender_daily_limit)) {
             $tooManyFromSender($drop->sender_daily_limit);
         }

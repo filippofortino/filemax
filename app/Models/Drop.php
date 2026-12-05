@@ -166,6 +166,39 @@ final class Drop extends Model
         return $this->submissions()->where('sender_email', $email)->where('created_at', '>=', $this->startOfToday())->whereNull('revoked_at')->count();
     }
 
+    /** Cache key of the pending sender code for one email on this link. */
+    public function senderCodeKey(string $email): string
+    {
+        return 'drop-code:'.$this->id.':'.hash('sha256', $email);
+    }
+
+    /**
+     * The Drop as the public page sees it. Like transfers and secrets, the owner's name and photo follow their privacy setting.
+     *
+     * @return array<string, mixed>
+     */
+    public function publicPageProps(bool $showOwner): array
+    {
+        $owner = $showOwner ? $this->user : null;
+
+        return [
+            'token' => $this->token,
+            'title' => $this->title,
+            'instructions' => $this->instructions,
+            'owner' => $owner ? ['name' => $owner->name, 'avatar_url' => $owner->avatarUrl()] : null,
+            'organization' => $this->organization->publicName(),
+            'open' => $this->isOpen(),
+            'closes_at' => $this->closes_at?->toIso8601String(),
+            'closed_at' => $this->closedAt()?->toIso8601String(),
+            'closed_early' => $this->closed_at !== null,
+            'max_file_size' => $this->maxFileSize(),
+            'max_submission_size' => $this->max_submission_size,
+            'file_types' => $this->file_types ?? [],
+            'extensions' => $this->extensions ?? [],
+            'accepted_extensions' => $this->acceptedExtensions(),
+        ];
+    }
+
     /** @return list<string> Empty when any file type is accepted. */
     public function acceptedExtensions(): array
     {

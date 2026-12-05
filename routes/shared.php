@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\DropSenderController;
+use App\Http\Controllers\DropSenderVerificationController;
 use App\Http\Controllers\DropSubmissionController;
 use App\Http\Controllers\OpenSecretController;
 use App\Http\Controllers\SharedDropController;
@@ -41,7 +42,7 @@ Route::get('/d/{drop:token}', [SharedDropController::class, 'show'])->name('shar
     ->missing(fn (Request $request) => Inertia::render('shared/drop', ['drop' => null])->toResponse($request)->setStatusCode(404));
 Route::post('/d/{drop:token}/submissions', [DropSubmissionController::class, 'store'])->middleware('throttle:drop-submissions')->name('shared.drops.submissions.store');
 Route::post('/d/{drop:token}/sender', [DropSenderController::class, 'store'])->middleware('throttle:drop-sender-codes')->name('shared.drops.sender.store');
-Route::post('/d/{drop:token}/sender/verify', [DropSenderController::class, 'verify'])->name('shared.drops.sender.verify');
+Route::post('/d/{drop:token}/sender/verify', [DropSenderVerificationController::class, 'store'])->name('shared.drops.sender.verify');
 
 // Drop uploads reuse the transfer upload controllers, so they carry the same {transfer}/{file}/{part} parameters.
 Route::prefix('drop-uploads/{transfer}')->name('shared.drops.uploads.')->group(function (): void {
