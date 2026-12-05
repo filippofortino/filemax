@@ -27,14 +27,15 @@
   - The existing `drop-submissions` limit (30/hour per network) still applies.
 - Daily caps reset at midnight in `config('filemax.timezone')` (Europe/Rome).
   - The **link cap** counts this link's submissions created since that midnight with `revoked_at` null. Cancelled ones don't count, and creation is checked under `lockForUpdate` on the drop row.
-  - The **sender cap** counts submission starts in a `RateLimiter` bucket that decays at the next midnight. Its key is the confirmed email when the email code is on, and the network when it's off.
+  - The **sender cap** counts the same way when the email code is on: this link's submissions since that midnight with the same `sender_email` and `revoked_at` null. When the code is off there is no email, so it counts submission starts in a `RateLimiter` bucket keyed by network that decays at the next midnight.
 - Pause stops new submissions. Uploads already started may finish (`acceptsUploadsUntil()` returns null for a Drop link that hasn't been turned off). Turning off sets `closed_at`, which gives the same 1-day grace as a closed Drop, and keeps every received transfer.
 - Paused, unknown, held and reserved handles all return the **same** 404 response, `shared/unavailable` with `reason: 'link'`. It shows no owner and no organization.
-- Every response on the drop domain sends `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`.
+- The handle page and its unavailable response send `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`, and so does the unavailable response from `/d/{token}`. The rest of the app also answers on the drop host, because routes without a domain match any host. That is accepted: those pages need a session, and `/login` there behaves as it does on the main host.
 - The public page always shows the owner's name. It ignores `show_name_on_transfers`, because the handle already names them.
 - Email code off: no email field is shown, `sender_email` stays null, the sender cap counts by network, and blocking doesn't apply.
 - Owner emails all respect `UserSettings::notify_drop_received`. Mode "each" uses the existing per-upload `DropReceived` email (still limited to 10 an hour). Mode "daily" sends one summary at **18:00** Rome time covering the **24 hours** before it, and nothing on days without uploads. The limit email goes out at most once a day, when the submission that fills the cap is created.
-- Personal drops never appear in the Drops list, the Drops counts, `DropResource` or API v1. The API returns 404 for them, so its contract stays the same.
+- Personal drops never appear in the Drops list, the Drops counts, `DropResource` or the API v1 Drops endpoints, which return 404 for them. API v1 Received does change: it shares `ReceivedTransferResource`, so for Drop link uploads `drop.closes_at` and `drop.closed_at` can be null, and it gains `drop.personal`, `sender_email`, `can_block` and `blocked`.
+- New files are created with `php artisan make:* --no-interaction` (`make:migration`, `make:model -f`, `make:notification`, `make:command`, `make:request`, `make:class`), so the file names in this plan show intent and the migration's timestamp will differ.
 - Copy uses curly quotes and apostrophes (’ “ ”), as the existing code does. Icons come only from Hugeicons.
 - Config: `filemax.drop_domain` = `env('FILEMAX_DROP_DOMAIN', 'drop.'.parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST))`. Tests reach the page through `route('drop-link.show', $handle)`, which produces the full domain URL.
 
@@ -44,7 +45,7 @@
 2. **A capitalised or trailing-slash URL** (`/Filippo`, `/filippo/`) lands on the right page and doesn't fall through to "unavailable". → Task 4 test `redirects a capitalised handle to the lowercase one`.
 3. **The day boundary is Rome midnight, not UTC.** A submission at 00:30 Rome time (23:30 UTC the day before) counts toward the new day. → Task 4 test `resets the link cap at midnight Rome time`.
 4. **Turning off and then on again within 90 days** with the same handle works for the owner and is blocked for everyone else. → Task 3 test `lets the owner reclaim a released handle`.
-5. **A verified sender who reloads the page** doesn't need a second code in the same session, but the 3-a-day cap still applies. → Task 5 test `keeps a verified sender verified for the session`.
+5. **A verified sender who reloads the page** doesn't need a second code in the same session, but the 3-a-day cap still applies. → Task 5 test `keeps a verified sender verified for the session` (the page gets `drop.verified_email`, and Task 9 skips the code step when it is set).
 
 ---
 
@@ -155,7 +156,7 @@ Expected: FAIL (the `personal()` state doesn't exist yet).
   - In `DropController::index` and `Api/V1/DropController::index`, add `->where('personal', false)` to the base query.
   - API `show`, web `CloseDropController` and API `CloseDropController` each start with `abort_if($drop->personal, 404)`.
 - **`TransferPolicy::submit`:** compare against `acceptsUploadsUntil()` only when it isn't null.
-- **Remaining `closes_at` readers:** `ReceivedTransferResource`, the finalize response in `DropSubmissionController::update` and `DropReceived` use `?->toIso8601String()`. `DropReceived` already shows its "stays open until" line only when the Drop is open, so guard it with `closes_at !== null`.
+- **Remaining `closes_at` readers:** `ReceivedTransferResource` (whose `drop` block also gains `personal`), the finalize response in `DropSubmissionController::update` and `DropReceived` use `?->toIso8601String()`. The frontend readers of these fields are updated in Task 9. `DropReceived` already shows its "stays open until" line only when the Drop is open, so guard it with `closes_at !== null`.
 - **`DropResource`:** stays non-null, because personal drops never reach it.
 
 - [ ] **Step 4: Run them and see them pass, together with the existing Drop suites**
@@ -242,10 +243,20 @@ it('rejects an organization the user is not in', function (): void {
         ->assertSessionHasErrors('organization_id');
 });
 
+it('reserves every single-segment path the app already answers', function (): void {
+    $paths = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route): bool => $route->getDomain() === null && preg_match('#^[a-z0-9-]+$#', $route->uri()) === 1)
+        ->map(fn ($route): string => $route->uri())
+        ->filter(fn (string $uri): bool => preg_match(Drop::HANDLE_PATTERN, $uri) === 1)
+        ->unique();
+
+    expect($paths->diff(Drop::RESERVED_HANDLES)->values()->all())->toBe([]);
+});
+
 it('turns a race for the same handle into a validation error', function (): void { /* insert the row between validation and create, by hooking Drop::creating; expect the session error 'handle' => 'Someone already uses filippo.' */ });
 ```
 
-`newDropLinkInput(array $overrides = [])` lives at the top of `DropLinkTest.php`, shaped like `newDropInput` in `DropTest.php`, with the defaults from Global Constraints. Create `DropHandleHold::factory()` if no factory exists.
+`newDropLinkInput(array $overrides = [])` lives at the top of `DropLinkTest.php`, shaped like `newDropInput` in `DropTest.php`, with the defaults from Global Constraints. Create `DropHandleHold::factory()` if no factory exists. When the reserved-path test fails, add the missing paths to `RESERVED_HANDLES` rather than changing the test.
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -285,7 +296,7 @@ Expected: PASS
 **Interfaces:**
 - Consumes: `CheckDropHandle`, `DropLinkRequest`, `User::dropLink()`.
 - Produces:
-  - **`UpdateDropLink::handle(Drop $link, array $data): Drop`:** same `$data` shape as `TurnOnDropLink`. When the handle changes, it `updateOrCreate`s a hold on the old handle with `{user_id, drop_id: $link->id, expires_at: now()+90d}`.
+  - **`UpdateDropLink::handle(Drop $link, array $data): Drop`:** same `$data` shape as `TurnOnDropLink`. When the handle changes, it `updateOrCreate`s a hold on the old handle with `{user_id, drop_id: $link->id, expires_at: now()+90d}`. Like `TurnOnDropLink`, it deletes an expired hold, or the user's own hold, on the new handle, and turns a `UniqueConstraintViolationException` into the "taken" error on `handle`.
   - **`TurnOffDropLink::handle(Drop $link): void`:** sets `closed_at = now()`, `paused_at = null` and `handle = null`, and creates the hold `{user_id, drop_id: null, expires_at: now()+90d}`. Received transfers stay.
   - **`DropLinkResource`**, used by the edit page and the Drops card:
     - Link: `{handle, url, title, instructions, organization: {id, name}, paused_at, keep_days, max_file_size, max_submission_size, file_types, extensions, require_email_code, daily_limit, sender_daily_limit, notify_each_upload}`
@@ -434,10 +445,11 @@ it('answers paused, unknown and held handles identically', function (): void {
     Drop::factory()->personal('paused')->create(['paused_at' => now()]);
     DropHandleHold::factory()->create(['handle' => 'released', 'drop_id' => null, 'expires_at' => now()->addDays(10)]);
 
-    $bodies = collect(['paused', 'nobody', 'released', 'admin'])->map(fn (string $handle) => $this->get(route('drop-link.show', $handle))
-        ->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex')->getContent());
-
-    expect($bodies->unique())->toHaveCount(1);
+    foreach (['paused', 'nobody', 'released', 'admin'] as $handle) {
+        // Inertia payloads carry the request URL, so compare the component and props rather than raw bodies.
+        $this->get(route('drop-link.show', $handle))->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertInertia(fn (Assert $page): Assert => $page->component('shared/unavailable')->where('reason', 'link')->missing('drop')->missing('branding'));
+    }
 });
 
 it('forwards a renamed handle while the link is open', function (): void { /* hold 'filippo' → link 'filippo-fortino' gives a redirect to route('drop-link.show', 'filippo-fortino'); paused gives 404 */ });
@@ -526,6 +538,7 @@ Expected: PASS
     - `Limit::perHour(5)` by email
     - `Limit::perHour(10)` by `$this->network(ip)`
     - Each responds with JSON 429 "Too many codes requested. Try again later."
+  - **Page prop:** `DropLinkPageController` adds `drop.verified_email: ?string`, read from `session('drop_senders.{drop_id}')`.
   - **`DropSenderCode`** is a Notification sent on demand with `Notification::route('mail', $email)->notify(new DropSenderCode($drop, $code))`.
 
 Rules:
@@ -709,7 +722,7 @@ Activate the `inertia-react-development`, `wayfinder-development` and `tailwindc
 **Files:**
 - Create: `resources/scripts/components/drop-fields.tsx`, `components/drop-link-form.tsx`, `pages/drops/link/create.tsx`, `pages/drops/link/edit.tsx`
 - Modify: `pages/drops/create.tsx` (use `drop-fields`), `pages/drops/index.tsx`, `DropController::index` (`dropLink` prop), `resources/scripts/types`
-- Test: `tests/Feature/DropLinkTest.php` (Inertia props), plus `bun run lint`, `bun run types` and `bun run build` (check `package.json` for the exact script names)
+- Test: `tests/Feature/DropLinkTest.php` (Inertia props), `tests/Browser/DropLinkBrowserTest.php` (new; follow `tests/Browser/DropBrowserTest.php`), plus `bun run lint`, `bun run types` and `bun run build` (check `package.json` for the exact script names)
 
 **Interfaces:**
 - Consumes: `DropLinkResource`, the routes `drops.link.*`, `received.block`, and `drops.link.blocked.destroy` through Wayfinder (`@/routes/drops/link`).
@@ -751,10 +764,12 @@ What to build:
     - **Blocked senders:** "They can still open the page, but no code is sent and nothing they upload reaches you. Block someone from any upload in Received." Each row shows the email, "Blocked {d M Y}" and "Unblock".
     - **Turn off Drop link:** "Deletes the link and these settings. Files you’ve received stay in Received. {url} stays reserved for you for 90 days." Button "Turn off", behind a confirm dialog with the same text.
 
-- [ ] **Step 1: Write the failing test:** the Drops index has a `dropLink` prop (null without a link; with one, `today` and `url` set to `route('drop-link.show', 'filippo')`).
+- [ ] **Step 1: Write the failing tests:**
+  - Feature: the Drops index has a `dropLink` prop (null without a link; with one, `today` and `url` set to `route('drop-link.show', 'filippo')`).
+  - Browser: `turns on a Drop link from the Drops page` (Turn on → type a handle → see "is available." → Turn on link → the card shows the URL), and `pauses and resumes from the card` (Pause → the dialog → Pause link → the "Paused" badge → Turn back on).
 - [ ] **Step 2: Run it and see it fail**: `php artisan test --compact tests/Feature/DropLinkTest.php --filter=dropLink`
 - [ ] **Step 3: Implement the prop, then the components.** Run `php artisan wayfinder:generate` if the Vite plugin isn't running.
-- [ ] **Step 4: Verify**: the test passes, and `bun run lint`, `bun run types` and `bun run build` are clean. Do one manual pass in the browser at `https://{worktree}.test/drops` (resolve the URL with Boost `get-absolute-url`) covering turn on, pause, resume, rename and turn off.
+- [ ] **Step 4: Verify**: the feature and browser tests pass (`php artisan test --compact tests/Browser/DropLinkBrowserTest.php`), and `bun run lint`, `bun run types` and `bun run build` are clean. Do one manual pass in the browser at `https://{worktree}.test/drops` (resolve the URL with Boost `get-absolute-url`) covering turn on, pause, resume, rename and turn off.
 - [ ] **Step 5: Commit**: `feat(drop-link): Drops card, turn-on and settings pages`
 
 ---
@@ -764,8 +779,8 @@ What to build:
 **Requires the user's approval first:** run `bunx --bun shadcn@latest add input-otp`, which adds the `input-otp` dependency and `components/ui/input-otp.tsx` in the base-nova style. If it isn't approved, use the existing `Input` with `autocomplete="one-time-code" inputMode="numeric" maxLength={6}` instead, and leave everything else in this task the same.
 
 **Files:**
-- Modify: `pages/shared/drop.tsx`, `pages/shared/unavailable.tsx`, `pages/received/show.tsx`, `resources/scripts/types`
-- Test: `bun run lint`, `bun run types` and `bun run build`, plus a browser pass on `drop.{worktree}.test/{handle}`
+- Modify: `pages/shared/drop.tsx`, `pages/shared/unavailable.tsx`, `pages/received/show.tsx`, `resources/scripts/lib/types.ts`
+- Test: `tests/Browser/DropLinkBrowserTest.php`, plus `bun run lint`, `bun run types` and `bun run build`
 
 **Interfaces:**
 - Consumes:
@@ -788,13 +803,22 @@ What to build:
     - Under it: "Send a new code in 0:{ss}", which becomes the "Send a new code" button, and "Change email", which goes back to the form and keeps the files.
   - **`limit_reached === 'link'`** on load, or a 429 `link_limit`: show the "Try again tomorrow" screen (Task 4 copy) with the line "{owner} · {domain}/{handle}" under it. A 429 `sender_limit` shows "You’ve sent a lot today".
   - Footer: "Requested with Filemax."
+  - **Already verified** (`drop.verified_email` set): no email field and no code step. Show "Sending as **{email}**" with a "Change email" button, which clears it on the client and brings back the email field and the code step.
+  - **Sent screen:** `showSent` reads the finalize response, where `closes_at` is now null for a Drop link. Show no "open until" line in that case.
+- **Nullable dates elsewhere:** in `lib/types.ts`, make the Received `drop.closes_at` and `drop.closed_at` `string | null` and add `drop.personal: boolean`, `sender_email`, `can_block` and `blocked`. In `received/show.tsx` (around line 240), a Drop link upload reads "Through your Drop link." in place of the "Open until …" and "Closed …" lines. `drops/index.tsx` and `drops/create.tsx` read `DropResource`, which stays non-null, so leave them.
 - **`shared/unavailable.tsx` with `reason: 'link'`:** the Task 4 copy, icon `Unlink01Icon`, no organization, footer "Filemax".
 - **`received/show.tsx`:** when `can_block`, show a "Block sender" button with the confirm dialog "Block {email}? Nothing they send through your Drop link will reach you. You can unblock them in Drop link settings." When `blocked`, show the muted text "Blocked".
 
 - [ ] **Step 1: Ask for approval of `input-otp`** (if the controller hasn't already), then add it.
-- [ ] **Step 2: Implement.** Keep every upload URL built with Wayfinder `.url()` from routes without a domain, so they stay path-relative on the drop host and the host-only session cookie and XSRF token keep working.
-- [ ] **Step 3: Verify**: `bun run lint`, `bun run types` and `bun run build` are clean. In the browser, send files through a link with codes on (the code comes from the `log` mailer or Herd's mail viewer), with codes off, after hitting the cap (set `daily_limit` to 5), to a paused link, and to an unknown handle. Check the phone layout at 390 px against PD-Upload-Phone.
-- [ ] **Step 4: Commit**: `feat(drop-link): public upload page with the email code step`
+- [ ] **Step 2: Write the failing browser tests** in `tests/Browser/DropLinkBrowserTest.php`:
+  - `sends files after confirming the email with a code`: fake notifications, read the code from `Notification::assertSentOnDemand`, type it into the OTP field, and expect the sent screen and a `ready` transfer with that `sender_email`.
+  - `shows try again tomorrow when the cap is reached`.
+  - `shows the same page for a paused link and an unknown handle`.
+  
+  Visit the page on the drop host: Chromium resolves `*.localhost` to loopback, so with `APP_URL=http://localhost` the drop domain is `drop.localhost`. Check how `DropBrowserTest` builds its base URL and port, and reuse that with the drop host. If the browser plugin can't reach the subdomain, say so in the task report rather than moving the page off the drop domain.
+- [ ] **Step 3: Implement.** Keep every upload URL built with Wayfinder `.url()` from routes without a domain, so they stay path-relative on the drop host and the host-only session cookie and XSRF token keep working.
+- [ ] **Step 4: Verify**: the browser tests pass, and `bun run lint`, `bun run types` and `bun run build` are clean. In the browser, send files through a link with codes on (the code comes from the `log` mailer or Herd's mail viewer), with codes off, after hitting the cap (set `daily_limit` to 5), to a paused link, and to an unknown handle. Check the phone layout at 390 px against PD-Upload-Phone.
+- [ ] **Step 5: Commit**: `feat(drop-link): public upload page with the email code step`
 
 ---
 
