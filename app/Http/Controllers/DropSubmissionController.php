@@ -10,12 +10,14 @@ use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
 use App\Models\Transfer;
 use App\Models\TransferFile;
+use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropReceived;
 use App\Providers\AppServiceProvider;
 use App\Services\TransferStorage;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +31,8 @@ final class DropSubmissionController
     {
         /** @var array{sender_name: string, message?: ?string, files: list<array{name: string, size: int, type?: ?string, folder?: ?string}>} $data */
         $data = $request->validated();
-        $transfer = DB::transaction(function () use ($drop, $data, $storage, $request): Transfer {
+        $limitReached = false;
+        $transfer = DB::transaction(function () use ($drop, $data, $storage, $request, &$limitReached): Transfer {
             // Member removal locks the owner before closing their Drops and cancelling unfinished submissions.
             $drop->user()->sharedLock()->firstOrFail(['id']);
             // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
@@ -46,6 +49,7 @@ final class DropSubmissionController
                 'visibility' => 'drop',
                 'expires_in_days' => $drop->keep_days,
             ]);
+            $limitReached = $drop->personal && $drop->daily_limit !== null && $drop->submissionsToday() === $drop->daily_limit;
             foreach ($data['files'] as $position => $file) {
                 $transfer->files()->create([
                     'original_name' => $file['name'],
@@ -60,6 +64,9 @@ final class DropSubmissionController
             return $transfer;
         });
         $request->session()->put('drop_uploads.'.$transfer->id, true);
+        if ($limitReached) {
+            $this->notifyLimitReached($drop);
+        }
 
         return response()->json(['submission' => ['id' => $transfer->id, 'files' => TransferFileResource::collection($transfer->files)->resolve($request)]], 201);
     }
@@ -87,7 +94,9 @@ final class DropSubmissionController
             $transfer->update(['status' => 'ready', 'received_at' => now(), 'expires_at' => now()->addDays($transfer->expires_in_days)]);
 
             $owner = $transfer->user;
-            if ($owner->settings->notify_drop_received) {
+            // A Drop link in daily mode sends its owner a summary instead.
+            $perUpload = $transfer->drop?->personal !== true || $transfer->drop->notify_each_upload;
+            if ($perUpload && $owner->settings->notify_drop_received) {
                 // Ten emails an hour per Drop; beyond that submissions still arrive, just quietly.
                 RateLimiter::attempt('drop-mail:'.$transfer->drop_id, 10, fn () => $owner->notify(new DropReceived($transfer)), 3600);
             }
@@ -153,6 +162,16 @@ final class DropSubmissionController
         RateLimiter::hit($key, (int) max(1, ceil(now()->diffInSeconds(now(Config::string('filemax.timezone'))->addDay()->startOfDay(), true))));
 
         return null;
+    }
+
+    /** Emails the owner once per Rome day when the link's cap fills. */
+    private function notifyLimitReached(Drop $drop): void
+    {
+        $now = now(Config::string('filemax.timezone'));
+        $owner = $drop->user;
+        if ($owner->settings->notify_drop_received && Cache::add('drop-limit-mail:'.$drop->id.':'.$now->toDateString(), true, (int) max(1, ceil($now->diffInSeconds($now->copy()->addDay()->startOfDay(), true))))) {
+            $owner->notify(new DropLinkLimitReached($drop));
+        }
     }
 
     private function tooMany(string $reason, string $message): never
