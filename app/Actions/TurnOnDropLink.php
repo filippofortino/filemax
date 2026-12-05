@@ -12,17 +12,24 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class TurnOnDropLink
+final readonly class TurnOnDropLink
 {
+    public function __construct(private CheckDropHandle $check) {}
+
     /** @param array{handle: string, organization_id: string, title: string, instructions?: ?string, keep_days: int, max_file_size?: ?int, max_submission_size?: ?int, file_types?: list<string>, extensions?: list<string>, require_email_code: bool, daily_limit: int, sender_daily_limit: int, notify_each_upload: bool} $data */
     public function handle(User $user, array $data): Drop
     {
         try {
-            return DB::transaction(function () use ($user, $data): Drop {
+            return $this->check->claim($data['handle'], $user, fn (): Drop => DB::transaction(function () use ($user, $data): Drop {
                 $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
                 if ($user->dropLink()->exists()) {
                     throw new HttpResponseException(to_route('drops.index'));
+                }
+
+                // Member removal locks the same row, so a removal that landed after validation is seen here.
+                if (! $user->organizations()->whereKey($data['organization_id'])->exists()) {
+                    throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
                 }
 
                 DropHandleHold::query()->where('handle', $data['handle'])
@@ -46,7 +53,7 @@ final class TurnOnDropLink
                     'sender_daily_limit' => $data['sender_daily_limit'],
                     'notify_each_upload' => $data['notify_each_upload'],
                 ]);
-            });
+            }));
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['handle' => "Someone already uses {$data['handle']}."]);
         }

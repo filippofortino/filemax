@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Actions\CheckDropHandle;
+use App\Actions\TurnOffDropLink;
+use App\Actions\TurnOnDropLink;
+use App\Actions\UpdateDropLink;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Organization;
@@ -10,7 +13,10 @@ use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function (): void {
     $this->withoutVite();
@@ -37,6 +43,24 @@ function newDropLinkInput(array $overrides = []): array
         ...$overrides,
     ];
 }
+
+it('makes default personal handles unique', function (): void {
+    $links = Drop::factory()->count(2)->personal()->create();
+
+    expect($links->pluck('handle')->unique())->toHaveCount(2);
+});
+
+it('gives Drop links a closing time when the migration is rolled back', function (): void {
+    $this->freezeTime();
+    $live = Drop::factory()->personal()->create();
+    $off = Drop::factory()->personal()->create(['handle' => null, 'closed_at' => now()->subDay()]);
+
+    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+
+    expect(DB::table('drops')->where('id', $live->id)->value('closes_at'))->toBe(now()->toDateTimeString())
+        ->and(DB::table('drops')->where('id', $off->id)->value('closes_at'))->toBe(now()->subDay()->toDateTimeString())
+        ->and(collect(Schema::getColumns('drops'))->firstWhere('name', 'closes_at')['nullable'])->toBeFalse();
+});
 
 it('keeps Drop links out of the Drops list and its counts', function (): void {
     $user = User::factory()->create();
@@ -213,6 +237,54 @@ it('turns a race for the same handle into a validation error', function (): void
     expect($user->dropLink)->toBeNull();
 });
 
+it('checks the handle again when it claims it, after validation', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    DropHandleHold::factory()->create(['handle' => 'filippo']);
+
+    expect(fn () => resolve(TurnOnDropLink::class)->handle($user, newDropLinkInput()))->toThrow(ValidationException::class, 'filippo is reserved. Pick another name.')
+        ->and($user->dropLink)->toBeNull();
+
+    $link = Drop::factory()->for($user)->personal('mine')->create();
+    expect(fn () => resolve(UpdateDropLink::class)->handle($link, newDropLinkInput()))->toThrow(ValidationException::class, 'filippo is reserved. Pick another name.')
+        ->and($link->fresh()->handle)->toBe('mine');
+});
+
+it('refuses an organization the owner left after validation', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $left = ['organization_id' => Organization::factory()->create()->id];
+
+    expect(fn () => resolve(TurnOnDropLink::class)->handle($user, newDropLinkInput($left)))->toThrow(ValidationException::class, 'Pick an organization you belong to.');
+
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    expect(fn () => resolve(UpdateDropLink::class)->handle($link, newDropLinkInput($left)))->toThrow(ValidationException::class, 'Pick an organization you belong to.')
+        ->and($link->fresh()->organization_id)->not->toBe($left['organization_id']);
+});
+
+it('does not rename a link turned off since it was loaded', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $stale = Drop::factory()->for($user)->personal('filippo')->create();
+    resolve(TurnOffDropLink::class)->handle($stale->fresh());
+
+    expect(fn () => resolve(UpdateDropLink::class)->handle($stale, newDropLinkInput(['handle' => 'bravo'])))->toThrow(HttpException::class)
+        ->and($stale->fresh()->handle)->toBeNull()
+        ->and(Drop::query()->where('handle', 'bravo')->exists())->toBeFalse();
+});
+
+it('holds the handle a rename just set when a stale turn off lands', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $stale = Drop::factory()->for($user)->personal('filippo')->create();
+    resolve(UpdateDropLink::class)->handle($stale->fresh(), newDropLinkInput(['handle' => 'bravo']));
+
+    resolve(TurnOffDropLink::class)->handle($stale);
+
+    expect(DropHandleHold::query()->where('handle', 'bravo')->where('user_id', $user->id)->exists())->toBeTrue()
+        ->and(DropHandleHold::query()->where('handle', 'filippo')->value('drop_id'))->toBe($stale->id);
+});
+
 it('renames and holds the old handle for 90 days', function (): void {
     $this->freezeTime();
     $user = User::factory()->create();
@@ -292,6 +364,16 @@ it('does not show a revoked upload as the latest', function (): void {
     Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Spam', 'revoked_at' => now()]);
 
     $this->actingAs($user)->get(route('drops.link.edit'))->assertInertia(fn (Assert $page): Assert => $page->where('link.latest.sender_name', 'Ada'));
+});
+
+it('shows the upload received last as the latest, with its id', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $finishedLast = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Ada', 'created_at' => now()->subMinutes(20), 'received_at' => now()]);
+    Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_name' => 'Bea', 'created_at' => now()->subMinutes(15), 'received_at' => now()->subMinutes(10)]);
+
+    $this->actingAs($user)->get(route('drops.link.edit'))
+        ->assertInertia(fn (Assert $page): Assert => $page->where('link.latest.sender_name', 'Ada')->where('link.latest.id', $finishedLast->id));
 });
 
 it('keeps received files when the link is turned off', function (): void {

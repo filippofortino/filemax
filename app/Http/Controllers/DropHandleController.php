@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\CheckDropHandle;
-use App\Http\Requests\DropLinkRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,7 +19,7 @@ final class DropHandleController
 
         return response()->json([
             'status' => $status,
-            'message' => DropLinkRequest::handleMessage($status, $handle),
+            'message' => CheckDropHandle::message($status, $handle),
             'suggestions' => in_array($status, ['taken', 'reserved'], true) ? $check->suggestions($handle, $user) : [],
         ]);
     }

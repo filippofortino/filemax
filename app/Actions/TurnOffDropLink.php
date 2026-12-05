@@ -14,6 +14,13 @@ final class TurnOffDropLink
     public function handle(Drop $link): void
     {
         DB::transaction(function () use ($link): void {
+            // Read the link again under a row lock, so a rename that landed since it was loaded is the handle kept.
+            $locked = Drop::query()->lockForUpdate()->find($link->id);
+            if ($locked === null || $locked->closed_at !== null || $locked->handle === null) {
+                return;
+            }
+            $link = $locked;
+
             DropHandleHold::query()->updateOrCreate(
                 ['handle' => $link->handle],
                 ['user_id' => $link->user_id, 'drop_id' => null, 'expires_at' => now()->addDays(90)],
@@ -21,5 +28,7 @@ final class TurnOffDropLink
 
             $link->forceFill(['closed_at' => now(), 'paused_at' => null, 'handle' => null])->save();
         });
+
+        $link->refresh();
     }
 }

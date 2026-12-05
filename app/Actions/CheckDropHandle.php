@@ -7,10 +7,28 @@ namespace App\Actions;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\User;
+use Closure;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class CheckDropHandle
 {
+    /** What the handle field says for a status. */
+    public static function message(string $status, string $handle): string
+    {
+        $domain = Config::string('filemax.drop_domain');
+
+        return match ($status) {
+            'available' => "{$domain}/{$handle} is available.",
+            'current' => 'This is your link now.',
+            'taken' => "Someone already uses {$handle}.",
+            'reserved' => "{$handle} is reserved. Pick another name.",
+            default => 'Use 3 to 30 lowercase letters, numbers or hyphens, starting with a letter.',
+        };
+    }
+
     /** @return 'invalid'|'reserved'|'taken'|'current'|'available' */
     public function handle(string $handle, User $user): string
     {
@@ -30,6 +48,28 @@ final class CheckDropHandle
         $held = DropHandleHold::query()->where('handle', $handle)->where('expires_at', '>', now())->where('user_id', '!=', $user->id)->exists();
 
         return $held ? 'reserved' : 'available';
+    }
+
+    /**
+     * Runs the write that gives the user this handle under a lock every claim takes, after checking again that the handle is free.
+     * Without it, another owner could claim and turn off the handle between the form's check and this write, leaving a hold and a live link on one handle.
+     * Take it outside the write's transaction, so it lasts until the commit.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    public function claim(string $handle, User $user, Closure $write): mixed
+    {
+        return Cache::lock('drop-handle-claims', 10)->block(5, function () use ($handle, $user, $write): mixed {
+            $status = $this->handle($handle, $user);
+            if ($status !== 'available' && $status !== 'current') {
+                throw ValidationException::withMessages(['handle' => self::message($status, $handle)]);
+            }
+
+            return $write();
+        });
     }
 
     /** @return list<string> */

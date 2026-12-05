@@ -7,26 +7,12 @@ namespace App\Http\Requests;
 use App\Actions\CheckDropHandle;
 use App\Models\Drop;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /** @ignoreSchema documented inline on its endpoint, not as a named model */
 final class DropLinkRequest extends FormRequest
 {
-    public static function handleMessage(string $status, string $handle): string
-    {
-        $domain = Config::string('filemax.drop_domain');
-
-        return match ($status) {
-            'available' => "{$domain}/{$handle} is available.",
-            'current' => 'This is your link now.',
-            'taken' => "Someone already uses {$handle}.",
-            'reserved' => "{$handle} is reserved. Pick another name.",
-            default => 'Use 3 to 30 lowercase letters, numbers or hyphens, starting with a letter.',
-        };
-    }
-
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -58,8 +44,8 @@ final class DropLinkRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'handle.regex' => self::handleMessage('invalid', ''),
-            'handle.not_regex' => self::handleMessage('invalid', ''),
+            'handle.regex' => CheckDropHandle::message('invalid', ''),
+            'handle.not_regex' => CheckDropHandle::message('invalid', ''),
             'title.required' => 'Add a title so people know what to send.',
             'max_file_size.max' => 'Filemax accepts files up to 100 GB. Enter 100 GB or less.',
             'max_submission_size.gte' => 'Make the total at least the size per file.',
@@ -79,7 +65,7 @@ final class DropLinkRequest extends FormRequest
             $status = resolve(CheckDropHandle::class)->handle($handle, $this->user());
 
             if ($status !== 'available' && $status !== 'current') {
-                $validator->errors()->add('handle', self::handleMessage($status, $handle));
+                $validator->errors()->add('handle', CheckDropHandle::message($status, $handle));
             }
         }];
     }
