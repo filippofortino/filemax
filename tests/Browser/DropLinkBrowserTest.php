@@ -44,3 +44,44 @@ it('pauses and resumes from the card', function (): void {
 
     expect($link->fresh()->isPaused())->toBeFalse();
 });
+
+it('renames, pauses, unblocks and turns off from the settings page', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $link->blockedSenders()->create(['email' => 'spam@example.com']);
+    $this->actingAs($user);
+
+    $page = visit('/drops/link')->resize(1280, 1100)
+        ->assertSee('Drop link settings')
+        ->fill('#link-handle', 'filippo-studio')
+        ->assertSee('/filippo-studio is available.')
+        ->assertSee('keeps forwarding there for 90 days')
+        ->click('form button:text-is("Pause link")')
+        ->click('[role="dialog"] button:text-is("Pause link")')
+        ->assertSee('Drop link paused')
+        ->assertValue('#link-handle', 'filippo-studio');
+
+    expect($link->fresh())->handle->toBe('filippo')->isPaused()->toBeTrue();
+
+    $page->click('form button:text-is("Turn back on")')
+        ->assertSee('Drop link is on again')
+        ->fill('#daily-limit', '40')
+        ->click('button[aria-label="Unblock spam@example.com"]')
+        ->assertSee('Sender unblocked')
+        ->assertDontSee('Blocked '.now()->format('j M Y'))
+        ->click('button[type="submit"]:text-is("Save changes")')
+        ->assertSee('Settings saved')
+        ->assertSee('This is your link now.');
+
+    expect($link->fresh())->handle->toBe('filippo-studio')->daily_limit->toBe(40)->isPaused()->toBeFalse()
+        ->and($link->blockedSenders()->count())->toBe(0);
+
+    $page->click('section[aria-labelledby="link-off"] button:text-is("Turn off")')
+        ->assertSee('Turn off your Drop link?')
+        ->click('[role="dialog"] button:text-is("Turn off")')
+        ->assertSee('Get a link that’s always open')
+        ->assertPathIs('/drops')
+        ->assertNoJavascriptErrors();
+
+    expect($link->fresh()->closed_at)->not->toBeNull();
+});
