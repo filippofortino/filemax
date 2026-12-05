@@ -29,18 +29,19 @@ final class DropSenderController
         $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:254']]);
         $email = Str::lower($request->string('email')->trim()->toString());
 
-        // A paused, closed or blocked link must be indistinguishable from a normal request, so only the sender cap can differ.
-        if (! $drop->require_email_code || ! $drop->isOpen() || $drop->blockedSenders()->where('email', $email)->exists()) {
-            return $this->sent();
-        }
-        if ($drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($email) >= $drop->sender_daily_limit) {
+        $deliverable = $drop->require_email_code && $drop->isOpen() && ! $drop->blockedSenders()->where('email', $email)->exists();
+        if ($deliverable && $drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($email) >= $drop->sender_daily_limit) {
             return response()->json(['message' => 'You’ve already sent files from this email as many times as today allows. You can send more tomorrow.', 'reason' => 'sender_limit'], 429);
         }
 
+        // A blocked, paused or code-off link does everything a normal request does except send, so verify can't tell them apart.
         $code = mb_str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         Cache::put(self::codeKey($drop, $email), Hash::make($code), self::CODE_TTL);
         $request->session()->put('drop_sender_pending.'.$drop->id, $email);
-        Notification::route('mail', $email)->notify(new DropSenderCode($drop, $code));
+        if ($deliverable) {
+            // After the response, not queued: a queued job would keep the plaintext code in the jobs table.
+            dispatch(fn () => Notification::route('mail', $email)->notify(new DropSenderCode($drop, $code)))->afterResponse();
+        }
 
         return $this->sent();
     }
@@ -58,13 +59,13 @@ final class DropSenderController
         }
 
         $tries = 'drop-code-tries:'.$drop->id.':'.sha1($email);
-        if (RateLimiter::tooManyAttempts($tries, self::MAX_TRIES)) {
+        // Count the try before the slow hash check, so parallel requests can't exceed the limit.
+        $attempts = RateLimiter::hit($tries, self::LOCK_SECONDS);
+        if ($attempts > self::MAX_TRIES) {
             return response()->json(['message' => 'Too many wrong codes. Try again in a few minutes.', 'reason' => 'too_many_tries'], 429);
         }
         if (! Hash::check($code, $hash)) {
-            RateLimiter::hit($tries, self::LOCK_SECONDS);
-
-            return response()->json(['message' => 'That code isn’t right.', 'reason' => 'wrong', 'tries_left' => RateLimiter::remaining($tries, self::MAX_TRIES)], 422);
+            return response()->json(['message' => 'That code isn’t right.', 'reason' => 'wrong', 'tries_left' => self::MAX_TRIES - $attempts], 422);
         }
 
         Cache::forget(self::codeKey($drop, $email));

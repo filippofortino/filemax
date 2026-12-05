@@ -84,12 +84,14 @@ final class AppServiceProvider extends ServiceProvider
 
         $tooManyCodes = fn (): JsonResponse => response()->json(['message' => 'Too many codes requested. Try again later.'], 429);
         RateLimiter::for('drop-sender-codes', function (Request $request) use ($tooManyCodes): array {
-            $email = mb_strtolower(mb_trim((string) $request->input('email')));
+            $network = self::network((string) $request->ip());
+            // A malformed request without an email is keyed by network, so it can't use up a shared bucket.
+            $email = mb_strtolower($request->string('email')->trim()->toString()) ?: $network;
 
             return [
                 Limit::perMinute(1)->by('drop-code-minute:'.$email)->response($tooManyCodes),
                 Limit::perHour(5)->by('drop-code-hour:'.$email)->response($tooManyCodes),
-                Limit::perHour(10)->by('drop-code-network:'.self::network((string) $request->ip()))->response($tooManyCodes),
+                Limit::perHour(10)->by('drop-code-network:'.$network)->response($tooManyCodes),
             ];
         });
     }

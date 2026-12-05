@@ -7,6 +7,7 @@ use App\Models\DropHandleHold;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\DropSenderCode;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -303,4 +304,26 @@ it('counts the sender cap by email, not by network, and ignores cancelled submis
     Transfer::query()->findOrFail($first->json('submission.id'))->update(['revoked_at' => now()]);
     startLinkSubmission($link)->assertCreated();
     startLinkSubmission($link)->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
+});
+
+it('treats a blocked email like any other when its code is checked', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    $link->blockedSenders()->create(['email' => 'offers@quick-print-deals.biz']);
+
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'offers@quick-print-deals.biz'])->assertStatus(202);
+
+    verifySenderCode($link, '123456')->assertStatus(422)->assertJson(['reason' => 'wrong', 'tries_left' => 4]);
+    Notification::assertNothingSent();
+});
+
+it('writes the owner and organization names into the code email without double escaping', function (): void {
+    $owner = User::factory()->create(['name' => 'Luca D’Angelo & Co']);
+    $link = Drop::factory()->for($owner)->personal()->create();
+    $link->organization->forceFill(['name' => 'Rossi & [Figli]', 'personal' => false])->save();
+
+    $rendered = (new DropSenderCode($link->fresh(), '123456'))->toMail(new AnonymousNotifiable())->render()->toHtml();
+
+    expect($rendered)->toContain('Luca D’Angelo &amp; Co')->not->toContain('&amp;amp;')->not->toContain('&#039;')
+        ->and($rendered)->toContain('Rossi &amp; [Figli]');
 });
