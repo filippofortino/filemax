@@ -108,6 +108,7 @@ it('sends files after confirming the email with a code', function (): void {
         ->assertSee('is accepting files')
         ->assertSee('Send files to Filippo')
         ->assertSee('Open any time')
+        ->assertSee('Any file type')
         ->assertSee('Requested with');
     $page->script(dropFilesOnPage());
     $page->script("() => window.dropFiles([['a.jpg', 8], ['b.pdf', 4]])");
@@ -122,7 +123,12 @@ it('sends files after confirming the email with a code', function (): void {
         ->click('button[type="submit"]:text-is("Continue")')
         ->assertSee('Check your email')
         ->assertSee('Enter it to send your 2 files to Filippo.')
-        ->assertSee('Send a new code in');
+        ->assertSee('Send a new code in')
+        ->click('button:text-is("Change email")')
+        ->assertValue('#sender-email', 'giulia@studiorossi.it')
+        ->assertSee('2 files')
+        ->click('button[type="submit"]:text-is("Continue")')
+        ->assertSee('Check your email');
 
     $code = null;
     Notification::assertSentOnDemand(DropSenderCode::class, function (DropSenderCode $mail, array $channels, object $notifiable) use (&$code): bool {
@@ -147,8 +153,20 @@ it('sends files after confirming the email with a code', function (): void {
 
     $page->click('Send more files')->assertSee('Sending as giulia@studiorossi.it')->assertDontSee('Your email');
 
+    // Going back with the same email reuses the code; the in-process server reruns after-response callbacks, so count distinct codes.
+    $codes = [];
+    Notification::assertSentOnDemand(DropSenderCode::class, function (DropSenderCode $mail) use (&$codes): bool {
+        $codes[] = $mail->code;
+
+        return true;
+    });
+    expect(array_unique($codes))->toBe([$code]);
+
     $this->actingAs($owner);
-    visit('/transfers/received/'.$transfer->id)->resize(1280, 1100)
+    $received = visit('/transfers/received/'.$transfer->id)->resize(320, 740)->assertSee('Block sender');
+    expect($received->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+
+    $received->resize(1280, 1100)
         ->assertSee('Through your Drop link.')
         ->click('button:text-is("Block sender")')
         ->assertSee('Block giulia@studiorossi.it?')
@@ -186,12 +204,33 @@ it('shows try again tomorrow when the cap is reached', function (): void {
     expect(Transfer::query()->count())->toBe(5);
 });
 
+it('shows you’ve sent a lot today when one sender reaches their cap', function (): void {
+    $owner = User::factory()->create(['name' => 'Filippo Fortino']);
+    Drop::factory()->for($owner)->personal('filippo')->create(['require_email_code' => false, 'sender_daily_limit' => 1]);
+
+    $page = visit('/filippo')->withHost(config('filemax.drop_domain'))->resize(1280, 1300)->assertSee('is accepting files');
+    $page->script(dropFilesOnPage());
+    $page->script("() => window.dropFiles([['a.jpg', 8]])");
+    $page->fill('#uploader-name', 'Giulia Rossi')
+        ->click('button[type="submit"]')
+        ->assertSee('Files sent')
+        ->click('Send more files');
+    $page->script("() => window.dropFiles([['b.jpg', 4]])");
+    $page->click('button[type="submit"]')
+        ->assertSee('You’ve sent a lot today')
+        ->assertSee('You’ve already sent Filippo files 1 times today.')
+        ->assertNoJavascriptErrors();
+
+    expect(Transfer::query()->count())->toBe(1);
+});
+
 it('shows the same page for a paused link and an unknown handle', function (): void {
     Drop::factory()->for(User::factory()->create(['name' => 'Filippo Fortino']))->personal('filippo')->create(['paused_at' => now()]);
 
     $paused = visit('/filippo')->withHost(config('filemax.drop_domain'))
         ->assertSee('This link isn’t accepting files right now')
         ->assertDontSee('Filippo')
+        ->assertDontSee('Sent with')
         ->assertNoJavascriptErrors();
     $unknown = visit('/nobody-here')->withHost(config('filemax.drop_domain'))
         ->assertSee('This link isn’t accepting files right now')

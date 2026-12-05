@@ -238,6 +238,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     const [code, setCode] = useState('');
     const [codeError, setCodeError] = useState('');
     const [resendIn, setResendIn] = useState(0);
+    const [codeSentTo, setCodeSentTo] = useState('');
     const [limit, setLimit] = useState<{
         kind: 'link' | 'sender';
         message: string;
@@ -417,7 +418,11 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         }
         if (needsCode) {
             if (!emailValid) emailInput.current?.focus();
-            else void requestCode();
+            // The last code still works and a new one can't be sent yet.
+            else if (email.trim() === codeSentTo && resendIn > 0) {
+                focusHeading.current = true;
+                setCodeStep(true);
+            } else void requestCode();
             return;
         }
         startSending(event.timeStamp);
@@ -447,6 +452,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 { email: email.trim() },
             );
             setResendIn(result.resend_in);
+            setCodeSentTo(email.trim());
             setCode('');
             if (!codeStep) {
                 focusHeading.current = true;
@@ -481,7 +487,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             const { body, message } = cause as Failure;
             const triesLeft = body?.tries_left ?? 0;
             if (body?.reason === 'expired') setResendIn(0);
-            setCode('');
+            if (body?.reason) setCode('');
             setCodeError(
                 body?.reason === 'wrong'
                     ? `That code isn’t right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`
@@ -1368,6 +1374,17 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     : `Open until ${dateTime(drop.closes_at)}`}
                             </span>
                         </li>
+                        {!types && personal && (
+                            <li className="flex items-start gap-2.5">
+                                <HugeiconsIcon
+                                    icon={Files01Icon}
+                                    size={16}
+                                    className="mt-0.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span>Any file type</span>
+                            </li>
+                        )}
                         {types && (
                             <li className="flex items-start gap-2.5">
                                 <HugeiconsIcon
