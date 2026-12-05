@@ -24,6 +24,18 @@ final class DropFactory extends Factory
         ];
     }
 
+    public function personal(string $handle = 'filippo'): self
+    {
+        return $this->state(fn (): array => [
+            'personal' => true,
+            'handle' => $handle,
+            'closes_at' => null,
+            'daily_limit' => 20,
+            'sender_daily_limit' => 3,
+            'keep_days' => 14,
+        ]);
+    }
+
     public function closed(): self
     {
         return $this->state(fn (): array => ['closed_at' => now()->subHour()]);

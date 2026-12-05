@@ -26,7 +26,7 @@ final class DropController
         $now = now();
 
         $user = $request->user() ?? abort(403);
-        $query = Drop::query()->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
+        $query = Drop::query()->where('personal', false)->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
         $statusCounts = array_map(fn (string $option): int => Drop::applyStatus(clone $query, $option, $now)->count(), ['all' => 'all', 'open' => 'open', 'closed' => 'closed']);
         $drops = Drop::applyStatus($query, $status, $now)
             ->withCount(['submissions' => fn (Builder $submissions) => $submissions->where('status', 'ready')])

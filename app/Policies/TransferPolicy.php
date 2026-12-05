@@ -32,7 +32,7 @@ final class TransferPolicy
         return $transfer->drop instanceof Drop
             && request()->hasSession()
             && request()->session()->get('drop_uploads.'.$transfer->id) === true
-            && now()->lt($transfer->drop->acceptsUploadsUntil());
+            && ($transfer->drop->acceptsUploadsUntil() === null || now()->lt($transfer->drop->acceptsUploadsUntil()));
     }
 
     public function upload(?User $user, Transfer $transfer): bool

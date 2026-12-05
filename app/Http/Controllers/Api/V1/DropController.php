@@ -25,7 +25,7 @@ final class DropController
     public function index(IndexDropsRequest $request): AnonymousResourceCollection
     {
         $user = $request->user() ?? abort(403);
-        $query = Drop::query()->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
+        $query = Drop::query()->where('personal', false)->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
 
         return DropResource::collection(Drop::applyStatus($query, $request->string('status', 'all')->toString(), now())
             ->withCount(['submissions' => fn (Builder $submissions) => $submissions->where('status', 'ready')])
@@ -52,6 +52,7 @@ final class DropController
     /** Get a Drop. */
     public function show(Drop $drop): DropResource
     {
+        abort_if($drop->personal, 404);
         Gate::authorize('update', $drop);
 
         return new DropResource($drop->loadCount(['submissions' => fn (Builder $submissions) => $submissions->where('status', 'ready')]));

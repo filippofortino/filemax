@@ -26,7 +26,14 @@ use Illuminate\Support\Str;
  * @property string $token
  * @property string $title
  * @property ?string $instructions
- * @property CarbonInterface $closes_at
+ * @property bool $personal
+ * @property ?string $handle
+ * @property ?CarbonInterface $paused_at
+ * @property bool $require_email_code
+ * @property ?int $daily_limit
+ * @property ?int $sender_daily_limit
+ * @property bool $notify_each_upload
+ * @property ?CarbonInterface $closes_at
  * @property ?CarbonInterface $closed_at
  * @property int $keep_days
  * @property ?int $max_file_size
@@ -37,6 +44,7 @@ use Illuminate\Support\Str;
  * @property CarbonInterface $updated_at
  * @property-read User $user
  * @property-read Collection<int, Transfer> $submissions
+ * @property-read Collection<int, DropBlockedSender> $blockedSenders
  * @property-read ?int $submissions_count
  */
 #[Guarded(['id'])]
@@ -59,6 +67,15 @@ final class Drop extends Model
 
     /** Largest file a Drop accepts; an owner can lower it, never raise it. */
     public const int MAX_FILE_SIZE = 100_000_000_000;
+
+    /** Handles a Drop link can never use. */
+    public const array RESERVED_HANDLES = [
+        'admin', 'api', 'app', 'filemax', 'help', 'support', 'www', 'drop', 'drops', 'mail', 'login', 'logout', 'register', 'signup',
+        'settings', 'account', 'billing', 'about', 'terms', 'privacy', 'security', 'status', 'docs', 'blog', 'team', 'teams', 'received',
+        'transfers', 'secrets', 'storage', 'build', 'assets', 'static', 'drop-uploads', 'up', 'null', 'undefined',
+    ];
+
+    public const string HANDLE_PATTERN = '/^[a-z][a-z0-9-]{1,28}[a-z0-9]$/';
 
     public static function booted(): void
     {
@@ -98,20 +115,47 @@ final class Drop extends Model
         self::query()->whereKey($this->id)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
     }
 
-    public function isOpen(): bool
+    /** @return HasMany<DropBlockedSender, $this> */
+    public function blockedSenders(): HasMany
     {
-        return $this->closed_at === null && $this->closes_at->isFuture();
+        return $this->hasMany(DropBlockedSender::class);
     }
 
-    public function closedAt(): CarbonInterface
+    public function isPaused(): bool
+    {
+        return $this->paused_at !== null;
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->closed_at === null && $this->paused_at === null && ($this->closes_at === null || $this->closes_at->isFuture());
+    }
+
+    public function linkUrl(): ?string
+    {
+        return $this->handle === null ? null : route('drop-link.show', $this->handle);
+    }
+
+    public function closedAt(): ?CarbonInterface
     {
         return $this->closed_at ?? $this->closes_at;
     }
 
-    /** Uploads already started when the Drop closed may still finish within a day. */
-    public function acceptsUploadsUntil(): CarbonInterface
+    /** Uploads already started when the Drop closed may still finish within a day; null means no deadline yet. */
+    public function acceptsUploadsUntil(): ?CarbonInterface
     {
-        return $this->closedAt()->addDay();
+        return $this->closedAt()?->addDay();
+    }
+
+    public function startOfToday(): CarbonInterface
+    {
+        return now(config('filemax.timezone'))->startOfDay()->utc();
+    }
+
+    /** Submissions this Drop received since midnight that count against its daily cap. */
+    public function submissionsToday(): int
+    {
+        return $this->submissions()->where('created_at', '>=', $this->startOfToday())->whereNull('revoked_at')->count();
     }
 
     /** @return list<string> Empty when any file type is accepted. */
@@ -143,6 +187,10 @@ final class Drop extends Model
         return [
             'closes_at' => 'datetime',
             'closed_at' => 'datetime',
+            'paused_at' => 'datetime',
+            'personal' => 'boolean',
+            'require_email_code' => 'boolean',
+            'notify_each_upload' => 'boolean',
             'keep_days' => 'integer',
             'max_file_size' => 'integer',
             'max_submission_size' => 'integer',

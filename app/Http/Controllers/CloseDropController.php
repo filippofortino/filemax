@@ -13,6 +13,7 @@ final class CloseDropController
 {
     public function __invoke(Drop $drop): RedirectResponse
     {
+        abort_if($drop->personal, 404);
         Gate::authorize('update', $drop);
 
         $drop->close();

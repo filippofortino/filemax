@@ -29,8 +29,9 @@ final class ReceivedTransferResource extends JsonResource
                 'id' => $drop->id,
                 'title' => $drop->title,
                 'open' => $drop->isOpen(),
-                'closes_at' => $drop->closes_at->toIso8601String(),
-                'closed_at' => $drop->closedAt()->toIso8601String(),
+                'personal' => $drop->personal,
+                'closes_at' => $drop->closes_at?->toIso8601String(),
+                'closed_at' => $drop->closedAt()?->toIso8601String(),
                 'closed_early' => $drop->closed_at !== null,
             ],
             /** @var list<TransferFileResource> */

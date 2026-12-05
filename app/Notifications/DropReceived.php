@@ -45,7 +45,7 @@ final class DropReceived extends Notification implements ShouldQueueAfterCommit
             ->action('View files', route('received.show', $transfer))
             ->line('Only you can see these files. They’re kept until '.$this->date($transfer->expires_at, 'j M Y').'.');
 
-        if ($drop?->isOpen() === true) {
+        if ($drop?->isOpen() === true && $drop->closes_at !== null) {
             $mail->line('The Drop stays open until '.$this->date($drop->closes_at, 'j M Y, H:i').'. To stop new uploads sooner, close it in Drops.');
         }
 

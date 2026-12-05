@@ -90,7 +90,7 @@ final class DropSubmissionController
 
         $drop = $transfer->drop ?? abort(404);
 
-        return response()->json(['sent' => true, 'open' => $drop->isOpen(), 'closes_at' => $drop->closes_at->toIso8601String()]);
+        return response()->json(['sent' => true, 'open' => $drop->isOpen(), 'closes_at' => $drop->closes_at?->toIso8601String()]);
     }
 
     /** Lets the uploader cancel a submission that hasn't been sent yet. */
