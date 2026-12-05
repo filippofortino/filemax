@@ -385,3 +385,25 @@ it('refuses another owner’s unblock', function (): void {
     $this->actingAs(User::factory()->create())->delete(route('drops.link.blocked.destroy', $blocked))->assertNotFound();
     expect($blocked->fresh())->not->toBeNull();
 });
+
+it('gives the Drops page a null dropLink without a link', function (): void {
+    $this->actingAs(User::factory()->create())->get(route('drops.index'))->assertInertia(fn (Assert $page): Assert => $page
+        ->where('dropLink', null)
+        ->where('dropDomain', config('filemax.drop_domain')));
+});
+
+it('gives the Drops page the dropLink whatever the current organization', function (): void {
+    $user = User::factory()->create();
+    $other = Organization::factory()->create();
+    $other->users()->attach($user);
+    $link = Drop::factory()->for($user)->for($other)->personal('filippo')->create();
+    Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready']);
+
+    expect($user->currentOrganization()->id)->not->toBe($other->id);
+
+    $this->actingAs($user)->get(route('drops.index'))->assertInertia(fn (Assert $page): Assert => $page
+        ->where('dropLink.handle', 'filippo')
+        ->where('dropLink.today', 1)
+        ->where('dropLink.url', route('drop-link.show', 'filippo'))
+        ->where('dropLink.organization.id', $other->id));
+});

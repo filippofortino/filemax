@@ -143,6 +143,28 @@ export type Drop = DropRules & {
     uploads_count: number;
     created_at: string;
 };
+/** The signed-in person's permanent upload link, drop domain / handle. */
+export type DropLink = DropRules & {
+    handle: string;
+    url: string;
+    title: string;
+    instructions: string | null;
+    organization: { id: string; name: string };
+    paused_at: string | null;
+    keep_days: number;
+    require_email_code: boolean;
+    daily_limit: number;
+    sender_daily_limit: number;
+    notify_each_upload: boolean;
+    today: number;
+    last_7_days: { count: number; size: number };
+    latest: {
+        sender_name: string | null;
+        sender_email: string | null;
+        received_at: string;
+    } | null;
+    blocked: { id: string; email: string; created_at: string }[];
+};
 export type ReceivedTransfer = {
     id: string;
     token: string | null;

@@ -2,13 +2,17 @@ import {
     Add01Icon,
     Clock01Icon,
     Copy01Icon,
+    Globe02Icon,
     PackageReceiveIcon,
+    Settings01Icon,
     Tick02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PauseLinkButton, ResumeLinkButton } from '@/components/drop-link-form';
 import {
+    CopyLink,
     ErrorMessage,
     Pagination,
     Shell,
@@ -27,11 +31,15 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { rulesSummary } from '@/lib/drop';
-import { date, dateTime, relativeDay } from '@/lib/format';
-import type { Drop } from '@/lib/types';
+import { rulesSummary, suggestedHandle } from '@/lib/drop';
+import { bytes, date, dateTime, relativeDay } from '@/lib/format';
+import type { Drop, DropLink, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { close, create, index } from '@/routes/drops';
+import {
+    create as turnOnLink,
+    edit as linkSettings,
+} from '@/routes/drops/link';
 import { index as received } from '@/routes/received';
 
 type Status = 'all' | 'open' | 'closed';
@@ -275,12 +283,210 @@ function DropRow({ drop }: { drop: Drop }) {
     );
 }
 
+function time(value: string): string {
+    return new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(new Date(value));
+}
+
+/** "10:42" today, the full date and time before that. */
+function todayOrDateTime(value: string, prefix = ''): string {
+    return relativeDay(value) === 'today'
+        ? `${prefix}${time(value)}`
+        : dateTime(value);
+}
+
+function DropLinkOffCard({ dropDomain }: { dropDomain: string }) {
+    const user = usePage<SharedProps>().props.auth.user;
+    return (
+        <section
+            aria-labelledby="drop-link-title"
+            className="mb-6 flex flex-wrap items-center gap-5 rounded-xl border bg-background p-5"
+        >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <HugeiconsIcon
+                    icon={Globe02Icon}
+                    size={22}
+                    aria-hidden="true"
+                />
+            </span>
+            <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+                <h2
+                    id="drop-link-title"
+                    className="font-sans text-base font-semibold tracking-normal"
+                >
+                    Get a link that’s always open
+                </h2>
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                    One address people can save, like{' '}
+                    <strong className="font-semibold text-foreground">
+                        {dropDomain}/{suggestedHandle(user?.name ?? '')}
+                    </strong>
+                    . They send you files whenever they need to, no account and
+                    no new Drop each time. Pause it whenever you like.
+                </p>
+            </div>
+            <Link href={turnOnLink()} className={cn(buttonVariants())}>
+                Turn on
+            </Link>
+        </section>
+    );
+}
+
+function DropLinkCard({ link }: { link: DropLink }) {
+    const paused = link.paused_at !== null;
+    const displayUrl = link.url.replace(/^https?:\/\//, '');
+    const latest = link.latest;
+    return (
+        <section
+            aria-labelledby="drop-link-title"
+            className="mb-6 flex flex-col gap-5 rounded-xl border bg-background p-5"
+        >
+            <div className="flex flex-wrap items-start gap-4">
+                <span
+                    className={cn(
+                        'flex size-11 shrink-0 items-center justify-center rounded-lg',
+                        paused
+                            ? 'bg-muted text-muted-foreground'
+                            : 'bg-primary/10 text-primary',
+                    )}
+                >
+                    <HugeiconsIcon
+                        icon={Globe02Icon}
+                        size={22}
+                        aria-hidden="true"
+                    />
+                </span>
+                <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <h2
+                            id="drop-link-title"
+                            className="font-sans text-base font-semibold tracking-normal"
+                        >
+                            Your Drop link
+                        </h2>
+                        <span
+                            className={cn(
+                                'inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold',
+                                paused
+                                    ? 'bg-muted text-slate-700'
+                                    : 'bg-emerald-50 text-emerald-700',
+                            )}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={cn(
+                                    'size-2 rounded-full',
+                                    paused ? 'bg-slate-400' : 'bg-emerald-600',
+                                )}
+                            />
+                            {paused ? 'Paused' : 'Open'}
+                        </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                        {link.paused_at
+                            ? `Paused since ${todayOrDateTime(link.paused_at, 'today, ')}. People who open it see that it isn’t accepting files. Your link and settings stay the same.`
+                            : [
+                                  'Always open',
+                                  rulesSummary(link),
+                                  ...(link.require_email_code
+                                      ? ['senders confirm their email']
+                                      : []),
+                              ].join(' · ')}
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                        href={linkSettings()}
+                        className={cn(buttonVariants({ variant: 'outline' }))}
+                    >
+                        <HugeiconsIcon
+                            icon={Settings01Icon}
+                            size={16}
+                            aria-hidden="true"
+                        />
+                        Settings
+                    </Link>
+                    {paused ? (
+                        <ResumeLinkButton />
+                    ) : (
+                        <PauseLinkButton displayUrl={displayUrl}>
+                            Pause
+                        </PauseLinkButton>
+                    )}
+                </div>
+            </div>
+            <CopyLink url={link.url} shareable hiddenLabel="Your Drop link" />
+            <dl className="grid grid-cols-1 gap-4 border-t pt-5 text-sm md:grid-cols-3">
+                <div className="flex flex-col gap-2">
+                    <dt className="text-muted-foreground">Today</dt>
+                    <dd className="flex flex-col gap-2">
+                        <strong className="font-semibold tabular-nums">
+                            {link.today} of {link.daily_limit} submissions
+                        </strong>
+                        <span
+                            aria-hidden="true"
+                            className="block h-1.5 overflow-hidden rounded-full bg-muted"
+                        >
+                            <span
+                                className="block h-full rounded-full bg-primary"
+                                style={{
+                                    width: `${Math.min(100, (link.today / link.daily_limit) * 100)}%`,
+                                }}
+                            />
+                        </span>
+                    </dd>
+                </div>
+                <div className="flex flex-col gap-2">
+                    <dt className="text-muted-foreground">Last 7 days</dt>
+                    <dd className="font-semibold tabular-nums">
+                        {link.last_7_days.count}{' '}
+                        {link.last_7_days.count === 1
+                            ? 'submission'
+                            : 'submissions'}{' '}
+                        · {bytes(link.last_7_days.size)}
+                    </dd>
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                    <dt className="text-muted-foreground">Latest</dt>
+                    <dd className="min-w-0 truncate">
+                        {latest ? (
+                            <Link href={received()} className="font-semibold">
+                                {[
+                                    latest.sender_name ?? 'Someone',
+                                    latest.sender_email,
+                                    todayOrDateTime(latest.received_at),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </Link>
+                        ) : (
+                            <span className="text-muted-foreground">
+                                No uploads yet
+                            </span>
+                        )}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+    );
+}
+
 type Props = {
     drops: Paginated<Drop>;
     status: Status;
     statusCounts: Record<Status, number>;
+    dropLink: DropLink | null;
+    dropDomain: string;
 };
-export default function Index({ drops, status, statusCounts }: Props) {
+export default function Index({
+    drops,
+    status,
+    statusCounts,
+    dropLink,
+    dropDomain,
+}: Props) {
     const [pending, setPending] = useState(false);
     const cancelVisit = useRef<(() => void) | undefined>(undefined);
     const cancelPending = useCallback(() => {
@@ -335,6 +541,11 @@ export default function Index({ drops, status, statusCounts }: Props) {
                     </Link>
                     .
                 </p>
+                {dropLink ? (
+                    <DropLinkCard link={dropLink} />
+                ) : (
+                    <DropLinkOffCard dropDomain={dropDomain} />
+                )}
                 {statusCounts.all > 0 && (
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <ToggleGroup

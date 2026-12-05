@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\CreateDrop;
 use App\Http\Requests\IndexDropsRequest;
 use App\Http\Requests\StoreDropRequest;
+use App\Http\Resources\DropLinkResource;
 use App\Http\Resources\DropResource;
 use App\Models\Drop;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,10 +40,15 @@ final class DropController
             return redirect($drops->url($drops->lastPage()));
         }
 
+        // Queried, not the cached relation: the user model can outlive a request (browser tests share it).
+        $dropLink = $user->dropLink()->with('organization')->first();
+
         return Inertia::render('drops/index', [
             'drops' => DropResource::collection($drops),
             'status' => $status,
             'statusCounts' => $statusCounts,
+            'dropLink' => $dropLink === null ? null : new DropLinkResource($dropLink)->resolve($request),
+            'dropDomain' => config('filemax.drop_domain'),
         ]);
     }
 
