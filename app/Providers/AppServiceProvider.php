@@ -81,6 +81,17 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('drop-submissions', fn (Request $request): Limit => Limit::perHour(30)
             ->by(self::network((string) $request->ip()))
             ->response(fn (): JsonResponse => response()->json(['message' => 'Too many uploads from your network. Try again later.'], 429)));
+
+        $tooManyCodes = fn (): JsonResponse => response()->json(['message' => 'Too many codes requested. Try again later.'], 429);
+        RateLimiter::for('drop-sender-codes', function (Request $request) use ($tooManyCodes): array {
+            $email = mb_strtolower(mb_trim((string) $request->input('email')));
+
+            return [
+                Limit::perMinute(1)->by('drop-code-minute:'.$email)->response($tooManyCodes),
+                Limit::perHour(5)->by('drop-code-hour:'.$email)->response($tooManyCodes),
+                Limit::perHour(10)->by('drop-code-network:'.self::network((string) $request->ip()))->response($tooManyCodes),
+            ];
+        });
     }
 
     public function register(): void

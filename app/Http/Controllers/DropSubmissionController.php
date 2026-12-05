@@ -35,15 +35,14 @@ final class DropSubmissionController
             // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
             $drop = ($drop->personal ? Drop::query()->lockForUpdate() : Drop::query()->sharedLock())->findOrFail($drop->id);
             abort_unless($drop->isOpen(), 410, 'This Drop is closed.');
-            if ($drop->personal) {
-                $this->enforceDailyLimits($drop, $request);
-            }
+            $senderEmail = $drop->personal ? $this->enforceDailyLimits($drop, $request) : null;
             $transfer = $drop->submissions()->create([
                 'user_id' => $drop->user_id,
                 'organization_id' => $drop->organization_id,
                 'title' => $drop->title,
                 'sender_name' => $data['sender_name'],
                 'message' => $data['message'] ?? null,
+                'sender_email' => $senderEmail,
                 'visibility' => 'drop',
                 'expires_in_days' => $drop->keep_days,
             ]);
@@ -117,20 +116,43 @@ final class DropSubmissionController
         return response()->json(['cancelled' => true]);
     }
 
-    /** Rejects a Drop link submission past the link's or the sender's cap for today, and counts it against the sender. */
-    private function enforceDailyLimits(Drop $drop, Request $request): void
+    /**
+     * Rejects a Drop link submission past the link's or the sender's cap for today, and counts it against the sender.
+     * Returns the verified sender email when the link asks for one.
+     */
+    private function enforceDailyLimits(Drop $drop, Request $request): ?string
     {
         $firstName = Str::before($drop->user->name, ' ');
+        $senderEmail = null;
+        if ($drop->require_email_code) {
+            $verified = $request->session()->get('drop_senders.'.$drop->id);
+            $senderEmail = is_string($verified) ? $verified : null;
+            if ($senderEmail === null || $drop->blockedSenders()->where('email', $senderEmail)->exists()) {
+                throw new HttpResponseException(response()->json(['message' => 'Confirm your email first.'], 403));
+            }
+        }
+
         if ($drop->daily_limit !== null && $drop->submissionsToday() >= $drop->daily_limit) {
             $this->tooMany('link_limit', $firstName.' has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.');
         }
 
-        // shortcut: the sender is their network until Task 5 counts verified emails.
+        $tooManyFromSender = fn () => $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$drop->sender_daily_limit.' times today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
+        if ($senderEmail !== null) {
+            if ($drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($senderEmail) >= $drop->sender_daily_limit) {
+                $tooManyFromSender();
+            }
+
+            return $senderEmail;
+        }
+
+        // Without an email the sender is their network.
         $key = 'drop-sender:'.$drop->id.':'.AppServiceProvider::network((string) $request->ip());
         if ($drop->sender_daily_limit !== null && RateLimiter::tooManyAttempts($key, $drop->sender_daily_limit)) {
-            $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$drop->sender_daily_limit.' times today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
+            $tooManyFromSender();
         }
         RateLimiter::hit($key, (int) max(1, ceil(now()->diffInSeconds(now(Config::string('filemax.timezone'))->addDay()->startOfDay(), true))));
+
+        return null;
     }
 
     private function tooMany(string $reason, string $message): never

@@ -28,6 +28,7 @@ final class DropLinkPageController
                     'personal' => true,
                     'handle' => $link->handle,
                     'require_email_code' => $link->require_email_code,
+                    'verified_email' => $request->session()->get('drop_senders.'.$link->id),
                     'limit_reached' => $link->daily_limit !== null && $link->submissionsToday() >= $link->daily_limit ? 'link' : null,
                 ],
                 'branding' => $link->organization->branding(),

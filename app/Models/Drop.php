@@ -159,6 +159,12 @@ final class Drop extends Model
         return $this->submissions()->where('created_at', '>=', $this->startOfToday())->whereNull('revoked_at')->count();
     }
 
+    /** Submissions from one verified email since midnight that count against the sender cap. */
+    public function submissionsTodayFrom(string $email): int
+    {
+        return $this->submissions()->where('sender_email', $email)->where('created_at', '>=', $this->startOfToday())->whereNull('revoked_at')->count();
+    }
+
     /** @return list<string> Empty when any file type is accepted. */
     public function acceptedExtensions(): array
     {

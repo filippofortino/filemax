@@ -6,7 +6,9 @@ use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Notifications\DropSenderCode;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -151,4 +153,154 @@ it('caps one sender at their daily limit', function (): void {
     startLinkSubmission($link)->assertCreated();
     startLinkSubmission($link)->assertCreated();
     startLinkSubmission($link)->assertStatus(429)->assertJsonPath('reason', 'sender_limit');
+});
+
+/** Requests a code for the email and returns it from the faked notification. */
+function requestSenderCode(Drop $link, string $email = 'giulia@studiorossi.it'): string
+{
+    test()->postJson(route('shared.drops.sender.store', $link->token), ['email' => $email])->assertStatus(202);
+    $code = null;
+    Notification::assertSentOnDemand(DropSenderCode::class, function (DropSenderCode $mail) use (&$code): bool {
+        $code = $mail->code;
+
+        return true;
+    });
+
+    return (string) $code;
+}
+
+function verifySenderCode(Drop $link, string $code): TestResponse
+{
+    return test()->postJson(route('shared.drops.sender.verify', $link->token), ['code' => $code]);
+}
+
+it('sends a 6-digit code and verifies it', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'Giulia@StudioRossi.it'])->assertStatus(202)->assertExactJson(['sent' => true, 'resend_in' => 60]);
+
+    $code = null;
+    Notification::assertSentOnDemand(DropSenderCode::class, function (DropSenderCode $mail, array $channels, object $notifiable) use (&$code): bool {
+        $code = $mail->code;
+
+        return $notifiable->routes['mail'] === 'giulia@studiorossi.it' && preg_match('/^\d{6}$/', $code) === 1;
+    });
+    verifySenderCode($link, $code)->assertOk()->assertJson(['verified' => true]);
+    startLinkSubmission($link, ['sender_email' => 'spoofed@evil.test'])->assertCreated();
+
+    expect(Transfer::query()->latest()->value('sender_email'))->toBe('giulia@studiorossi.it');
+});
+
+it('shows the verified email on the page', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    $this->get(route('drop-link.show', $link->handle))->assertInertia(fn (Assert $page): Assert => $page->where('drop.verified_email', null));
+
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+
+    $this->get(route('drop-link.show', $link->handle))->assertInertia(fn (Assert $page): Assert => $page->where('drop.verified_email', 'giulia@studiorossi.it'));
+});
+
+it('refuses a submission before the email is confirmed', function (): void {
+    $link = Drop::factory()->personal()->create();
+    startLinkSubmission($link, ['sender_email' => 'giulia@studiorossi.it'])->assertForbidden()->assertJson(['message' => 'Confirm your email first.']);
+    expect(Transfer::query()->count())->toBe(0);
+});
+
+it('refuses a verified sender who was blocked afterwards', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+    $link->blockedSenders()->create(['email' => 'giulia@studiorossi.it']);
+
+    startLinkSubmission($link)->assertForbidden();
+    expect(Transfer::query()->count())->toBe(0);
+});
+
+it('rejects wrong codes, locks after five tries, and expires old codes', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    $code = requestSenderCode($link);
+    $wrong = $code === '000000' ? '000001' : '000000';
+
+    foreach ([4, 3, 2, 1, 0] as $left) {
+        verifySenderCode($link, $wrong)->assertStatus(422)->assertJson(['reason' => 'wrong', 'tries_left' => $left]);
+    }
+    verifySenderCode($link, $wrong)->assertStatus(429)->assertJson(['reason' => 'too_many_tries']);
+    verifySenderCode($link, $code)->assertStatus(429)->assertJson(['reason' => 'too_many_tries']);
+
+    $this->travel(11)->minutes();
+    verifySenderCode($link, $code)->assertStatus(422)->assertJson(['reason' => 'expired']);
+});
+
+it('keeps only the latest code', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    $first = requestSenderCode($link);
+    $this->travel(61)->seconds();
+    Notification::fake();
+    $second = requestSenderCode($link);
+
+    if ($first !== $second) {
+        verifySenderCode($link, $first)->assertStatus(422)->assertJson(['reason' => 'wrong']);
+    }
+    verifySenderCode($link, $second)->assertOk();
+});
+
+it('throttles code requests per email and per network', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'a@studiorossi.it'])->assertStatus(202);
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'A@studiorossi.it'])->assertStatus(429);
+
+    foreach (range(1, 9) as $number) {
+        $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'person'.$number.'@studiorossi.it'])->assertStatus(202);
+    }
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'person10@studiorossi.it'])->assertStatus(429)->assertJson(['message' => 'Too many codes requested. Try again later.']);
+});
+
+it('answers a blocked sender like anyone else but sends nothing', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    $link->blockedSenders()->create(['email' => 'offers@quick-print-deals.biz']);
+
+    $blocked = $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'Offers@quick-print-deals.biz']);
+    $normal = $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'giulia@studiorossi.it']);
+
+    expect($blocked->status())->toBe($normal->status())->and($blocked->json())->toBe($normal->json());
+    Notification::assertSentOnDemandTimes(DropSenderCode::class, 1);
+});
+
+it('answers a paused link like a normal request but sends nothing', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create(['paused_at' => now()]);
+
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'giulia@studiorossi.it'])->assertStatus(202)->assertExactJson(['sent' => true, 'resend_in' => 60]);
+    Notification::assertNothingSent();
+});
+
+it('keeps a verified sender verified for the session', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create(['sender_daily_limit' => 3]);
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+
+    foreach (range(1, 3) as $ignored) {
+        startLinkSubmission($link)->assertCreated();
+    }
+    startLinkSubmission($link)->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
+    $this->travel(61)->seconds();
+    $this->postJson(route('shared.drops.sender.store', $link->token), ['email' => 'giulia@studiorossi.it'])->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
+});
+
+it('counts the sender cap by email, not by network, and ignores cancelled submissions', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create(['sender_daily_limit' => 1]);
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+
+    $first = startLinkSubmission($link)->assertCreated();
+    Transfer::query()->findOrFail($first->json('submission.id'))->update(['revoked_at' => now()]);
+    startLinkSubmission($link)->assertCreated();
+    startLinkSubmission($link)->assertStatus(429)->assertJson(['reason' => 'sender_limit']);
 });
