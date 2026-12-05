@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-- **Status**: PLANNED (2026-12-05)
+- **Status**: DONE (2026-12-05), commits 865f8da..5225d9c
 
 **Goal:** A person turns on one permanent upload link, `drop.filemax.dev/{handle}`, that stays open until they pause it, with Drop-style limits plus anti-spam defaults (daily caps, email codes, blocking, and a daily summary email).
 
