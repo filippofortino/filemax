@@ -12,6 +12,7 @@ use App\Http\Resources\DropLinkResource;
 use App\Models\Drop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,7 +23,7 @@ final class DropLinkController
         $user = $request->user() ?? abort(403);
 
         if ($user->dropLink()->exists()) {
-            return redirect()->route('drops.index');
+            return to_route('drops.index');
         }
 
         return Inertia::render('drops/link/create', [
@@ -49,9 +50,9 @@ final class DropLinkController
         $data = $request->validated();
         $drop = $turnOn->handle($request->user() ?? abort(403), $data);
 
-        Inertia::flash('toast', ['title' => 'Your Drop link is on', 'description' => 'People can send you files at '.config('filemax.drop_domain')."/{$drop->handle}."]);
+        Inertia::flash('toast', ['title' => 'Your Drop link is on', 'description' => 'People can send you files at '.Config::string('filemax.drop_domain')."/{$drop->handle}."]);
 
-        return redirect()->route('drops.index');
+        return to_route('drops.index');
     }
 
     public function edit(Request $request): Response
@@ -85,8 +86,8 @@ final class DropLinkController
         $handle = $link->handle;
         $turnOff->handle($link);
 
-        Inertia::flash('toast', ['title' => 'Drop link turned off', 'description' => 'Files you’ve received stay in Received. '.config('filemax.drop_domain')."/{$handle} stays reserved for you for 90 days."]);
+        Inertia::flash('toast', ['title' => 'Drop link turned off', 'description' => 'Files you’ve received stay in Received. '.Config::string('filemax.drop_domain')."/{$handle} stays reserved for you for 90 days."]);
 
-        return redirect()->route('drops.index');
+        return to_route('drops.index');
     }
 }

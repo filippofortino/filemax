@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Inertia\Inertia;
 
 final class PauseDropLinkController
@@ -24,7 +25,7 @@ final class PauseDropLinkController
         $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
         $link->forceFill(['paused_at' => null])->save();
 
-        Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => config('filemax.drop_domain')."/{$link->handle} accepts files."]);
+        Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => Config::string('filemax.drop_domain')."/{$link->handle} accepts files."]);
 
         return back();
     }

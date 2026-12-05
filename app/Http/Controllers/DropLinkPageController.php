@@ -17,7 +17,7 @@ final class DropLinkPageController
     {
         $lower = Str::lower($handle);
         if ($lower !== $handle) {
-            return self::private(redirect()->route('drop-link.show', $lower));
+            return self::private(to_route('drop-link.show', $lower));
         }
 
         $link = Drop::query()->where('personal', true)->whereNull('closed_at')->where('handle', $lower)->first();

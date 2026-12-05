@@ -7,6 +7,7 @@ namespace App\Http\Requests;
 use App\Actions\CheckDropHandle;
 use App\Models\Drop;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -15,7 +16,7 @@ final class DropLinkRequest extends FormRequest
 {
     public static function handleMessage(string $status, string $handle): string
     {
-        $domain = config('filemax.drop_domain');
+        $domain = Config::string('filemax.drop_domain');
 
         return match ($status) {
             'available' => "{$domain}/{$handle} is available.",

@@ -22,7 +22,7 @@ final class TurnOnDropLink
                 $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
                 if ($user->dropLink()->exists()) {
-                    throw new HttpResponseException(redirect()->route('drops.index'));
+                    throw new HttpResponseException(to_route('drops.index'));
                 }
 
                 DropHandleHold::query()->where('handle', $data['handle'])
