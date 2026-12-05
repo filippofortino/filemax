@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
@@ -135,12 +134,7 @@ final class Drop extends Model
 
     public function linkUrl(): ?string
     {
-        if ($this->handle === null) {
-            return null;
-        }
-
-        // shortcut: Task 4 registers drop-link.show, then this fallback goes.
-        return Route::has('drop-link.show') ? route('drop-link.show', $this->handle) : '//'.config('filemax.drop_domain').'/'.$this->handle;
+        return $this->handle === null ? null : route('drop-link.show', $this->handle);
     }
 
     public function closedAt(): ?CarbonInterface

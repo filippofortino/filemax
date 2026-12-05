@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
+// The drop domain comes first: its `/` must win over the main domain's, which has no host constraint.
+require __DIR__.'/drop-domain.php';
+
 Route::get('/', [TransferController::class, 'create'])
     ->middleware(['auth', 'verified'])->name('home');
 Route::get('welcome', fn (): Response => Inertia::render('welcome'))

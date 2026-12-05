@@ -11,8 +11,12 @@ use App\Models\Drop;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Notifications\DropReceived;
+use App\Providers\AppServiceProvider;
 use App\Services\TransferStorage;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,11 +29,15 @@ final class DropSubmissionController
     {
         /** @var array{sender_name: string, message?: ?string, files: list<array{name: string, size: int, type?: ?string, folder?: ?string}>} $data */
         $data = $request->validated();
-        $transfer = DB::transaction(function () use ($drop, $data, $storage): Transfer {
+        $transfer = DB::transaction(function () use ($drop, $data, $storage, $request): Transfer {
             // Member removal locks the owner before closing their Drops and cancelling unfinished submissions.
             $drop->user()->sharedLock()->firstOrFail(['id']);
-            $drop = Drop::query()->sharedLock()->findOrFail($drop->id);
+            // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
+            $drop = ($drop->personal ? Drop::query()->lockForUpdate() : Drop::query()->sharedLock())->findOrFail($drop->id);
             abort_unless($drop->isOpen(), 410, 'This Drop is closed.');
+            if ($drop->personal) {
+                $this->enforceDailyLimits($drop, $request);
+            }
             $transfer = $drop->submissions()->create([
                 'user_id' => $drop->user_id,
                 'organization_id' => $drop->organization_id,
@@ -107,5 +115,26 @@ final class DropSubmissionController
         dispatch(new PurgeTransfer($transfer->id));
 
         return response()->json(['cancelled' => true]);
+    }
+
+    /** Rejects a Drop link submission past the link's or the sender's cap for today, and counts it against the sender. */
+    private function enforceDailyLimits(Drop $drop, Request $request): void
+    {
+        $firstName = Str::before($drop->user->name, ' ');
+        if ($drop->daily_limit !== null && $drop->submissionsToday() >= $drop->daily_limit) {
+            $this->tooMany('link_limit', $firstName.' has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.');
+        }
+
+        // shortcut: the sender is their network until Task 5 counts verified emails.
+        $key = 'drop-sender:'.$drop->id.':'.AppServiceProvider::network((string) $request->ip());
+        if ($drop->sender_daily_limit !== null && RateLimiter::tooManyAttempts($key, $drop->sender_daily_limit)) {
+            $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$drop->sender_daily_limit.' times today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
+        }
+        RateLimiter::hit($key, (int) max(1, ceil(now()->diffInSeconds(now(Config::string('filemax.timezone'))->addDay()->startOfDay(), true))));
+    }
+
+    private function tooMany(string $reason, string $message): never
+    {
+        throw new HttpResponseException(response()->json(['message' => $message, 'reason' => $reason], 429));
     }
 }

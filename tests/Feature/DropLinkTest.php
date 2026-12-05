@@ -254,8 +254,6 @@ it('pauses and resumes', function (): void {
     expect($link->fresh()->isPaused())->toBeFalse();
 });
 
-it('lets uploads started before a pause finish')->todo();
-
 it('answers 404 when there is no Drop link to manage', function (): void {
     $this->actingAs(User::factory()->create());
 

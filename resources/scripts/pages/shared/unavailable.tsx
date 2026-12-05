@@ -8,7 +8,7 @@ export default function Unavailable({
     reason,
     branding = null,
 }: {
-    reason: 'expired' | 'deleted' | 'unavailable';
+    reason: 'expired' | 'deleted' | 'unavailable' | 'link';
     /** Missing for an unknown link, which belongs to no organization. */
     branding?: Branding | null;
 }) {
@@ -18,6 +18,7 @@ export default function Unavailable({
             : reason === 'deleted'
               ? 'This transfer was removed by its sender.'
               : 'This transfer is unavailable or the link is incorrect.';
+    const isLink = reason === 'link';
     return (
         <Shell recipient branding={branding}>
             <Head title="Link unavailable">
@@ -33,10 +34,15 @@ export default function Unavailable({
                             aria-hidden="true"
                         />
                     </span>
-                    <h1>This link is no longer available</h1>
+                    <h1>
+                        {isLink
+                            ? 'This link isn’t accepting files right now'
+                            : 'This link is no longer available'}
+                    </h1>
                     <p className="max-w-sm text-base text-muted-foreground">
-                        {explanation} Ask whoever sent it to share the files
-                        again.
+                        {isLink
+                            ? 'It may be paused, or the address may be mistyped. If someone asked you for files, check the link with them.'
+                            : `${explanation} Ask whoever sent it to share the files again.`}
                     </p>
                 </section>
             </main>
