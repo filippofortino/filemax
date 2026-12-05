@@ -40,7 +40,7 @@ import {
     create as turnOnLink,
     edit as linkSettings,
 } from '@/routes/drops/link';
-import { index as received } from '@/routes/received';
+import { index as received, show as receivedTransfer } from '@/routes/received';
 
 type Status = 'all' | 'open' | 'closed';
 const statuses: { value: Status; label: string; dot?: string }[] = [
@@ -452,7 +452,10 @@ function DropLinkCard({ link }: { link: DropLink }) {
                     <dt className="text-muted-foreground">Latest</dt>
                     <dd className="min-w-0 truncate">
                         {latest ? (
-                            <Link href={received()} className="font-semibold">
+                            <Link
+                                href={receivedTransfer(latest.id)}
+                                className="font-semibold"
+                            >
                                 {[
                                     latest.sender_name ?? 'Someone',
                                     latest.sender_email,

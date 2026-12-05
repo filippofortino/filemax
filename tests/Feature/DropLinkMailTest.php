@@ -172,6 +172,56 @@ it('emails the owner once when the daily limit is reached', function (): void {
         ->and($mail->actionText)->toBe('Review uploads');
 });
 
+it('still answers 201 when the limit email fails to send', function (): void {
+    $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('Mail is down'));
+
+    $this->postJson(route('shared.drops.submissions.store', $link->token), ['sender_name' => 'Giulia Neri', 'files' => [['name' => 'a.jpg', 'size' => 5]]])
+        ->assertCreated()->assertJsonStructure(['submission' => ['id']]);
+});
+
+it('describes the day whose cap filled and skips the limit email once the cap has reset', function (): void {
+    $link = Drop::factory()->personal()->create(['daily_limit' => 1]);
+    receivedThroughLink($link, ['created_at' => now()->subHour()]);
+    $notification = new DropLinkLimitReached($link->fresh(), $link->startOfToday());
+
+    expect($notification->shouldSend($link->user, 'mail'))->toBeTrue();
+
+    $this->travelTo(now()->addDay());
+    receivedThroughLink($link, ['created_at' => now()->subHour()]);
+    receivedThroughLink($link, ['created_at' => now()->subHour()]);
+
+    expect($notification->shouldSend($link->user, 'mail'))->toBeFalse()
+        ->and(implode("\n", $notification->toMail($link->user)->introLines))->toContain('| Received today | 1 MB |');
+});
+
+it('skips queued owner emails after the owner turns them off', function (): void {
+    $link = Drop::factory()->personal()->create();
+    $summary = new DropLinkSummary($link, collect([receivedThroughLink($link)]));
+    $limit = new DropLinkLimitReached($link);
+    expect($summary->shouldSend($link->user, 'mail'))->toBeTrue()->and($limit->shouldSend($link->user, 'mail'))->toBeTrue();
+
+    $link->user->settings()->create(['notify_drop_received' => false]);
+    $link->unsetRelation('user');
+
+    expect($summary->shouldSend($link->user, 'mail'))->toBeFalse()->and($limit->shouldSend($link->user, 'mail'))->toBeFalse();
+});
+
+it('links each summarised upload and states the retention each upload got', function (): void {
+    $link = Drop::factory()->personal('filippo')->create(['keep_days' => 30]);
+    $week = receivedThroughLink($link, ['expires_in_days' => 7]);
+    $month = receivedThroughLink($link, ['expires_in_days' => 30]);
+
+    $mail = new DropLinkSummary($link, collect([$week, $month]))->toMail($link->user);
+    $lines = implode("\n", $mail->introLines).implode("\n", $mail->outroLines);
+    expect($lines)->toContain(route('received.show', $week))->toContain(route('received.show', $month))
+        ->toContain('Files are kept for 7 to 30 days after each upload, as set when each arrived.');
+
+    $single = new DropLinkSummary($link, collect([$week]))->toMail($link->user);
+    expect($single->actionText)->toBe('View upload')->and($single->actionUrl)->toBe(route('received.show', $week))
+        ->and(implode("\n", $single->outroLines))->toContain('Files are kept for 7 days after each upload.');
+});
+
 it('sends the limit email again the next Rome day', function (): void {
     $this->travelTo(Date::parse('2026-12-05 10:00', 'UTC'));
     $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);

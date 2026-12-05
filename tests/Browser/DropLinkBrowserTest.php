@@ -40,6 +40,20 @@ it('turns on a Drop link from the Drops page', function (): void {
         ->and($page->resize(390, 844)->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 });
 
+it('keeps the turn on form working when the handle is cleared', function (): void {
+    $this->actingAs(User::factory()->create(['name' => 'Filippo Fortino']));
+
+    visit('/drops/link/create')->resize(1280, 1100)
+        ->assertSee('/filippo is available.')
+        ->fill('#link-handle', '')
+        ->wait(0.6)
+        ->assertSee('Turn on your Drop link')
+        ->assertDontSee('/filippo is available.')
+        ->fill('#link-handle', 'filippo-studio')
+        ->assertSee(config('filemax.drop_domain').'/filippo-studio is available.')
+        ->assertNoJavascriptErrors();
+});
+
 it('pauses and resumes from the card', function (): void {
     $user = User::factory()->create();
     $link = Drop::factory()->for($user)->personal('filippo')->create();
@@ -122,6 +136,7 @@ it('sends files after confirming the email with a code', function (): void {
     $page->resize(1280, 1500)
         ->click('button[type="submit"]:text-is("Continue")')
         ->assertSee('Check your email')
+        ->assertSee('We sent a 6-digit code to giulia@studiorossi.it')
         ->assertSee('Enter it to send your 2 files to Filippo.')
         ->assertSee('Send a new code in')
         ->click('button:text-is("Change email")')

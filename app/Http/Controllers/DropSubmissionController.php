@@ -65,7 +65,8 @@ final class DropSubmissionController
         });
         $request->session()->put('drop_uploads.'.$transfer->id, true);
         if ($limitReached) {
-            $this->notifyLimitReached($drop);
+            // The submission is committed: a failed owner email must not cost the sender its id.
+            rescue(fn () => $this->notifyLimitReached($drop));
         }
 
         return response()->json(['submission' => ['id' => $transfer->id, 'files' => TransferFileResource::collection($transfer->files)->resolve($request)]], 201);
@@ -170,7 +171,7 @@ final class DropSubmissionController
         $now = now(Config::string('filemax.timezone'));
         $owner = $drop->user;
         if ($owner->settings->notify_drop_received && Cache::add('drop-limit-mail:'.$drop->id.':'.$now->toDateString(), true, (int) max(1, ceil($now->diffInSeconds($now->copy()->addDay()->startOfDay(), true))))) {
-            $owner->notify(new DropLinkLimitReached($drop));
+            $owner->notify(new DropLinkLimitReached($drop, $drop->startOfToday()));
         }
     }
 

@@ -445,14 +445,16 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         setBusy(true);
         setError('');
         setCodeError('');
+        // The address this request sends to, whatever the field holds by the time it answers.
+        const destination = email.trim();
         try {
             const result = await request<{ resend_in: number }>(
                 sendCode.url({ drop: drop.token }),
                 'POST',
-                { email: email.trim() },
+                { email: destination },
             );
             setResendIn(result.resend_in);
-            setCodeSentTo(email.trim());
+            setCodeSentTo(destination);
             setCode('');
             if (!codeStep) {
                 focusHeading.current = true;
@@ -501,7 +503,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             setBusy(false);
             return;
         }
-        setVerifiedEmail(email.trim().toLowerCase());
+        setVerifiedEmail(codeSentTo.toLowerCase());
         setCodeStep(false);
         setCode('');
         operating.current = false;
@@ -1100,7 +1102,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     <p className="max-w-sm text-base text-muted-foreground">
                         We sent a 6-digit code to{' '}
                         <strong className="font-semibold wrap-anywhere text-foreground">
-                            {email.trim()}
+                            {codeSentTo}
                         </strong>
                         . Enter it to send your {plural(accepted.length)} to{' '}
                         {recipient}.
@@ -1633,6 +1635,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 aria-invalid={emailError}
                                 aria-describedby="email-note"
                                 value={email}
+                                readOnly={busy}
                                 onChange={(event) =>
                                     setEmail(event.target.value)
                                 }

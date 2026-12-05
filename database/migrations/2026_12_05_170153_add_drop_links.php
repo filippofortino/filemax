@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -52,7 +53,12 @@ return new class extends Migration
             $table->dropColumn('sender_email');
         });
 
+        // Drops used to need a closing time: links that never close get theirs from when they were turned off, or close now.
+        DB::table('drops')->whereNull('closes_at')->whereNotNull('closed_at')->update(['closes_at' => DB::raw('closed_at')]);
+        DB::table('drops')->whereNull('closes_at')->update(['closes_at' => now()]);
+
         Schema::table('drops', function (Blueprint $table): void {
+            $table->timestamp('closes_at')->nullable(false)->change();
             $table->dropUnique(['handle']);
         });
 

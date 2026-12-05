@@ -182,11 +182,12 @@ export function DropLinkForm({
     const handle = form.data.handle;
     const unchanged = link !== undefined && handle === link.handle;
     useEffect(() => {
-        if (unchanged) return;
+        if (unchanged || handle === '') return;
         const timer = setTimeout(() => {
             handleCheck
                 .get(checkHandle.url({ query: { handle } }))
-                .then((result) => setChecked({ ...result, handle }))
+                // A validation error resolves with no result: keep no status rather than a broken one.
+                .then((result) => result && setChecked({ ...result, handle }))
                 .catch(() => {});
         }, 300);
         return () => {

@@ -175,7 +175,7 @@ final class Drop extends Model
     /**
      * The Drop as the public page sees it. Like transfers and secrets, the owner's name and photo follow their privacy setting.
      *
-     * @return array<string, mixed>
+     * @return array{token: string, title: string, instructions: ?string, owner: array{name: string, avatar_url: ?string}|null, organization: ?string, open: bool, closes_at: ?string, closed_at: ?string, closed_early: bool, max_file_size: int, max_submission_size: ?int, file_types: list<string>, extensions: list<string>, accepted_extensions: list<string>}
      */
     public function publicPageProps(bool $showOwner): array
     {

@@ -24,11 +24,11 @@ final class DropFactory extends Factory
         ];
     }
 
-    public function personal(string $handle = 'filippo'): self
+    public function personal(?string $handle = null): self
     {
         return $this->state(fn (): array => [
             'personal' => true,
-            'handle' => $handle,
+            'handle' => $handle ?? 'link-'.Str::lower(Str::random(10)),
             'closes_at' => null,
             'daily_limit' => 20,
             'sender_daily_limit' => 3,

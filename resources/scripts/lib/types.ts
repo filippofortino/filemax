@@ -159,6 +159,7 @@ export type DropLink = DropRules & {
     today: number;
     last_7_days: { count: number; size: number };
     latest: {
+        id: string;
         sender_name: string | null;
         sender_email: string | null;
         received_at: string;

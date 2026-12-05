@@ -19,7 +19,7 @@ final class DropLinkResource extends JsonResource
     {
         $recent = $this->submissions()->where('status', 'ready')->whereNull('revoked_at')
             ->where('created_at', '>=', now()->subDays(7))->withSum('files', 'size')->get();
-        $latest = $this->submissions()->where('status', 'ready')->whereNull('revoked_at')->latest()->first();
+        $latest = $this->submissions()->where('status', 'ready')->whereNull('revoked_at')->latest('received_at')->first();
 
         return [
             'handle' => $this->handle,
@@ -40,6 +40,7 @@ final class DropLinkResource extends JsonResource
             'today' => $this->submissionsToday(),
             'last_7_days' => ['count' => $recent->count(), 'size' => $recent->sum(fn (Transfer $transfer): int => (int) $transfer->files_sum_size)],
             'latest' => $latest instanceof Transfer ? [
+                'id' => $latest->id,
                 'sender_name' => $latest->sender_name,
                 'sender_email' => $latest->sender_email,
                 'received_at' => ($latest->received_at ?? $latest->created_at)->toIso8601String(),

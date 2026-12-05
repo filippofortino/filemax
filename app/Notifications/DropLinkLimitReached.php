@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Models\Drop;
 use App\Models\Transfer;
 use App\Notifications\Concerns\FormatsTransferMail;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,7 +21,13 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
     use FormatsTransferMail;
     use Queueable;
 
-    public function __construct(public Drop $link) {}
+    /** Midnight of the Rome day whose cap filled, so a late queue still describes that day. */
+    public CarbonInterface $day;
+
+    public function __construct(public Drop $link, ?CarbonInterface $day = null)
+    {
+        $this->day = $day ?? $link->startOfToday();
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -28,10 +35,16 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
         return ['mail'];
     }
 
+    /** Skipped once the cap has reset or the owner turned these emails off while it waited in the queue. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $this->link->user->settings->notify_drop_received && now()->lt($this->until());
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $link = $this->link;
-        $today = $link->submissions()->where('created_at', '>=', $link->startOfToday())->whereNull('revoked_at');
+        $today = $link->submissions()->where('created_at', '>=', $this->day)->where('created_at', '<', $this->until())->whereNull('revoked_at');
         $submissions = (clone $today)->withSum('files', 'size')->get();
         // Without the email code there are no addresses to tell senders apart, so each submission counts as one.
         $senders = $link->require_email_code ? $submissions->pluck('sender_email')->filter()->unique()->count() : $submissions->count();
@@ -45,5 +58,10 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
             ->line('Expected the extra traffic? Raise the daily limit in ['.'Drop link settings]('.route('drops.link.edit').').')
             ->line('Looks like spam? Pause the link there, and block senders from their uploads in Received.')
             ->line('We send this at most once a day.');
+    }
+
+    private function until(): CarbonInterface
+    {
+        return $this->day->copy()->setTimezone(Config::string('filemax.timezone'))->addDay()->utc();
     }
 }

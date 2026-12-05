@@ -722,7 +722,7 @@ Activate the `inertia-react-development`, `wayfinder-development` and `tailwindc
 **Files:**
 - Create: `resources/scripts/components/drop-fields.tsx`, `components/drop-link-form.tsx`, `pages/drops/link/create.tsx`, `pages/drops/link/edit.tsx`
 - Modify: `pages/drops/create.tsx` (use `drop-fields`), `pages/drops/index.tsx`, `DropController::index` (`dropLink` prop), `resources/scripts/types`
-- Test: `tests/Feature/DropLinkTest.php` (Inertia props), `tests/Browser/DropLinkBrowserTest.php` (new; follow `tests/Browser/DropBrowserTest.php`), plus `bun run lint`, `bun run types` and `bun run build` (check `package.json` for the exact script names)
+- Test: `tests/Feature/DropLinkTest.php` (Inertia props), `tests/Browser/DropLinkBrowserTest.php` (new; follow `tests/Browser/DropBrowserTest.php`), plus `bun run lint`, `bun run test:lint` and `bun run build` (check `package.json` for the exact script names)
 
 **Interfaces:**
 - Consumes: `DropLinkResource`, the routes `drops.link.*`, `received.block`, and `drops.link.blocked.destroy` through Wayfinder (`@/routes/drops/link`).
@@ -769,7 +769,7 @@ What to build:
   - Browser: `turns on a Drop link from the Drops page` (Turn on → type a handle → see "is available." → Turn on link → the card shows the URL), and `pauses and resumes from the card` (Pause → the dialog → Pause link → the "Paused" badge → Turn back on).
 - [ ] **Step 2: Run it and see it fail**: `php artisan test --compact tests/Feature/DropLinkTest.php --filter=dropLink`
 - [ ] **Step 3: Implement the prop, then the components.** Run `php artisan wayfinder:generate` if the Vite plugin isn't running.
-- [ ] **Step 4: Verify**: the feature and browser tests pass (`php artisan test --compact tests/Browser/DropLinkBrowserTest.php`), and `bun run lint`, `bun run types` and `bun run build` are clean. Do one manual pass in the browser at `https://{worktree}.test/drops` (resolve the URL with Boost `get-absolute-url`) covering turn on, pause, resume, rename and turn off.
+- [ ] **Step 4: Verify**: the feature and browser tests pass (`php artisan test --compact tests/Browser/DropLinkBrowserTest.php`), and `bun run lint`, `bun run test:lint` and `bun run build` are clean. Do one manual pass in the browser at `https://{worktree}.test/drops` (resolve the URL with Boost `get-absolute-url`) covering turn on, pause, resume, rename and turn off.
 - [ ] **Step 5: Commit**: `feat(drop-link): Drops card, turn-on and settings pages`
 
 ---
@@ -780,7 +780,7 @@ What to build:
 
 **Files:**
 - Modify: `pages/shared/drop.tsx`, `pages/shared/unavailable.tsx`, `pages/received/show.tsx`, `resources/scripts/lib/types.ts`
-- Test: `tests/Browser/DropLinkBrowserTest.php`, plus `bun run lint`, `bun run types` and `bun run build`
+- Test: `tests/Browser/DropLinkBrowserTest.php`, plus `bun run lint`, `bun run test:lint` and `bun run build`
 
 **Interfaces:**
 - Consumes:
@@ -817,7 +817,7 @@ What to build:
   
   Visit the page on the drop host: Chromium resolves `*.localhost` to loopback, so with `APP_URL=http://localhost` the drop domain is `drop.localhost`. Check how `DropBrowserTest` builds its base URL and port, and reuse that with the drop host. If the browser plugin can't reach the subdomain, say so in the task report rather than moving the page off the drop domain.
 - [ ] **Step 3: Implement.** Keep every upload URL built with Wayfinder `.url()` from routes without a domain, so they stay path-relative on the drop host and the host-only session cookie and XSRF token keep working.
-- [ ] **Step 4: Verify**: the browser tests pass, and `bun run lint`, `bun run types` and `bun run build` are clean. In the browser, send files through a link with codes on (the code comes from the `log` mailer or Herd's mail viewer), with codes off, after hitting the cap (set `daily_limit` to 5), to a paused link, and to an unknown handle. Check the phone layout at 390 px against PD-Upload-Phone.
+- [ ] **Step 4: Verify**: the browser tests pass, and `bun run lint`, `bun run test:lint` and `bun run build` are clean. In the browser, send files through a link with codes on (the code comes from the `log` mailer or Herd's mail viewer), with codes off, after hitting the cap (set `daily_limit` to 5), to a paused link, and to an unknown handle. Check the phone layout at 390 px against PD-Upload-Phone.
 - [ ] **Step 5: Commit**: `feat(drop-link): public upload page with the email code step`
 
 ---
@@ -827,7 +827,7 @@ What to build:
 - [ ] Run `vendor/bin/pint --dirty --format agent`.
 - [ ] Run `php artisan test --compact` (the whole suite) and expect PASS.
 - [ ] Run `vendor/bin/phpstan analyse` (Larastan) and `vendor/bin/rector --dry-run` if the project runs them in CI (check `composer.json` scripts) and expect them to be clean.
-- [ ] Run `bun run lint`, `bun run types` and `bun run build`, and expect them to be clean.
+- [ ] Run `bun run lint`, `bun run test:lint` and `bun run build`, and expect them to be clean.
 - [ ] Confirm `.env.example` documents `FILEMAX_DROP_DOMAIN`, and that `drop.{host}` resolves under Herd for local checks (`herd links`; add a link for the subdomain if needed).
 - [ ] Update this plan's **Status** to DONE with the commit range.
 - [ ] Commit: `chore(drop-link): formatting and plan status`
