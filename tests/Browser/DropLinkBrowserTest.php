@@ -3,7 +3,21 @@
 declare(strict_types=1);
 
 use App\Models\Drop;
+use App\Models\Transfer;
+use App\Models\TransferFile;
 use App\Models\User;
+use App\Notifications\DropSenderCode;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    config(['filemax.disk' => 'local']);
+    Notification::fake();
+    TransferFile::creating(static function (TransferFile $file): void {
+        $file->part_size = 4;
+    });
+});
 
 it('turns on a Drop link from the Drops page', function (): void {
     $this->actingAs(User::factory()->create(['name' => 'Filippo Fortino']));
@@ -84,4 +98,105 @@ it('renames, pauses, unblocks and turns off from the settings page', function ()
         ->assertNoJavascriptErrors();
 
     expect($link->fresh()->closed_at)->not->toBeNull();
+});
+
+it('sends files after confirming the email with a code', function (): void {
+    $owner = User::factory()->create(['name' => 'Filippo Fortino']);
+    Drop::factory()->for($owner)->personal('filippo')->create(['title' => 'Send files to Filippo']);
+
+    $page = visit('/filippo')->withHost(config('filemax.drop_domain'))->resize(1280, 1500)
+        ->assertSee('is accepting files')
+        ->assertSee('Send files to Filippo')
+        ->assertSee('Open any time')
+        ->assertSee('Requested with');
+    $page->script(dropFilesOnPage());
+    $page->script("() => window.dropFiles([['a.jpg', 8], ['b.pdf', 4]])");
+    $page->fill('#uploader-name', 'Giulia Rossi')
+        ->fill('#sender-email', 'giulia@studiorossi.it')
+        ->assertSee('We’ll send you a 6-digit code to confirm it’s you. Filippo sees this address.')
+        ->resize(390, 1600)
+        ->screenshot(filename: 'drop-link-form-phone');
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+
+    $page->resize(1280, 1500)
+        ->click('button[type="submit"]:text-is("Continue")')
+        ->assertSee('Check your email')
+        ->assertSee('Enter it to send your 2 files to Filippo.')
+        ->assertSee('Send a new code in');
+
+    $code = null;
+    Notification::assertSentOnDemand(DropSenderCode::class, function (DropSenderCode $mail, array $channels, object $notifiable) use (&$code): bool {
+        $code = $mail->code;
+
+        return $notifiable->routes['mail'] === 'giulia@studiorossi.it';
+    });
+
+    $page->fill('#sender-code', $code === '000000' ? '111111' : '000000')
+        ->click('button[type="submit"]:text-is("Confirm and send")')
+        ->assertSee('That code isn’t right. 4 tries left.')
+        ->screenshot(filename: 'drop-link-code-desktop')
+        ->fill('#sender-code', (string) $code)
+        ->click('button[type="submit"]:text-is("Confirm and send")')
+        ->assertSee('Files sent')
+        ->assertSee('Send more files')
+        ->assertDontSee('takes more files until')
+        ->assertNoJavascriptErrors();
+
+    $transfer = Transfer::query()->sole();
+    expect($transfer->status)->toBe('ready')->and($transfer->sender_email)->toBe('giulia@studiorossi.it');
+
+    $page->click('Send more files')->assertSee('Sending as giulia@studiorossi.it')->assertDontSee('Your email');
+
+    $this->actingAs($owner);
+    visit('/transfers/received/'.$transfer->id)->resize(1280, 1100)
+        ->assertSee('Through your Drop link.')
+        ->click('button:text-is("Block sender")')
+        ->assertSee('Block giulia@studiorossi.it?')
+        ->click('[role="dialog"] button:text-is("Block sender")')
+        ->assertSee('Sender blocked')
+        ->assertPresent('span:text-is("Blocked")')
+        ->assertNoJavascriptErrors();
+
+    expect($transfer->drop->blockedSenders()->pluck('email')->all())->toBe(['giulia@studiorossi.it']);
+});
+
+it('shows try again tomorrow when the cap is reached', function (): void {
+    $owner = User::factory()->create(['name' => 'Filippo Fortino']);
+    $link = Drop::factory()->for($owner)->personal('filippo')->create(['require_email_code' => false, 'daily_limit' => 5]);
+    Transfer::factory()->count(4)->create(['drop_id' => $link->id, 'user_id' => $owner->id]);
+
+    $page = visit('/filippo')->withHost(config('filemax.drop_domain'))->resize(1280, 1300)->assertSee('is accepting files');
+    $page->script(dropFilesOnPage());
+    $page->script("() => window.dropFiles([['a.jpg', 8]])");
+    Transfer::factory()->create(['drop_id' => $link->id, 'user_id' => $owner->id]);
+
+    $page->fill('#uploader-name', 'Giulia Rossi')
+        ->click('button[type="submit"]')
+        ->assertSee('Try again tomorrow')
+        ->assertSee('Filippo has received a lot of files today')
+        ->assertNoJavascriptErrors();
+
+    visit('/filippo')->withHost(config('filemax.drop_domain'))->resize(390, 844)
+        ->assertSee('Try again tomorrow')
+        ->assertSee('Filippo Fortino · '.config('filemax.drop_domain').'/filippo')
+        ->assertDontSee('Your name')
+        ->screenshot(filename: 'drop-link-limit-phone')
+        ->assertNoJavascriptErrors();
+
+    expect(Transfer::query()->count())->toBe(5);
+});
+
+it('shows the same page for a paused link and an unknown handle', function (): void {
+    Drop::factory()->for(User::factory()->create(['name' => 'Filippo Fortino']))->personal('filippo')->create(['paused_at' => now()]);
+
+    $paused = visit('/filippo')->withHost(config('filemax.drop_domain'))
+        ->assertSee('This link isn’t accepting files right now')
+        ->assertDontSee('Filippo')
+        ->assertNoJavascriptErrors();
+    $unknown = visit('/nobody-here')->withHost(config('filemax.drop_domain'))
+        ->assertSee('This link isn’t accepting files right now')
+        ->assertNoJavascriptErrors();
+
+    $text = '() => document.body.innerText';
+    expect($paused->script($text))->toBe($unknown->script($text));
 });

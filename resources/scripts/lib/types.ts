@@ -169,14 +169,20 @@ export type ReceivedTransfer = {
     id: string;
     token: string | null;
     sender_name: string | null;
+    /** The confirmed email, for an upload through a Drop link that asks for one. */
+    sender_email: string | null;
+    can_block: boolean;
+    blocked: boolean;
     title: string;
     message: string | null;
     drop: {
         id: string;
         title: string;
         open: boolean;
-        closes_at: string;
-        closed_at: string;
+        personal: boolean;
+        /** Null for a Drop link. */
+        closes_at: string | null;
+        closed_at: string | null;
         closed_early: boolean;
     } | null;
     files: TransferFile[];

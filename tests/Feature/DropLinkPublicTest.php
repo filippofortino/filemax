@@ -47,7 +47,7 @@ it('shows an open Drop link with its owner and organization', function (): void 
         ->assertHeader('Cache-Control', 'no-store, private')
         ->assertInertia(fn (Assert $page): Assert => $page->component('shared/drop')
             ->where('drop.personal', true)->where('drop.handle', 'filippo')->where('drop.owner.name', 'Filippo Fortino')
-            ->where('drop.closes_at', null)->where('drop.open', true)->where('drop.limit_reached', null)->has('branding'));
+            ->where('drop.closes_at', null)->where('drop.domain', config('filemax.drop_domain'))->where('drop.open', true)->where('drop.limit_reached', null)->has('branding'));
 });
 
 it('answers paused, unknown and held handles identically', function (): void {

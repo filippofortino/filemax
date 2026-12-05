@@ -81,7 +81,7 @@ export async function request<T>(
                 message ||
                 'This request could not be completed. Please try again.',
         ),
-        { status: response.status },
+        { status: response.status, body: error },
     );
 }
 export function uploadPart(

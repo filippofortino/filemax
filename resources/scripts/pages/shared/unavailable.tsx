@@ -1,4 +1,4 @@
-import { Clock01Icon } from '@hugeicons/core-free-icons';
+import { Clock01Icon, Unlink01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Head } from '@inertiajs/react';
 import { Shell } from '@/components/filemax';
@@ -20,7 +20,7 @@ export default function Unavailable({
               : 'This transfer is unavailable or the link is incorrect.';
     const isLink = reason === 'link';
     return (
-        <Shell recipient branding={branding}>
+        <Shell recipient branding={branding} footer={isLink ? '' : undefined}>
             <Head title="Link unavailable">
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
@@ -28,7 +28,7 @@ export default function Unavailable({
                 <section className="flex w-full max-w-lg min-w-0 flex-col items-center gap-4 text-center md:rounded-xl md:border md:bg-background md:px-10 md:py-11">
                     <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                         <HugeiconsIcon
-                            icon={Clock01Icon}
+                            icon={isLink ? Unlink01Icon : Clock01Icon}
                             size={28}
                             strokeWidth={2}
                             aria-hidden="true"

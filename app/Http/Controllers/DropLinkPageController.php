@@ -27,6 +27,7 @@ final class DropLinkPageController
                     ...SharedDropController::dropProps($link, showOwner: true),
                     'personal' => true,
                     'handle' => $link->handle,
+                    'domain' => config('filemax.drop_domain'),
                     'require_email_code' => $link->require_email_code,
                     'verified_email' => $request->session()->get('drop_senders.'.$link->id),
                     'limit_reached' => $link->daily_limit !== null && $link->submissionsToday() >= $link->daily_limit ? 'link' : null,
