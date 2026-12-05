@@ -21,7 +21,7 @@ final class PauseDropLinkController
 
     public function destroy(Request $request): RedirectResponse
     {
-        $link = $request->user()?->dropLink ?? abort(404);
+        $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
         $link->forceFill(['paused_at' => null])->save();
 
         Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => config('filemax.drop_domain')."/{$link->handle} accepts files."]);

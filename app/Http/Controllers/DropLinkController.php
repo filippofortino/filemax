@@ -69,7 +69,7 @@ final class DropLinkController
 
     public function update(DropLinkRequest $request, UpdateDropLink $update): RedirectResponse
     {
-        $link = $request->user()?->dropLink ?? abort(404);
+        $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
         /** @var array{handle: string, organization_id: string, title: string, instructions?: ?string, keep_days: int, max_file_size?: ?int, max_submission_size?: ?int, file_types?: list<string>, extensions?: list<string>, require_email_code: bool, daily_limit: int, sender_daily_limit: int, notify_each_upload: bool} $data */
         $data = $request->validated();
         $update->handle($link, $data);
@@ -81,7 +81,7 @@ final class DropLinkController
 
     public function destroy(Request $request, TurnOffDropLink $turnOff): RedirectResponse
     {
-        $link = $request->user()?->dropLink ?? abort(404);
+        $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
         $handle = $link->handle;
         $turnOff->handle($link);
 
