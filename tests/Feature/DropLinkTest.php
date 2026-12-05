@@ -3,13 +3,37 @@
 declare(strict_types=1);
 
 use App\Models\Drop;
+use App\Models\DropHandleHold;
+use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->withoutVite();
     config(['inertia.testing.ensure_pages_exist' => false]);
 });
+
+/** @param array<string, mixed> $overrides */
+function newDropLinkInput(array $overrides = []): array
+{
+    return [
+        'handle' => 'filippo',
+        'organization_id' => auth()->user()->currentOrganization()->id,
+        'title' => 'Send files to Filippo',
+        'instructions' => null,
+        'keep_days' => 14,
+        'max_file_size' => 2_000_000_000,
+        'max_submission_size' => 10_000_000_000,
+        'file_types' => [],
+        'extensions' => [],
+        'require_email_code' => true,
+        'daily_limit' => 20,
+        'sender_daily_limit' => 3,
+        'notify_each_upload' => false,
+        ...$overrides,
+    ];
+}
 
 it('keeps Drop links out of the Drops list and its counts', function (): void {
     $user = User::factory()->create();
@@ -63,4 +87,121 @@ it('counts only live submissions created since midnight in the app timezone', fu
     $make()->forceFill(['created_at' => now()->subDay()])->save();
 
     expect($link->submissionsToday())->toBe(1);
+});
+
+it('reports each handle status', function (string $handle, string $status): void {
+    $owner = User::factory()->create();
+    Drop::factory()->for(User::factory())->personal('giulia')->create();
+    DropHandleHold::factory()->create(['handle' => 'held', 'expires_at' => now()->addDays(30)]);
+
+    $this->actingAs($owner)->getJson(route('drops.link.handle', ['handle' => $handle]))->assertOk()->assertJsonPath('status', $status);
+})->with([
+    ['filippo', 'available'], ['giulia', 'taken'], ['admin', 'reserved'], ['held', 'reserved'],
+    ['fi', 'invalid'], ['9lives', 'invalid'], ['ends-', 'invalid'], ['a--b', 'invalid'], ['Filippo', 'invalid'],
+]);
+
+it('treats your own handle as current and your own hold as available', function (): void {
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('mine')->create();
+    DropHandleHold::factory()->create(['handle' => 'before', 'user_id' => $user->id]);
+    $this->actingAs($user);
+
+    $this->getJson(route('drops.link.handle', ['handle' => 'mine']))->assertJsonPath('status', 'current')->assertJsonPath('message', 'This is your link now.');
+    $this->getJson(route('drops.link.handle', ['handle' => 'before']))->assertJsonPath('status', 'available');
+});
+
+it('suggests names built from the person and the organization', function (): void {
+    $user = User::factory()->create(['name' => 'Filippo Fortino']);
+    Drop::factory()->for(User::factory())->personal('filippo')->create();
+
+    $response = $this->actingAs($user)->getJson(route('drops.link.handle', ['handle' => 'filippo']))->assertJsonPath('status', 'taken');
+
+    expect($response->json('suggestions'))->toBe(['filippo-fortino', 'filippo-personal']);
+});
+
+it('turns on a Drop link with the defaults', function (): void {
+    $user = User::factory()->create(['name' => 'Filippo Fortino']);
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput(['handle' => 'filippo']))->assertRedirect(route('drops.index'));
+
+    expect($user->dropLink)->handle->toBe('filippo')->personal->toBeTrue()->closes_at->toBeNull()
+        ->daily_limit->toBe(20)->sender_daily_limit->toBe(3)->require_email_code->toBeTrue();
+});
+
+it('allows one Drop link per person', function (): void {
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('filippo')->create();
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput(['handle' => 'other']))->assertRedirect(route('drops.index'));
+    expect(Drop::query()->where('personal', true)->count())->toBe(1);
+});
+
+it('sends someone with a link away from the turn on form', function (): void {
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal()->create();
+
+    $this->actingAs($user)->get(route('drops.link.create'))->assertRedirect(route('drops.index'));
+});
+
+it('renders the turn on form with its defaults', function (): void {
+    $this->actingAs(User::factory()->create(['name' => 'Filippo Fortino']))->get(route('drops.link.create'))
+        ->assertInertia(fn (Assert $page): Assert => $page->component('drops/link/create', false)
+            ->where('defaults.title', 'Send files to Filippo')->where('defaults.keep_days', 14)->has('organizations', 1)
+            ->where('dropDomain', config('filemax.drop_domain')));
+});
+
+it('frees your own expired or held handle when turning the link on', function (): void {
+    $user = User::factory()->create();
+    DropHandleHold::factory()->create(['handle' => 'filippo', 'user_id' => $user->id]);
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput())->assertRedirect(route('drops.index'));
+
+    expect($user->dropLink->handle)->toBe('filippo')->and(DropHandleHold::query()->count())->toBe(0);
+});
+
+it('refuses a handle held for someone else', function (): void {
+    $user = User::factory()->create();
+    DropHandleHold::factory()->create(['handle' => 'filippo']);
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput())->assertSessionHasErrors(['handle' => 'filippo is reserved. Pick another name.']);
+});
+
+it('rejects an organization the user is not in', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput(['organization_id' => Organization::factory()->create()->id]))
+        ->assertSessionHasErrors('organization_id');
+});
+
+it('validates the limits', function (array $override, string $field): void {
+    $this->actingAs(User::factory()->create())->post(route('drops.link.store'), newDropLinkInput($override))->assertSessionHasErrors($field);
+})->with([
+    [['keep_days' => 3], 'keep_days'], [['daily_limit' => 4], 'daily_limit'], [['daily_limit' => 101], 'daily_limit'],
+    [['sender_daily_limit' => 0], 'sender_daily_limit'], [['sender_daily_limit' => 21], 'sender_daily_limit'],
+    [['max_submission_size' => 1], 'max_submission_size'], [['handle' => 'a--b'], 'handle'],
+]);
+
+it('reserves every single-segment path the app already answers', function (): void {
+    $paths = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route): bool => $route->getDomain() === null && preg_match('#^[a-z0-9-]+$#', $route->uri()) === 1)
+        ->map(fn ($route): string => $route->uri())
+        ->filter(fn (string $uri): bool => preg_match(Drop::HANDLE_PATTERN, $uri) === 1)
+        ->unique();
+
+    expect($paths->diff(Drop::RESERVED_HANDLES)->values()->all())->toBe([]);
+});
+
+it('turns a race for the same handle into a validation error', function (): void {
+    $user = User::factory()->create();
+    $rival = User::factory()->create();
+    $raced = false;
+    Drop::creating(function () use (&$raced, $rival): void {
+        if (! $raced) {
+            $raced = true;
+            Drop::factory()->for($rival)->personal('filippo')->create();
+        }
+    });
+
+    $this->actingAs($user)->post(route('drops.link.store'), newDropLinkInput())->assertSessionHasErrors(['handle' => 'Someone already uses filippo.']);
+    expect($user->dropLink)->toBeNull();
 });
