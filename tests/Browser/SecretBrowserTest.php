@@ -107,6 +107,61 @@ it('unlocks a secret with a key sent separately and rejects a wrong key without 
     expect($secret->view_count)->toBe(1)->and($secret->wrong_key_count)->toBe(1)->and($secret->payload)->not->toBeNull();
 });
 
+it('shares only the secret link and shows it as a QR code, without the key when it is sent separately', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    $page = visit('/secrets/create')->type('#secret-text', 'share-sheet-secret');
+    $page->script(<<<'JS'
+        () => Object.defineProperty(navigator, 'share', {
+            configurable: true,
+            value: async (data) => { window.shared = data; },
+        })
+        JS);
+    $page->press('Create secret link')->assertSee('Your secret is ready')
+        ->click('button[aria-label="Share link"]');
+    expect($page->script('() => window.shared'))->toBe(['url' => $page->value('#share-link')]);
+
+    $page->click('[role="switch"]')->assertSee('Copy key')
+        ->click('button[aria-label="Share link"]');
+    $link = $page->value('#share-link');
+    expect($page->script('() => window.shared'))->toBe(['url' => $link])
+        ->and($link)->not->toContain('#')
+        ->and($page->script('() => document.querySelectorAll(\'button[aria-label="Show QR code"]\').length'))->toBe(1);
+
+    $page->click('button[aria-label="Show QR code"]')
+        ->assertSee('Scan with a phone camera')
+        ->assertPresent('[role="dialog"] svg[aria-label="QR code for '.preg_replace('#^https?://#', '', $link).'"]')
+        ->assertNoJavascriptErrors();
+
+    // Closing the share sheet rejects with AbortError: nothing to report. Any other failure points back to Copy.
+    $page->keys('[role="dialog"]', 'Escape');
+    $page->script(<<<'JS'
+        () => Object.defineProperty(navigator, 'share', {
+            configurable: true,
+            value: async () => { throw new DOMException('Share canceled', window.shareError ?? 'AbortError'); },
+        })
+        JS);
+    $page->click('button[aria-label="Share link"]')->wait(0.2)->assertDontSee('Sharing is unavailable');
+    $page->script('() => { window.shareError = "NotAllowedError"; }');
+    $page->click('button[aria-label="Share link"]')->assertSee('Sharing is unavailable. Copy the link instead.');
+    // Each attempt starts clean: cancelling a retry clears the earlier failure.
+    $page->script('() => { window.shareError = "AbortError"; }');
+    $page->click('button[aria-label="Share link"]')->assertDontSee('Sharing is unavailable');
+
+    $page->resize(1280, 940)->screenshot(fullPage: false, filename: 'secret-ready-share-desktop');
+    $page->resize(390, 844);
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+    $page->script('() => document.querySelector("#share-link").scrollIntoView({ block: "center" })');
+    $page->screenshot(fullPage: false, filename: 'secret-ready-share-phone');
+
+    $unsupported = visit('/secrets/create')->type('#secret-text', 'no-share-sheet');
+    $unsupported->script('() => { delete Navigator.prototype.share; delete navigator.share; }');
+    $unsupported->press('Create secret link')->assertSee('Your secret is ready')
+        ->assertNotPresent('button[aria-label="Share link"]')
+        ->assertPresent('button[aria-label="Show QR code"]')
+        ->assertNoJavascriptErrors();
+});
+
 it('uses a corrected link fragment without reloading the secret page', function (): void {
     $this->actingAs(User::factory()->create());
 

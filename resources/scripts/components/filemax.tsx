@@ -10,7 +10,9 @@ import {
     Image01Icon,
     LockKeyIcon,
     Logout01Icon,
+    QrCodeIcon,
     Settings01Icon,
+    Share01Icon,
     Tick02Icon,
     UserGroupIcon,
     UserIcon,
@@ -18,13 +20,16 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, usePage } from '@inertiajs/react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
     Fragment,
     useEffect,
     useRef,
     useState,
+    useSyncExternalStore,
     type ComponentProps,
     type CSSProperties,
+    type ReactElement,
     type ReactNode,
 } from 'react';
 import { BrandDecoration } from '@/christmas';
@@ -35,6 +40,14 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import {
     Popover,
     PopoverContent,
@@ -651,19 +664,70 @@ export function MembersBadge() {
         </span>
     );
 }
+
+/** "Show QR code": the link as a QR code in a dialog, so it opens on a phone in one scan. */
+export function QrCodeDialog({
+    url,
+    description,
+    trigger,
+    children,
+}: {
+    url: string;
+    description: string;
+    trigger: ReactElement;
+    children: ReactNode;
+}) {
+    const displayUrl = url.replace(/^https?:\/\//, '');
+    return (
+        <Dialog>
+            <DialogTrigger render={trigger}>{children}</DialogTrigger>
+            <DialogContent className="max-w-85 justify-items-center px-6 pt-12 pb-6 text-center">
+                <DialogHeader className="gap-1.5">
+                    <DialogTitle className="text-xl leading-tight font-bold tracking-tight">
+                        Scan with a phone camera
+                    </DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
+                </DialogHeader>
+                <QRCodeSVG
+                    value={url}
+                    size={200}
+                    marginSize={4}
+                    fgColor="currentColor"
+                    role="img"
+                    aria-label={`QR code for ${displayUrl}`}
+                />
+                <p className="text-xs wrap-anywhere text-muted-foreground">
+                    {displayUrl}
+                </p>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const subscribeToNothing = () => () => {};
+
 export function CopyLink({
     url,
     noun = 'link',
     hint,
     onCopied,
+    shareable = false,
 }: {
     url: string;
     noun?: 'link' | 'key' | 'token';
     hint?: ReactNode;
     onCopied?: () => void;
+    /** Adds Share (where the browser has a share sheet) and Show QR code beside Copy. */
+    shareable?: boolean;
 }) {
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState('');
+    // Read after hydration: the server never has navigator.share.
+    const canShare = useSyncExternalStore(
+        subscribeToNothing,
+        () => shareable && 'share' in navigator,
+        () => false,
+    );
     const id = { link: 'share-link', key: 'secret-key', token: 'api-token' }[
         noun
     ];
@@ -680,6 +744,20 @@ export function CopyLink({
             );
         }
     }
+    async function share() {
+        setError('');
+        try {
+            await navigator.share({ url });
+        } catch (shareError) {
+            // Closing the share sheet rejects with AbortError: nothing went wrong.
+            if (
+                !(shareError instanceof DOMException) ||
+                shareError.name !== 'AbortError'
+            ) {
+                setError(`Sharing is unavailable. Copy the ${noun} instead.`);
+            }
+        }
+    }
     return (
         <div className="flex flex-col gap-2">
             <label className="text-sm font-semibold" htmlFor={id}>
@@ -691,7 +769,9 @@ export function CopyLink({
                     readOnly
                     value={url}
                     className={cn(
-                        'basis-48 md:flex-1',
+                        shareable
+                            ? 'basis-full md:flex-1 md:basis-auto'
+                            : 'basis-48 md:flex-1',
                         noun === 'key' && 'font-mono tracking-wide',
                         noun === 'link' && 'text-sm',
                         noun === 'token' && 'font-mono text-sm',
@@ -703,7 +783,7 @@ export function CopyLink({
                     type="button"
                     variant={noun === 'key' ? 'outline' : 'default'}
                     onClick={copy}
-                    className="px-4"
+                    className={cn('px-4', shareable && 'flex-1 md:flex-none')}
                 >
                     <HugeiconsIcon
                         key={copied ? 'copied' : 'copy'}
@@ -718,6 +798,42 @@ export function CopyLink({
                     />
                     {copied ? 'Copied' : `Copy ${noun}`}
                 </Button>
+                {canShare && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Share ${noun}`}
+                        title={`Share ${noun}`}
+                        onClick={share}
+                    >
+                        <HugeiconsIcon
+                            icon={Share01Icon}
+                            size={18}
+                            aria-hidden="true"
+                        />
+                    </Button>
+                )}
+                {shareable && (
+                    <QrCodeDialog
+                        url={url}
+                        description="The link opens on the phone."
+                        trigger={
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                aria-label="Show QR code"
+                                title="Show QR code"
+                            />
+                        }
+                    >
+                        <HugeiconsIcon
+                            icon={QrCodeIcon}
+                            size={18}
+                            aria-hidden="true"
+                        />
+                    </QrCodeDialog>
+                )}
             </div>
             {hint && (
                 <p id={`${id}-hint`} className="text-sm text-muted-foreground">

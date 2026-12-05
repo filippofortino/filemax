@@ -57,8 +57,10 @@ it('creates a Drop and shows its link', function (): void {
 
     $drop = Drop::query()->sole();
     $page->assertValue('#share-link', route('shared.drops.show', $drop->token))
+        ->assertPresent('button[aria-label="Show QR code"]')
         ->assertNoJavascriptErrors();
-    expect($drop->title)->toBe('Foto e video — Fiera Rimini')->and($drop->closes_at->toDateTimeString())->toBe(now()->addDays(7)->toDateTimeString());
+    expect($drop->title)->toBe('Foto e video — Fiera Rimini')->and($drop->closes_at->toDateTimeString())->toBe(now()->addDays(7)->toDateTimeString())
+        ->and($page->resize(390, 844)->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 });
 
 it('lets someone without an account send files through a Drop, leaving out what doesn’t fit', function (): void {

@@ -81,10 +81,12 @@ describe('concurrent upload chunks', function (): void {
         $page->script('() => { window.autoReleaseUploads = true; }');
         $page->press('Retry and create link')
             ->assertVisible('h1:has-text("Your link is ready")')
+            ->assertPresent('button[aria-label="Show QR code"]')
             ->assertMissing('#transfer-password');
         expect(Transfer::query()->count())->toBe(1)
             ->and($transfer->refresh()->password_hash)->toBe($passwordHash)
-            ->and($transfer->status)->toBe('ready');
+            ->and($transfer->status)->toBe('ready')
+            ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 
         $page->click('Send another')
             ->assertSee('Browse files')

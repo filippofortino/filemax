@@ -5,7 +5,6 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Head, usePoll } from '@inertiajs/react';
-import { QRCodeSVG } from 'qrcode.react';
 import { Fragment, useEffect, useState } from 'react';
 import { CardLights, StringLights, useChristmas } from '@/christmas';
 import { Avatar } from '@/components/avatar';
@@ -18,6 +17,7 @@ import {
     FileRow,
     FolderTree,
     PasswordBadge,
+    QrCodeDialog,
     Shell,
 } from '@/components/filemax';
 import {
@@ -37,14 +37,6 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { folderAt, folderTree, plural } from '@/lib/folders';
 import { bytes, dateTime } from '@/lib/format';
@@ -101,7 +93,6 @@ export default function SharedTransferPage({
         if (pending) poll.start();
         else poll.stop();
     }, [pending, poll]);
-    const displayUrl = transfer.url.replace(/^https?:\/\//, '');
     const festive = useChristmas();
     // A sender's own message always wins over the organization's welcome note.
     const message = transfer.message ?? branding?.welcome_message;
@@ -176,42 +167,24 @@ export default function SharedTransferPage({
                             <span className="hidden md:inline">
                                 Need it on your phone?
                             </span>
-                            <Dialog>
-                                <DialogTrigger
-                                    render={<Button variant="link" />}
-                                    className="gap-1.5 px-1"
-                                >
-                                    <HugeiconsIcon
-                                        icon={QrCodeIcon}
-                                        size={16}
-                                        strokeWidth={1.5}
-                                        aria-hidden="true"
+                            <QrCodeDialog
+                                url={transfer.url}
+                                description="This page opens on the phone, ready to download."
+                                trigger={
+                                    <Button
+                                        variant="link"
+                                        className="gap-1.5 px-1"
                                     />
-                                    Show QR code
-                                </DialogTrigger>
-                                <DialogContent className="max-w-85 justify-items-center px-6 pt-12 pb-6 text-center">
-                                    <DialogHeader className="gap-1.5">
-                                        <DialogTitle className="text-xl leading-tight font-bold tracking-tight">
-                                            Scan with a phone camera
-                                        </DialogTitle>
-                                        <DialogDescription>
-                                            This page opens on the phone, ready
-                                            to download.
-                                        </DialogDescription>
-                                    </DialogHeader>
-                                    <QRCodeSVG
-                                        value={transfer.url}
-                                        size={200}
-                                        marginSize={4}
-                                        fgColor="currentColor"
-                                        role="img"
-                                        aria-label={`QR code for ${displayUrl}`}
-                                    />
-                                    <p className="text-xs wrap-anywhere text-muted-foreground">
-                                        {displayUrl}
-                                    </p>
-                                </DialogContent>
-                            </Dialog>
+                                }
+                            >
+                                <HugeiconsIcon
+                                    icon={QrCodeIcon}
+                                    size={16}
+                                    strokeWidth={1.5}
+                                    aria-hidden="true"
+                                />
+                                Show QR code
+                            </QrCodeDialog>
                         </div>
                     </div>
                     <div className="flex flex-col gap-3">

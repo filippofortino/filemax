@@ -546,6 +546,7 @@ export default function Create() {
                         <div className="flex flex-col gap-3">
                             <CopyLink
                                 url={ready.url}
+                                shareable
                                 onCopied={() =>
                                     festive &&
                                     toast.add({

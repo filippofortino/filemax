@@ -152,7 +152,7 @@ export default function CreateSecret() {
                                 aria-describedby="split-hint"
                             />
                         </div>
-                        <CopyLink key={link} url={link} />
+                        <CopyLink key={link} url={link} shareable />
                         {split && (
                             <CopyLink
                                 noun="key"

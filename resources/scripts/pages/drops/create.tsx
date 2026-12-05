@@ -203,7 +203,7 @@ export default function CreateDrop() {
                                 {dateTime(ready.closes_at)}
                             </p>
                         </div>
-                        <CopyLink url={ready.url} />
+                        <CopyLink url={ready.url} shareable />
                         <div className="flex flex-col gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
                             <strong className="inline-flex items-center gap-2">
                                 <HugeiconsIcon
