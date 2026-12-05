@@ -745,9 +745,9 @@ export function CopyLink({
         }
     }
     async function share() {
+        setError('');
         try {
             await navigator.share({ url });
-            setError('');
         } catch (shareError) {
             // Closing the share sheet rejects with AbortError: nothing went wrong.
             if (

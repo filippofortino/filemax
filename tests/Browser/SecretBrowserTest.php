@@ -144,6 +144,9 @@ it('shares only the secret link and shows it as a QR code, without the key when 
     $page->click('button[aria-label="Share link"]')->wait(0.2)->assertDontSee('Sharing is unavailable');
     $page->script('() => { window.shareError = "NotAllowedError"; }');
     $page->click('button[aria-label="Share link"]')->assertSee('Sharing is unavailable. Copy the link instead.');
+    // Each attempt starts clean: cancelling a retry clears the earlier failure.
+    $page->script('() => { window.shareError = "AbortError"; }');
+    $page->click('button[aria-label="Share link"]')->assertDontSee('Sharing is unavailable');
 
     $page->resize(1280, 940)->screenshot(fullPage: false, filename: 'secret-ready-share-desktop');
     $page->resize(390, 844);
