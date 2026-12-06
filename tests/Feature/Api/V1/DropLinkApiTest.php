@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Actions\TurnOffDropLink;
+use App\Actions\UpdateDropLink;
 use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** @param array<string, mixed> $overrides */
 function apiDropLinkInput(User $user, array $overrides = []): array
@@ -142,6 +145,21 @@ it('keeps the Drop link to a token of the organization it receives into', functi
         ->and($link->handle)->toBe('filippo')
         ->and($blocked->fresh())->not->toBeNull()
         ->and($link->blockedSenders()->count())->toBe(1);
+});
+
+it('leaves a link alone that moved out of the token’s organization after it was looked up', function (): void {
+    $user = User::factory()->create();
+    $personal = $user->organizations()->where('personal', true)->sole();
+    $team = joinOrganization($user);
+    $stale = Drop::factory()->for($user)->personal('filippo')->create(['organization_id' => $personal->id]);
+    Drop::query()->whereKey($stale->id)->update(['organization_id' => $team->id]);
+
+    expect(fn () => resolve(TurnOffDropLink::class)->handle($stale, $personal))->toThrow(HttpException::class)
+        ->and(fn () => resolve(UpdateDropLink::class)->handle($stale, apiDropLinkInput($user, ['title' => 'Changed']), $personal))->toThrow(HttpException::class);
+    $link = $stale->fresh();
+    expect($link->closed_at)->toBeNull()
+        ->and($link->title)->not->toBe('Changed')
+        ->and($link->organization_id)->toBe($team->id);
 });
 
 it('refuses to move the Drop link out of the token’s organization', function (): void {
