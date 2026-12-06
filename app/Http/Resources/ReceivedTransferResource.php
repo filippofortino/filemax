@@ -18,19 +18,24 @@ final class ReceivedTransferResource extends JsonResource
     {
         $available = $this->isAvailable();
         $drop = $this->drop;
+        $blocked = $drop !== null && $this->sender_email !== null && $drop->blockedSenders->contains('email', $this->sender_email);
 
         return [
             'id' => $this->id,
             'token' => $available ? $this->token : null,
             'sender_name' => $this->sender_name,
+            'sender_email' => $this->sender_email,
+            'can_block' => $drop?->personal === true && $drop->closed_at === null && $this->sender_email !== null && ! $blocked,
+            'blocked' => $blocked,
             'title' => $this->displayTitle(),
             'message' => $this->message,
             'drop' => $drop === null ? null : [
                 'id' => $drop->id,
                 'title' => $drop->title,
                 'open' => $drop->isOpen(),
-                'closes_at' => $drop->closes_at->toIso8601String(),
-                'closed_at' => $drop->closedAt()->toIso8601String(),
+                'personal' => $drop->personal,
+                'closes_at' => $drop->closes_at?->toIso8601String(),
+                'closed_at' => $drop->closedAt()?->toIso8601String(),
                 'closed_early' => $drop->closed_at !== null,
             ],
             /** @var list<TransferFileResource> */

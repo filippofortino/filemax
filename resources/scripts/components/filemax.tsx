@@ -712,6 +712,7 @@ export function CopyLink({
     hint,
     onCopied,
     shareable = false,
+    hiddenLabel,
 }: {
     url: string;
     noun?: 'link' | 'key' | 'token';
@@ -719,6 +720,8 @@ export function CopyLink({
     onCopied?: () => void;
     /** Adds Share (where the browser has a share sheet) and Show QR code beside Copy. */
     shareable?: boolean;
+    /** Replaces the visible label with one for screen readers, where a heading already names the link. */
+    hiddenLabel?: string;
 }) {
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState('');
@@ -760,8 +763,11 @@ export function CopyLink({
     }
     return (
         <div className="flex flex-col gap-2">
-            <label className="text-sm font-semibold" htmlFor={id}>
-                {noun === 'link' ? 'Share this link' : Noun}
+            <label
+                className={hiddenLabel ? 'sr-only' : 'text-sm font-semibold'}
+                htmlFor={id}
+            >
+                {hiddenLabel ?? (noun === 'link' ? 'Share this link' : Noun)}
             </label>
             <div className="flex flex-wrap gap-2 md:flex-nowrap">
                 <input

@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Models\Drop;
 use App\Models\Transfer;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\Response;
 
 final class TransferPolicy
@@ -32,7 +33,7 @@ final class TransferPolicy
         return $transfer->drop instanceof Drop
             && request()->hasSession()
             && request()->session()->get('drop_uploads.'.$transfer->id) === true
-            && now()->lt($transfer->drop->acceptsUploadsUntil());
+            && (! $transfer->drop->acceptsUploadsUntil() instanceof CarbonInterface || now()->lt($transfer->drop->acceptsUploadsUntil()));
     }
 
     public function upload(?User $user, Transfer $transfer): bool

@@ -118,6 +118,12 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(Drop::class);
     }
 
+    /** @return HasOne<Drop, $this> */
+    public function dropLink(): HasOne
+    {
+        return $this->hasOne(Drop::class)->where('personal', true)->whereNull('closed_at');
+    }
+
     /** @return HasOne<UserSettings, $this> */
     public function settings(): HasOne
     {

@@ -1,11 +1,8 @@
 import {
     ArrowLeft01Icon,
     ArrowRight01Icon,
-    File01Icon,
-    Image01Icon,
     Tick02Icon,
     Upload01Icon,
-    Video01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -17,39 +14,25 @@ import {
     type FormEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
+import {
+    ExtensionsField,
+    FileTypeFields,
+    SizeField,
+    useDropRules,
+} from '@/components/drop-fields';
 import { CopyLink, ErrorMessage, RadioPill, Shell } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-    acceptedList,
-    fileSizeLimit,
-    MAX_FILE_SIZE,
-    rulesSummary,
-    typesLabel,
-} from '@/lib/drop';
+import { fileSizeLimit, rulesSummary, typesLabel } from '@/lib/drop';
 import { bytes, dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
-import type { Drop, DropFileType, DropRules, SharedProps } from '@/lib/types';
+import type { Drop, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { create, index, store } from '@/routes/drops';
 import { index as received } from '@/routes/received';
 
 const acceptOptions = [1, 7, 14, 30] as const;
 const keepOptions = [7, 14, 30] as const;
-const presets = [
-    { type: 'documents', label: 'Documents', icon: File01Icon },
-    { type: 'images', label: 'Images', icon: Image01Icon },
-    { type: 'videos', label: 'Videos', icon: Video01Icon },
-] as const;
-
-type Unit = 'MB' | 'GB';
-
 const subscribeNothing = () => () => {};
-
-function toBytes(value: string, unit: Unit): number | null {
-    return value.trim() === ''
-        ? null
-        : Math.round(parseFloat(value) * (unit === 'GB' ? 1e9 : 1e6));
-}
 
 export default function CreateDrop() {
     const organization = usePage<SharedProps>().props.auth.organizations.find(
@@ -61,12 +44,25 @@ export default function CreateDrop() {
         useState<(typeof acceptOptions)[number]>(7);
     const [keepDays, setKeepDays] = useState<(typeof keepOptions)[number]>(30);
     const [restrictionsOpen, setRestrictionsOpen] = useState(false);
-    const [maxFile, setMaxFile] = useState('');
-    const [maxFileUnit, setMaxFileUnit] = useState<Unit>('GB');
-    const [maxTotal, setMaxTotal] = useState('');
-    const [maxTotalUnit, setMaxTotalUnit] = useState<Unit>('GB');
-    const [fileTypes, setFileTypes] = useState<DropFileType[]>([]);
-    const [custom, setCustom] = useState('');
+    const {
+        maxFile,
+        setMaxFile,
+        maxFileUnit,
+        setMaxFileUnit,
+        maxTotal,
+        setMaxTotal,
+        maxTotalUnit,
+        setMaxTotalUnit,
+        fileTypes,
+        setFileTypes,
+        custom,
+        setCustom,
+        fileError,
+        totalError,
+        extensionsError,
+        rules,
+        accepted,
+    } = useDropRules();
     const [tried, setTried] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -89,48 +85,6 @@ export default function CreateDrop() {
             readyHeading.current?.focus();
     }, [ready]);
 
-    const perFile = toBytes(maxFile, maxFileUnit);
-    const total = toBytes(maxTotal, maxTotalUnit);
-    const fileError =
-        perFile === null
-            ? ''
-            : !(perFile > 0)
-              ? 'Enter a size above 0.'
-              : perFile > MAX_FILE_SIZE
-                ? 'Filemax accepts files up to 100 GB. Enter 100 GB or less.'
-                : '';
-    const totalError =
-        total === null
-            ? ''
-            : !(total > 0)
-              ? 'Enter a size above 0.'
-              : perFile !== null && !fileError && total < perFile
-                ? `Make it at least the size per file, ${bytes(perFile)}.`
-                : '';
-    const rules: DropRules = {
-        max_file_size: fileError ? null : perFile,
-        max_submission_size: totalError ? null : total,
-        file_types: fileTypes,
-        extensions: [
-            ...new Set(
-                custom
-                    .split(/[\s,]+/)
-                    .map((extension) =>
-                        extension.replace(/^\.+/, '').toLowerCase(),
-                    )
-                    .filter(Boolean),
-            ),
-        ],
-    };
-    // Same rule as the server, so a bad extension is caught beside its field.
-    const extensionsError = rules.extensions.some(
-        (extension) => !/^[a-z0-9]{1,16}$/.test(extension),
-    )
-        ? 'Use letters and numbers only for extensions, like .indd or .zip.'
-        : rules.extensions.length > 20
-          ? 'Add up to 20 extensions.'
-          : '';
-    const accepted = acceptedList(rules);
     const titleMissing = tried && !title.trim();
 
     async function submit(event: FormEvent<HTMLFormElement>) {
@@ -456,204 +410,44 @@ export default function CreateDrop() {
                                 className="flex flex-col gap-6 border-t p-5"
                             >
                                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                                    <div className="flex flex-col gap-2">
-                                        <label
-                                            className="text-sm font-semibold"
-                                            htmlFor="max-file"
-                                        >
-                                            Max size per file
-                                        </label>
-                                        <div className="flex gap-2">
-                                            <input
-                                                ref={maxFileInput}
-                                                id="max-file"
-                                                type="number"
-                                                min="0"
-                                                step="any"
-                                                inputMode="decimal"
-                                                className="flex-1"
-                                                aria-invalid={!!fileError}
-                                                aria-describedby="max-file-note"
-                                                value={maxFile}
-                                                onChange={(event) =>
-                                                    setMaxFile(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                disabled={busy}
-                                            />
-                                            <select
-                                                aria-label="Unit for max size per file"
-                                                className="w-21 shrink-0"
-                                                value={maxFileUnit}
-                                                onChange={(event) =>
-                                                    setMaxFileUnit(
-                                                        event.target
-                                                            .value as Unit,
-                                                    )
-                                                }
-                                                disabled={busy}
-                                            >
-                                                <option value="MB">MB</option>
-                                                <option value="GB">GB</option>
-                                            </select>
-                                        </div>
-                                        {fileError ? (
-                                            <ErrorMessage id="max-file-note">
-                                                {fileError}
-                                            </ErrorMessage>
-                                        ) : (
-                                            <p
-                                                id="max-file-note"
-                                                className="text-sm text-muted-foreground"
-                                            >
-                                                Up to 100 GB per file.
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label
-                                            className="text-sm font-semibold"
-                                            htmlFor="max-total"
-                                        >
-                                            Max total per submission
-                                        </label>
-                                        <div className="flex gap-2">
-                                            <input
-                                                ref={maxTotalInput}
-                                                id="max-total"
-                                                type="number"
-                                                min="0"
-                                                step="any"
-                                                inputMode="decimal"
-                                                className="flex-1"
-                                                aria-invalid={!!totalError}
-                                                aria-describedby="max-total-note"
-                                                value={maxTotal}
-                                                onChange={(event) =>
-                                                    setMaxTotal(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                disabled={busy}
-                                            />
-                                            <select
-                                                aria-label="Unit for max total per submission"
-                                                className="w-21 shrink-0"
-                                                value={maxTotalUnit}
-                                                onChange={(event) =>
-                                                    setMaxTotalUnit(
-                                                        event.target
-                                                            .value as Unit,
-                                                    )
-                                                }
-                                                disabled={busy}
-                                            >
-                                                <option value="MB">MB</option>
-                                                <option value="GB">GB</option>
-                                            </select>
-                                        </div>
-                                        {totalError ? (
-                                            <ErrorMessage id="max-total-note">
-                                                {totalError}
-                                            </ErrorMessage>
-                                        ) : (
-                                            <p
-                                                id="max-total-note"
-                                                className="text-sm text-muted-foreground"
-                                            >
-                                                Everything someone sends at
-                                                once, so many files can’t add up
-                                                past your limit.
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                                <fieldset aria-describedby="types-note">
-                                    <legend className="mb-2.5 text-sm font-semibold">
-                                        Allowed file types
-                                    </legend>
-                                    <div className="flex flex-wrap gap-2">
-                                        {presets.map((preset) => (
-                                            <label
-                                                key={preset.type}
-                                                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-input px-3 has-checked:border-primary has-checked:bg-primary/5 has-checked:font-semibold has-checked:text-primary has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary has-disabled:cursor-not-allowed"
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    className="sr-only"
-                                                    checked={fileTypes.includes(
-                                                        preset.type,
-                                                    )}
-                                                    onChange={(event) =>
-                                                        setFileTypes(
-                                                            event.target.checked
-                                                                ? [
-                                                                      ...fileTypes,
-                                                                      preset.type,
-                                                                  ]
-                                                                : fileTypes.filter(
-                                                                      (type) =>
-                                                                          type !==
-                                                                          preset.type,
-                                                                  ),
-                                                        )
-                                                    }
-                                                    disabled={busy}
-                                                />
-                                                <HugeiconsIcon
-                                                    icon={preset.icon}
-                                                    size={16}
-                                                    aria-hidden="true"
-                                                />
-                                                {preset.label}
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <p
-                                        id="types-note"
-                                        className="mt-2.5 text-sm wrap-anywhere text-muted-foreground"
-                                    >
-                                        {accepted.length
-                                            ? `Accepts ${accepted.join(', ')}.`
-                                            : 'Any file type is accepted. Pick a preset or add extensions to narrow it.'}
-                                    </p>
-                                </fieldset>
-                                <div className="flex flex-col gap-2">
-                                    <label
-                                        className="text-sm font-semibold"
-                                        htmlFor="custom-types"
-                                    >
-                                        Other extensions
-                                    </label>
-                                    <input
-                                        ref={customInput}
-                                        id="custom-types"
-                                        placeholder=".indd, .zip"
-                                        autoComplete="off"
-                                        spellCheck={false}
-                                        aria-describedby="custom-note"
-                                        aria-invalid={!!extensionsError}
-                                        value={custom}
-                                        onChange={(event) =>
-                                            setCustom(event.target.value)
-                                        }
+                                    <SizeField
+                                        ref={maxFileInput}
+                                        id="max-file"
+                                        label="Max size per file"
+                                        note="Up to 100 GB per file."
+                                        value={maxFile}
+                                        onValueChange={setMaxFile}
+                                        unit={maxFileUnit}
+                                        onUnitChange={setMaxFileUnit}
+                                        error={fileError}
                                         disabled={busy}
                                     />
-                                    {extensionsError ? (
-                                        <ErrorMessage id="custom-note">
-                                            {extensionsError}
-                                        </ErrorMessage>
-                                    ) : (
-                                        <p
-                                            id="custom-note"
-                                            className="text-sm text-muted-foreground"
-                                        >
-                                            Separate them with commas. They’re
-                                            added to the types you picked.
-                                        </p>
-                                    )}
+                                    <SizeField
+                                        ref={maxTotalInput}
+                                        id="max-total"
+                                        label="Max total per submission"
+                                        note="Everything someone sends at once, so many files can’t add up past your limit."
+                                        value={maxTotal}
+                                        onValueChange={setMaxTotal}
+                                        unit={maxTotalUnit}
+                                        onUnitChange={setMaxTotalUnit}
+                                        error={totalError}
+                                        disabled={busy}
+                                    />
                                 </div>
+                                <FileTypeFields
+                                    value={fileTypes}
+                                    onChange={setFileTypes}
+                                    accepted={accepted}
+                                    disabled={busy}
+                                />
+                                <ExtensionsField
+                                    ref={customInput}
+                                    value={custom}
+                                    onChange={setCustom}
+                                    error={extensionsError}
+                                    disabled={busy}
+                                />
                             </div>
                         </section>
                         <div className="flex flex-col gap-3">

@@ -1,4 +1,4 @@
-import { Clock01Icon } from '@hugeicons/core-free-icons';
+import { Clock01Icon, Unlink01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Head } from '@inertiajs/react';
 import { Shell } from '@/components/filemax';
@@ -8,7 +8,7 @@ export default function Unavailable({
     reason,
     branding = null,
 }: {
-    reason: 'expired' | 'deleted' | 'unavailable';
+    reason: 'expired' | 'deleted' | 'unavailable' | 'link';
     /** Missing for an unknown link, which belongs to no organization. */
     branding?: Branding | null;
 }) {
@@ -18,8 +18,9 @@ export default function Unavailable({
             : reason === 'deleted'
               ? 'This transfer was removed by its sender.'
               : 'This transfer is unavailable or the link is incorrect.';
+    const isLink = reason === 'link';
     return (
-        <Shell recipient branding={branding}>
+        <Shell recipient branding={branding} footer={isLink ? '' : undefined}>
             <Head title="Link unavailable">
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
@@ -27,16 +28,21 @@ export default function Unavailable({
                 <section className="flex w-full max-w-lg min-w-0 flex-col items-center gap-4 text-center md:rounded-xl md:border md:bg-background md:px-10 md:py-11">
                     <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                         <HugeiconsIcon
-                            icon={Clock01Icon}
+                            icon={isLink ? Unlink01Icon : Clock01Icon}
                             size={28}
                             strokeWidth={2}
                             aria-hidden="true"
                         />
                     </span>
-                    <h1>This link is no longer available</h1>
+                    <h1>
+                        {isLink
+                            ? 'This link isn’t accepting files right now'
+                            : 'This link is no longer available'}
+                    </h1>
                     <p className="max-w-sm text-base text-muted-foreground">
-                        {explanation} Ask whoever sent it to share the files
-                        again.
+                        {isLink
+                            ? 'It may be paused, or the address may be mistyped. If someone asked you for files, check the link with them.'
+                            : `${explanation} Ask whoever sent it to share the files again.`}
                     </p>
                 </section>
             </main>
