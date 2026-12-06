@@ -191,6 +191,36 @@ it('blocks a sender, stopping their uploads in progress and keeping the ones rec
     Queue::assertPushed(PurgeTransfer::class, fn (PurgeTransfer $job): bool => $job->transferId === $uploading->id);
 });
 
+it('stops only the blocked sender’s uploads in the token’s organization', function (): void {
+    Queue::fake();
+    $user = User::factory()->create();
+    $personal = $user->organizations()->where('personal', true)->sole();
+    $team = joinOrganization($user);
+    $link = Drop::factory()->for($user)->personal('filippo')->create(['organization_id' => $team->id]);
+    $received = Transfer::factory()->for($user)->create(['organization_id' => $team->id, 'drop_id' => $link->id, 'status' => 'ready', 'sender_email' => 'spam@example.com']);
+    $inTeam = Transfer::factory()->for($user)->create(['organization_id' => $team->id, 'drop_id' => $link->id, 'status' => 'uploading', 'sender_email' => 'spam@example.com']);
+    $inPersonal = Transfer::factory()->for($user)->create(['organization_id' => $personal->id, 'drop_id' => $link->id, 'status' => 'uploading', 'sender_email' => 'spam@example.com']);
+
+    $this->withToken(plainToken($user, $team->id))->postJson(route('api.received.block', $received))->assertOk();
+
+    expect($inTeam->fresh()->revoked_at)->not->toBeNull()
+        ->and($inPersonal->fresh()->revoked_at)->toBeNull();
+    Queue::assertPushed(PurgeTransfer::class, 1);
+    Queue::assertPushed(PurgeTransfer::class, fn (PurgeTransfer $job): bool => $job->transferId === $inTeam->id);
+});
+
+it('shows only what arrived in the link’s organization', function (): void {
+    $user = User::factory()->create();
+    $personal = $user->organizations()->where('personal', true)->sole();
+    $team = joinOrganization($user);
+    $link = Drop::factory()->for($user)->personal('filippo')->create(['organization_id' => $team->id]);
+    Transfer::factory()->for($user)->create(['organization_id' => $personal->id, 'drop_id' => $link->id, 'status' => 'ready', 'received_at' => now(), 'sender_email' => 'before@example.com']);
+
+    $this->withToken(plainToken($user, $team->id))->getJson(route('api.drop-link.show'))->assertOk()
+        ->assertJsonPath('data.latest', null)
+        ->assertJsonPath('data.last_7_days.count', 0);
+});
+
 it('refuses to block from a regular Drop’s upload', function (): void {
     $user = User::factory()->create();
     $drop = Drop::factory()->for($user)->create();
