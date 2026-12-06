@@ -9,6 +9,7 @@ use App\Models\Drop;
 use Carbon\CarbonInterface;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 #[Group('Drops', weight: 4)]
 final class PauseDropLinkController
@@ -32,11 +33,14 @@ final class PauseDropLinkController
     private function setPausedAt(Request $request, ?CarbonInterface $pausedAt): Drop
     {
         $user = $request->user() ?? abort(403);
-        $link = $user->dropLinkInCurrentOrganization() ?? abort(404);
-        // Conditional on the organization, so a move that lands after the lookup isn't overwritten from the old one.
-        $updated = Drop::query()->whereKey($link->id)->whereNull('closed_at')->whereBelongsTo($user->currentOrganization())->update(['paused_at' => $pausedAt]);
-        abort_if($updated === 0, 404);
 
-        return $link->refresh();
+        // Read and write under one lock on a row still in the token's organization, so a move can't slip in between;
+        // the response uses this instance, never a reload that might see the link after a move.
+        return DB::transaction(function () use ($user, $pausedAt): Drop {
+            $link = $user->dropLink()->whereBelongsTo($user->currentOrganization())->with('organization')->lockForUpdate()->first() ?? abort(404);
+            $link->forceFill(['paused_at' => $pausedAt])->save();
+
+            return $link;
+        });
     }
 }
