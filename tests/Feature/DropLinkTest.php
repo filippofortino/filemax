@@ -12,6 +12,7 @@ use App\Models\DropHandleHold;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\User;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
@@ -333,6 +334,40 @@ it('renames onto an expired hold or a handle the owner held, but not onto a take
 
     Drop::factory()->personal('taken-one')->create();
     $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'taken-one']))->assertSessionHasErrors('handle');
+});
+
+it('caps the old handles one person holds at three', function (): void {
+    $this->travelTo(Date::parse('2026-12-06 12:00', 'Europe/Rome'));
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('alpha')->create();
+    $this->actingAs($user);
+
+    foreach (['bravo', 'charlie', 'delta'] as $handle) {
+        $this->put(route('drops.link.update'), newDropLinkInput(['handle' => $handle]))->assertSessionHasNoErrors();
+        $this->travel(1)->day();
+    }
+
+    $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'echo']))
+        ->assertSessionHasErrors(['handle' => 'You’ve changed your handle 3 times in the last 90 days. You can pick a new one on 6 Mar 2027.']);
+    // Taking back a handle you hold is still fine, and settings save without a rename.
+    $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'alpha']))->assertSessionHasNoErrors();
+    $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'alpha', 'title' => 'New title']))->assertSessionHasNoErrors();
+    expect(DropHandleHold::query()->where('user_id', $user->id)->count())->toBe(3);
+
+    // Taking back alpha freed its hold, so bravo's is the first to expire.
+    $this->travelTo(Date::parse('2027-03-07 12:01', 'Europe/Rome'));
+    $this->put(route('drops.link.update'), newDropLinkInput(['handle' => 'echo']))->assertSessionHasNoErrors();
+});
+
+it('counts handles held by turning off against the cap when turning back on', function (): void {
+    $user = User::factory()->create();
+    foreach (['alpha', 'bravo', 'charlie'] as $handle) {
+        DropHandleHold::factory()->create(['handle' => $handle, 'user_id' => $user->id, 'expires_at' => now()->addDays(30)]);
+    }
+    $this->actingAs($user);
+
+    expect(fn () => resolve(TurnOnDropLink::class)->handle($user, newDropLinkInput(['handle' => 'delta'])))->toThrow(ValidationException::class, 'You’ve changed your handle 3 times');
+    expect(resolve(TurnOnDropLink::class)->handle($user, newDropLinkInput(['handle' => 'bravo']))->handle)->toBe('bravo');
 });
 
 it('pauses and resumes', function (): void {

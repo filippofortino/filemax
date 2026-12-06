@@ -26,6 +26,9 @@ final readonly class UpdateDropLink
                 if (! $user->organizations()->whereKey($data['organization_id'])->exists()) {
                     throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
                 }
+                if ($link->handle !== $data['handle']) {
+                    $this->check->ensureCanHoldAnother($user, $data['handle']);
+                }
 
                 return $this->save($link, $data);
             });

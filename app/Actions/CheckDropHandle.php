@@ -16,6 +16,9 @@ use Illuminate\Validation\ValidationException;
 final class CheckDropHandle
 {
     /** What the handle field says for a status. */
+    /** Old handles one person may hold at once, so renaming can't reserve names without end. */
+    public const int MAX_HOLDS = 3;
+
     public static function message(string $status, string $handle): string
     {
         $domain = Config::string('filemax.drop_domain');
@@ -27,6 +30,22 @@ final class CheckDropHandle
             'reserved' => "{$handle} is reserved. Pick another name.",
             default => 'Use 3 to 30 lowercase letters, numbers or hyphens, starting with a letter.',
         };
+    }
+
+    /**
+     * Refuses a new handle while the user already holds MAX_HOLDS old ones; taking back one of their own is always fine.
+     * Call it with the user row locked, so two renames can't both pass.
+     */
+    public function ensureCanHoldAnother(User $user, string $handle): void
+    {
+        $holds = DropHandleHold::query()->where('user_id', $user->id)->where('expires_at', '>', now());
+        if ((clone $holds)->where('handle', $handle)->exists() || (clone $holds)->count() < self::MAX_HOLDS) {
+            return;
+        }
+
+        $next = (clone $holds)->orderBy('expires_at')->firstOrFail()->expires_at->setTimezone(Config::string('filemax.timezone'));
+
+        throw ValidationException::withMessages(['handle' => 'You’ve changed your handle '.self::MAX_HOLDS.' times in the last 90 days. You can pick a new one on '.$next->format('j M Y').'.']);
     }
 
     /** @return 'invalid'|'reserved'|'taken'|'current'|'available' */

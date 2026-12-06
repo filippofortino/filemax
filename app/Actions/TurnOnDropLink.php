@@ -31,6 +31,9 @@ final readonly class TurnOnDropLink
                     throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
                 }
 
+                // Turning off holds the handle too, so off-and-on under new names counts against the same cap.
+                $this->check->ensureCanHoldAnother($user, $data['handle']);
+
                 DropHandleHold::query()->where('handle', $data['handle'])
                     ->where(fn ($hold) => $hold->where('expires_at', '<=', now())->orWhere('user_id', $user->id))
                     ->delete();
