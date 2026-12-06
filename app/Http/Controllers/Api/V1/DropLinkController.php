@@ -59,10 +59,11 @@ final class DropLinkController
      */
     public function update(DropLinkRequest $request, UpdateDropLink $update): DropLinkResource
     {
+        $user = $request->user() ?? abort(403);
         $link = $this->link($request);
-        $data = $this->validated($request, $request->user() ?? abort(403));
+        $data = $this->validated($request, $user);
 
-        return new DropLinkResource($update->handle($link, $data)->load('organization'));
+        return new DropLinkResource($update->handle($link, $data, $user->currentOrganization())->load('organization'));
     }
 
     /**
@@ -72,7 +73,7 @@ final class DropLinkController
      */
     public function destroy(Request $request, TurnOffDropLink $turnOff): Response
     {
-        $turnOff->handle($this->link($request));
+        $turnOff->handle($this->link($request), ($request->user() ?? abort(403))->currentOrganization());
 
         return response()->noContent();
     }
