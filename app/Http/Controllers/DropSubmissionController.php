@@ -30,7 +30,7 @@ final class DropSubmissionController
 {
     public function store(StoreDropSubmissionRequest $request, Drop $drop, TransferStorage $storage): JsonResponse
     {
-        /** @var array{sender_name: string, message?: ?string, files: list<array{name: string, size: int, type?: ?string, folder?: ?string}>} $data */
+        /** @var array{sender_name: string, message?: ?string, sender_email?: ?string, files: list<array{name: string, size: int, type?: ?string, folder?: ?string}>} $data */
         $data = $request->validated();
         $limitReached = false;
         $capDay = $drop->startOfToday();
@@ -82,43 +82,49 @@ final class DropSubmissionController
         Gate::authorize('submit', $transfer);
 
         $blocked = false;
-        $transfer = $storage->withTransferLock($transfer, function (Transfer $transfer) use ($storage, &$blocked): Transfer {
-            // An upload a block landed on mid-way looks sent to its sender, like every blocked request, but never reaches the owner.
-            // One the owner already received stays theirs: a retried finalize must not undo it.
-            if ($transfer->status !== 'ready' && $transfer->sender_email !== null && $transfer->drop?->blockedSenders()->where('email', $transfer->sender_email)->exists()) {
-                $blocked = true;
-                if ($transfer->revoked_at === null) {
-                    $transfer->update(['revoked_at' => now()]);
+        // Blocking a sender locks the Drop, so a block lands either before this check or after the upload is received, never between.
+        // Taken first, like member removal, and before any other read so a block committed while this waited is visible.
+        $transfer = DB::transaction(function () use ($transfer, $storage, &$blocked): Transfer {
+            $lockedDrop = $transfer->sender_email !== null ? Drop::query()->sharedLock()->find($transfer->drop_id) : null;
+
+            return $storage->withTransferLock($transfer, function (Transfer $transfer) use ($storage, &$blocked, $lockedDrop): Transfer {
+                // An upload a block landed on mid-way looks sent to its sender, like every blocked request, but never reaches the owner.
+                // One the owner already received stays theirs: a retried finalize must not undo it.
+                if ($transfer->status !== 'ready' && $lockedDrop?->blockedSenders()->where('email', $transfer->sender_email)->exists()) {
+                    $blocked = true;
+                    if ($transfer->revoked_at === null) {
+                        $transfer->update(['revoked_at' => now()]);
+                    }
+
+                    return $transfer;
+                }
+
+                abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, 'This upload was cancelled.');
+                if ($transfer->status === 'ready') {
+                    return $transfer;
+                }
+
+                $transfer->load('files');
+                if ($transfer->files->isEmpty() || $transfer->files->contains(fn (TransferFile $file): bool => $file->status !== 'ready')) {
+                    throw ValidationException::withMessages(['files' => 'Upload every file, or remove the ones that failed, before sending.']);
+                }
+
+                foreach ($transfer->files as $file) {
+                    $storage->verify($file);
+                }
+
+                $transfer->update(['status' => 'ready', 'received_at' => now(), 'expires_at' => now()->addDays($transfer->expires_in_days)]);
+
+                $owner = $transfer->user;
+                // A Drop link in daily mode sends its owner a summary instead.
+                $perUpload = $transfer->drop?->personal !== true || $transfer->drop->notify_each_upload;
+                if ($perUpload && $owner->settings->notify_drop_received) {
+                    // Ten emails an hour per Drop; beyond that submissions still arrive, just quietly.
+                    RateLimiter::attempt('drop-mail:'.$transfer->drop_id, 10, fn () => $owner->notify(new DropReceived($transfer)), 3600);
                 }
 
                 return $transfer;
-            }
-
-            abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, 'This upload was cancelled.');
-            if ($transfer->status === 'ready') {
-                return $transfer;
-            }
-
-            $transfer->load('files');
-            if ($transfer->files->isEmpty() || $transfer->files->contains(fn (TransferFile $file): bool => $file->status !== 'ready')) {
-                throw ValidationException::withMessages(['files' => 'Upload every file, or remove the ones that failed, before sending.']);
-            }
-
-            foreach ($transfer->files as $file) {
-                $storage->verify($file);
-            }
-
-            $transfer->update(['status' => 'ready', 'received_at' => now(), 'expires_at' => now()->addDays($transfer->expires_in_days)]);
-
-            $owner = $transfer->user;
-            // A Drop link in daily mode sends its owner a summary instead.
-            $perUpload = $transfer->drop?->personal !== true || $transfer->drop->notify_each_upload;
-            if ($perUpload && $owner->settings->notify_drop_received) {
-                // Ten emails an hour per Drop; beyond that submissions still arrive, just quietly.
-                RateLimiter::attempt('drop-mail:'.$transfer->drop_id, 10, fn () => $owner->notify(new DropReceived($transfer)), 3600);
-            }
-
-            return $transfer;
+            });
         });
         if ($blocked) {
             dispatch(new PurgeTransfer($transfer->id));
@@ -156,7 +162,9 @@ final class DropSubmissionController
         if ($drop->require_email_code) {
             $verified = $request->session()->get('drop_senders.'.$drop->id);
             $senderEmail = is_string($verified) ? $verified : null;
-            if ($senderEmail === null || $drop->blockedSenders()->where('email', $senderEmail)->exists()) {
+            // The page names the address it shows; another tab confirming a different one must not send under it.
+            $shown = $request->string('sender_email')->lower()->value();
+            if ($senderEmail === null || $shown !== $senderEmail || $drop->blockedSenders()->where('email', $senderEmail)->exists()) {
                 throw new HttpResponseException(response()->json(['message' => 'Confirm your email first.'], 403));
             }
         }

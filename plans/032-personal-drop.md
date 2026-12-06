@@ -521,7 +521,7 @@ Expected: PASS
   - **Request a code:** `POST d/{drop:token}/sender` → `shared.drops.sender.store`, with middleware `throttle:drop-sender-codes`.
     - Body `{email}`, required, `email:rfc`, max 254, lowercased.
     - Responds `202 {sent: true, resend_in: 60}`.
-    - Responds `429 {reason: 'sender_limit'}` when that email has already reached the sender cap today.
+    - Responds the same whether or not that email has reached the sender cap today, so the cap isn't revealed before the code. The cap applies when an upload starts, which responds `429 {reason: 'sender_limit'}`.
   - **Verify it:** `POST d/{drop:token}/sender/verify` → `shared.drops.sender.verify`.
     - Body `{code}` (6 digits). Success responds `200 {verified: true}`.
     - Errors use `{reason}`:

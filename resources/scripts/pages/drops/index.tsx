@@ -450,20 +450,25 @@ function DropLinkCard({ link }: { link: DropLink }) {
                 </div>
                 <div className="flex min-w-0 flex-col gap-2">
                     <dt className="text-muted-foreground">Latest</dt>
-                    <dd className="min-w-0 truncate">
+                    <dd className="flex min-w-0 flex-wrap gap-x-1">
                         {latest ? (
-                            <Link
-                                href={receivedTransfer(latest.id)}
-                                className="font-semibold"
-                            >
-                                {[
-                                    latest.sender_name ?? 'Someone',
-                                    latest.sender_email,
-                                    todayOrDateTime(latest.received_at),
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </Link>
+                            <>
+                                {/* Only the sender truncates; the time always shows. */}
+                                <Link
+                                    href={receivedTransfer(latest.id)}
+                                    className="min-w-0 truncate font-semibold"
+                                >
+                                    {[
+                                        latest.sender_name ?? 'Someone',
+                                        latest.sender_email,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </Link>
+                                <span className="whitespace-nowrap text-muted-foreground">
+                                    · {todayOrDateTime(latest.received_at)}
+                                </span>
+                            </>
                         ) : (
                             <span className="text-muted-foreground">
                                 No uploads yet

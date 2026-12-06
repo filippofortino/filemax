@@ -537,6 +537,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 }>(store.url({ drop: drop.token }), 'POST', {
                     sender_name: name,
                     message,
+                    // Right after a code is confirmed this render still has no verified email: the code went to codeSentTo.
+                    sender_email: verifiedEmail ?? codeSentTo.toLowerCase(),
                     files: posted.map((entry) => ({
                         name: entry.file.name,
                         size: entry.file.size,

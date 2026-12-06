@@ -27,6 +27,7 @@ function startLinkSubmission(Drop $link, array $overrides = []): TestResponse
 {
     return test()->postJson(route('shared.drops.submissions.store', $link->token), [
         'sender_name' => 'Giulia Neri',
+        'sender_email' => 'giulia@studiorossi.it',
         'files' => [['name' => 'Stand_001.jpg', 'size' => 5]],
         ...$overrides,
     ]);
@@ -198,7 +199,8 @@ it('sends a 6-digit code and verifies it', function (): void {
         return $notifiable->routes['mail'] === 'giulia@studiorossi.it' && preg_match('/^\d{6}$/', $code) === 1;
     });
     verifySenderCode($link, $code)->assertOk()->assertJson(['verified' => true]);
-    startLinkSubmission($link, ['sender_email' => 'spoofed@evil.test'])->assertCreated();
+    startLinkSubmission($link, ['sender_email' => 'spoofed@evil.test'])->assertForbidden();
+    startLinkSubmission($link)->assertCreated();
 
     expect(Transfer::query()->latest()->value('sender_email'))->toBe('giulia@studiorossi.it');
 });
@@ -227,6 +229,18 @@ it('refuses a verified sender who was blocked afterwards', function (): void {
 
     startLinkSubmission($link)->assertForbidden();
     expect(Transfer::query()->count())->toBe(0);
+});
+
+it('refuses a submission sent under a different address than the one confirmed', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+
+    startLinkSubmission($link, ['sender_email' => 'marco@studiorossi.it'])->assertForbidden()->assertJson(['message' => 'Confirm your email first.']);
+    startLinkSubmission($link, ['sender_email' => null])->assertForbidden();
+    startLinkSubmission($link, ['sender_email' => 'Giulia@StudioRossi.it'])->assertCreated();
+
+    expect(Transfer::query()->sole()->sender_email)->toBe('giulia@studiorossi.it');
 });
 
 it('quietly drops an upload from a sender blocked while it was uploading', function (): void {

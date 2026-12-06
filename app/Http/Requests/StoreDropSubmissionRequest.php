@@ -28,6 +28,7 @@ final class StoreDropSubmissionRequest extends FormRequest
         return [
             'sender_name' => ['required', 'string', 'max:120', 'not_regex:'.self::HIDDEN_CHARACTERS],
             'message' => ['nullable', 'string', 'max:2000'],
+            'sender_email' => ['nullable', 'string', 'max:254'],
             'files' => ['required', 'array', 'list', 'min:1', 'max:500'],
             'files.*' => ['required', 'array:name,size,type,folder'],
             'files.*.folder' => ['nullable', 'string', 'max:1024', 'not_regex:'.TransferFile::UNSAFE_FOLDER],

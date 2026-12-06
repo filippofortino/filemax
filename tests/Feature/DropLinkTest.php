@@ -6,12 +6,14 @@ use App\Actions\CheckDropHandle;
 use App\Actions\TurnOffDropLink;
 use App\Actions\TurnOnDropLink;
 use App\Actions\UpdateDropLink;
+use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -455,6 +457,23 @@ it('blocks a sender from Received, once', function (): void {
     expect($link->blockedSenders()->pluck('email')->all())->toBe(['spam@example.com']);
     $this->actingAs($user)->get(route('received.show', $transfer))->assertInertia(fn (Assert $page): Assert => $page
         ->where('transfer.can_block', false)->where('transfer.blocked', true));
+});
+
+it('cancels the blocked sender’s uploads in progress and keeps the ones already received', function (): void {
+    Queue::fake();
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('filippo')->create();
+    $received = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'ready', 'sender_email' => 'spam@example.com']);
+    $uploading = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'uploading', 'sender_email' => 'spam@example.com']);
+    $someoneElse = Transfer::factory()->for($user)->create(['drop_id' => $link->id, 'status' => 'uploading', 'sender_email' => 'giulia@example.com']);
+
+    $this->actingAs($user)->post(route('received.block', $received))->assertRedirect();
+
+    expect($uploading->fresh()->revoked_at)->not->toBeNull()
+        ->and($received->fresh()->revoked_at)->toBeNull()
+        ->and($someoneElse->fresh()->revoked_at)->toBeNull();
+    Queue::assertPushed(PurgeTransfer::class, 1);
+    Queue::assertPushed(PurgeTransfer::class, fn (PurgeTransfer $job): bool => $job->transferId === $uploading->id);
 });
 
 it('does not let you block from an upload received through a turned-off link', function (): void {

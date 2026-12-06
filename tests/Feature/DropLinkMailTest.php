@@ -196,6 +196,19 @@ it('describes the day whose cap filled and skips the limit email once the cap ha
         ->and(implode("\n", $notification->toMail($link->user)->introLines))->toContain('| Received today | 1 MB |');
 });
 
+it('skips a queued limit email once the owner raised or removed the cap', function (): void {
+    $link = Drop::factory()->personal()->create(['daily_limit' => 1]);
+    receivedThroughLink($link, ['created_at' => now()->subHour()]);
+    $notification = new DropLinkLimitReached($link->fresh(), $link->startOfToday());
+    expect($notification->shouldSend($link->user, 'mail'))->toBeTrue();
+
+    $link->update(['daily_limit' => 10]);
+    expect(new DropLinkLimitReached($link->fresh(), $link->startOfToday())->shouldSend($link->user, 'mail'))->toBeFalse();
+
+    $link->update(['daily_limit' => null]);
+    expect(new DropLinkLimitReached($link->fresh(), $link->startOfToday())->shouldSend($link->user, 'mail'))->toBeFalse();
+});
+
 it('keys the limit email to the day the cap filled when midnight passes before it goes out', function (): void {
     $this->travelTo(Date::parse('2026-12-05 23:59:59', 'Europe/Rome')->utc());
     $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);
@@ -225,7 +238,7 @@ it('sends the limit email for the new day when midnight passes before the submis
 });
 
 it('skips queued owner emails after the owner turns them off', function (): void {
-    $link = Drop::factory()->personal()->create();
+    $link = Drop::factory()->personal()->create(['daily_limit' => 1]);
     $summary = new DropLinkSummary($link, collect([receivedThroughLink($link)]));
     $limit = new DropLinkLimitReached($link);
     expect($summary->shouldSend($link->user, 'mail'))->toBeTrue()->and($limit->shouldSend($link->user, 'mail'))->toBeTrue();

@@ -55,7 +55,14 @@ export type DropLinkValues = DropRules & {
 };
 
 type HandleCheck = {
-    status: 'invalid' | 'reserved' | 'taken' | 'current' | 'available';
+    // "unchecked" is the browser's own: the check failed, and the server checks again on save.
+    status:
+        | 'invalid'
+        | 'reserved'
+        | 'taken'
+        | 'current'
+        | 'available'
+        | 'unchecked';
     message: string;
     suggestions: string[];
 };
@@ -183,14 +190,27 @@ export function DropLinkForm({
     const unchanged = link !== undefined && handle === link.handle;
     useEffect(() => {
         if (unchanged || handle === '') return;
+        let current = true;
         const timer = setTimeout(() => {
             handleCheck
                 .get(checkHandle.url({ query: { handle } }))
                 // A validation error resolves with no result: keep no status rather than a broken one.
                 .then((result) => result && setChecked({ ...result, handle }))
-                .catch(() => {});
+                // A failed check doesn't lock the form; a cancelled one stays quiet.
+                .catch(
+                    () =>
+                        current &&
+                        setChecked({
+                            status: 'unchecked',
+                            message:
+                                'We couldn’t check this handle. You can still save, and we’ll check it then.',
+                            suggestions: [],
+                            handle,
+                        }),
+                );
         }, 300);
         return () => {
+            current = false;
             clearTimeout(timer);
             handleCheck.cancel();
         };
@@ -208,7 +228,9 @@ export function DropLinkForm({
           : null;
     const handleOk =
         !errors.handle &&
-        (status?.status === 'available' || status?.status === 'current');
+        (status?.status === 'available' ||
+            status?.status === 'current' ||
+            status?.status === 'unchecked');
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -319,7 +341,11 @@ export function DropLinkForm({
                     aria-live="polite"
                     className={cn(
                         'flex items-center gap-1.5 text-sm font-medium empty:hidden',
-                        handleOk ? 'text-emerald-700' : 'text-destructive',
+                        status?.status === 'unchecked' && !errors.handle
+                            ? 'text-muted-foreground'
+                            : handleOk
+                              ? 'text-emerald-700'
+                              : 'text-destructive',
                     )}
                 >
                     {errors.handle ? (
@@ -336,7 +362,12 @@ export function DropLinkForm({
                         status && (
                             <>
                                 <HugeiconsIcon
-                                    icon={handleOk ? Tick02Icon : Alert02Icon}
+                                    icon={
+                                        handleOk &&
+                                        status.status !== 'unchecked'
+                                            ? Tick02Icon
+                                            : Alert02Icon
+                                    }
                                     size={16}
                                     strokeWidth={2}
                                     aria-hidden="true"

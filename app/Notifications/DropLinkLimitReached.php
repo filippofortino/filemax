@@ -10,6 +10,7 @@ use App\Notifications\Concerns\FormatsTransferMail;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Config;
@@ -35,17 +36,19 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    /** Skipped once the cap has reset or the owner turned these emails off while it waited in the queue. */
+    /** Skipped once the cap has reset, the owner raised or removed it, or turned these emails off while it waited in the queue. */
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return $this->link->user->settings->notify_drop_received && now()->lt($this->until());
+        $link = $this->link;
+
+        return $link->user->settings->notify_drop_received && now()->lt($this->until())
+            && $link->daily_limit !== null && $this->submissions()->count() >= $link->daily_limit;
     }
 
     public function toMail(object $notifiable): MailMessage
     {
         $link = $this->link;
-        $today = $link->submissions()->where('created_at', '>=', $this->day)->where('created_at', '<', $this->until())->whereNull('revoked_at');
-        $submissions = (clone $today)->withSum('files', 'size')->get();
+        $submissions = $this->submissions()->withSum('files', 'size')->get();
         // Without the email code there are no addresses to tell senders apart, so each submission counts as one.
         $senders = $link->require_email_code ? $submissions->pluck('sender_email')->filter()->unique()->count() : $submissions->count();
 
@@ -58,6 +61,12 @@ final class DropLinkLimitReached extends Notification implements ShouldQueue
             ->line('Expected the extra traffic? Raise the daily limit in ['.'Drop link settings]('.route('drops.link.edit').').')
             ->line('Looks like spam? Pause the link there, and block senders from their uploads in Received.')
             ->line('We send this at most once a day.');
+    }
+
+    /** @return HasMany<Transfer, Drop> */
+    private function submissions(): HasMany
+    {
+        return $this->link->submissions()->where('created_at', '>=', $this->day)->where('created_at', '<', $this->until())->whereNull('revoked_at');
     }
 
     private function until(): CarbonInterface
