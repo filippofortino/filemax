@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\Drop;
 use App\Models\DropHandleHold;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
@@ -15,14 +16,15 @@ final readonly class UpdateDropLink
     public function __construct(private CheckDropHandle $check) {}
 
     /** @param array{handle: string, organization_id: string, title: string, instructions?: ?string, keep_days: int, max_file_size?: ?int, max_submission_size?: ?int, file_types?: list<string>, extensions?: list<string>, require_email_code: bool, daily_limit: int, sender_daily_limit: int, notify_each_upload: bool} $data */
-    public function handle(Drop $link, array $data): Drop
+    public function handle(Drop $link, array $data, ?Organization $organization = null): Drop
     {
         try {
-            $this->check->claim($data['handle'], $link->user, function () use ($link, $data): Drop {
+            $this->check->claim($data['handle'], $link->user, function () use ($link, $data, $organization): Drop {
                 // Lock the owner like member removal does, and read the link again: a turn-off or rename may have landed since it was loaded.
                 $user = User::query()->lockForUpdate()->findOrFail($link->user_id);
                 $link = Drop::query()->lockForUpdate()->find($link->id);
-                abort_if($link === null || $link->closed_at !== null, 404);
+                // Given an organization, a link that has moved out of it since it was loaded looks missing.
+                abort_if($link === null || $link->closed_at !== null || ($organization instanceof Organization && $link->organization_id !== $organization->id), 404);
                 if (! $user->organizations()->whereKey($data['organization_id'])->exists()) {
                     throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
                 }
