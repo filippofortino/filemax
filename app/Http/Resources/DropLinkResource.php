@@ -17,9 +17,10 @@ final class DropLinkResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $recent = $this->submissions()->where('status', 'ready')->whereNull('revoked_at')
+        // Received is per organization, so a link moved to another one shows only what arrived there.
+        $recent = $this->submissions()->whereBelongsTo($this->organization)->where('status', 'ready')->whereNull('revoked_at')
             ->where('created_at', '>=', now()->subDays(7))->withSum('files', 'size')->get();
-        $latest = $this->submissions()->where('status', 'ready')->whereNull('revoked_at')->latest('received_at')->first();
+        $latest = $this->submissions()->whereBelongsTo($this->organization)->where('status', 'ready')->whereNull('revoked_at')->latest('received_at')->first();
 
         return [
             'handle' => $this->handle,

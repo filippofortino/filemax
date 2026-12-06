@@ -14,8 +14,8 @@ it('publishes the API reference to anyone', function (): void {
         ->assertJsonPath('info.title', 'Filemax API')
         ->assertJsonPath('tags.*.name', ['Account', 'Transfers', 'Uploads', 'Received', 'Drops'])
         ->assertJsonStructure([
-            'paths' => ['/user', '/transfers', '/transfers/{transfer}/files/{file}/parts', '/transfers/{transfer}/finalize', '/received', '/drops'],
-            'components' => ['schemas' => ['Transfer', 'TransferFile', 'ReceivedUpload', 'Drop']],
+            'paths' => ['/user', '/transfers', '/transfers/{transfer}/files/{file}/parts', '/transfers/{transfer}/finalize', '/received', '/received/{transfer}/block', '/drops', '/drop-link', '/drop-link/handle', '/drop-link/pause'],
+            'components' => ['schemas' => ['Transfer', 'TransferFile', 'ReceivedUpload', 'Drop', 'DropLink']],
         ])
         ->assertJsonMissingPath('components.schemas.StoreTransferRequest')
         ->assertJsonMissingPath('paths./transfers/{transfer}/files/{file}/content');

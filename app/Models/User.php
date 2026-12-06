@@ -124,6 +124,12 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasOne(Drop::class)->where('personal', true)->whereNull('closed_at');
     }
 
+    /** The Drop link, if it receives into the current organization: through the API, the token's. */
+    public function dropLinkInCurrentOrganization(): ?Drop
+    {
+        return $this->dropLink()->whereBelongsTo($this->currentOrganization())->with('organization')->first();
+    }
+
     /** @return HasOne<UserSettings, $this> */
     public function settings(): HasOne
     {
