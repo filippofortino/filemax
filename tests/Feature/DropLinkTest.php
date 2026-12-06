@@ -250,6 +250,19 @@ it('checks the handle again when it claims it, after validation', function (): v
         ->and($link->fresh()->handle)->toBe('mine');
 });
 
+it('rolls back a claim when another owner holds the handle by the time it writes', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $holdLands = fn () => DropHandleHold::factory()->create(['handle' => 'filippo', 'user_id' => $other->id]);
+
+    expect(fn () => resolve(CheckDropHandle::class)->claim('filippo', $user, function () use ($user, $holdLands): Drop {
+        $holdLands();
+
+        return Drop::factory()->for($user)->personal('filippo')->create();
+    }))->toThrow(ValidationException::class, 'filippo is reserved. Pick another name.')
+        ->and(Drop::query()->where('handle', 'filippo')->exists())->toBeFalse();
+});
+
 it('refuses an organization the owner left after validation', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);

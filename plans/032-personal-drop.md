@@ -827,7 +827,7 @@ What to build:
 - [ ] Run `vendor/bin/pint --dirty --format agent`.
 - [ ] Run `php artisan test --compact` (the whole suite) and expect PASS.
 - [ ] Run `vendor/bin/phpstan analyse` (Larastan) and `vendor/bin/rector --dry-run` if the project runs them in CI (check `composer.json` scripts) and expect them to be clean.
-- [ ] Run `bun run lint`, `bun run test:lint` and `bun run build`, and expect them to be clean.
+- [ ] Run `bun run lint`, `bun run test:lint` (formatting), `bunx tsc --noEmit` (types) and `bun run build`, and expect them to be clean.
 - [ ] Confirm `.env.example` documents `FILEMAX_DROP_DOMAIN`, and that `drop.{host}` resolves under Herd for local checks (`herd links`; add a link for the subdomain if needed).
 - [ ] Update this plan's **Status** to DONE with the commit range.
 - [ ] Commit: `chore(drop-link): formatting and plan status`

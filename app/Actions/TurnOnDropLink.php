@@ -9,7 +9,6 @@ use App\Models\DropHandleHold;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final readonly class TurnOnDropLink
@@ -20,7 +19,7 @@ final readonly class TurnOnDropLink
     public function handle(User $user, array $data): Drop
     {
         try {
-            return $this->check->claim($data['handle'], $user, fn (): Drop => DB::transaction(function () use ($user, $data): Drop {
+            return $this->check->claim($data['handle'], $user, function () use ($user, $data): Drop {
                 $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
                 if ($user->dropLink()->exists()) {
@@ -53,7 +52,7 @@ final readonly class TurnOnDropLink
                     'sender_daily_limit' => $data['sender_daily_limit'],
                     'notify_each_upload' => $data['notify_each_upload'],
                 ]);
-            }));
+            });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['handle' => "Someone already uses {$data['handle']}."]);
         }

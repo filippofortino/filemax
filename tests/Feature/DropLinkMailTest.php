@@ -9,6 +9,7 @@ use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropLinkSummary;
 use App\Notifications\DropReceived;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -193,6 +194,21 @@ it('describes the day whose cap filled and skips the limit email once the cap ha
 
     expect($notification->shouldSend($link->user, 'mail'))->toBeFalse()
         ->and(implode("\n", $notification->toMail($link->user)->introLines))->toContain('| Received today | 1 MB |');
+});
+
+it('keys the limit email to the day the cap filled when midnight passes before it goes out', function (): void {
+    $this->travelTo(Date::parse('2026-12-05 23:59:59', 'Europe/Rome')->utc());
+    $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);
+    TransferFile::creating(function (): void {
+        $this->travelTo(Date::parse('2026-12-06 00:00:01', 'Europe/Rome')->utc());
+    });
+
+    $this->postJson(route('shared.drops.submissions.store', $link->token), ['sender_name' => 'Giulia Neri', 'files' => [['name' => 'a.jpg', 'size' => 5]]])->assertCreated();
+
+    // The stale alert is skipped, and the new day's key stays free for that day's own alert.
+    Notification::assertNotSentTo($link->user, DropLinkLimitReached::class);
+    expect(Cache::has('drop-limit-mail:'.$link->id.':2026-12-05'))->toBeTrue()
+        ->and(Cache::has('drop-limit-mail:'.$link->id.':2026-12-06'))->toBeFalse();
 });
 
 it('skips queued owner emails after the owner turns them off', function (): void {

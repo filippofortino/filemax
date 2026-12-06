@@ -8,8 +8,8 @@ use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\User;
 use Closure;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -51,9 +51,9 @@ final class CheckDropHandle
     }
 
     /**
-     * Runs the write that gives the user this handle under a lock every claim takes, after checking again that the handle is free.
-     * Without it, another owner could claim and turn off the handle between the form's check and this write, leaving a hold and a live link on one handle.
-     * Take it outside the write's transaction, so it lasts until the commit.
+     * Runs the write that gives the user this handle, then checks in the same transaction that no other owner holds it.
+     * A live handle is unique in the table; a hold is not tied to it, so it is checked after the write, with a locking read
+     * that sees holds committed while the write waited. A clash rolls the write back.
      *
      * @template TResult
      *
@@ -62,13 +62,14 @@ final class CheckDropHandle
      */
     public function claim(string $handle, User $user, Closure $write): mixed
     {
-        return Cache::lock('drop-handle-claims', 10)->block(5, function () use ($handle, $user, $write): mixed {
-            $status = $this->handle($handle, $user);
-            if ($status !== 'available' && $status !== 'current') {
-                throw ValidationException::withMessages(['handle' => self::message($status, $handle)]);
+        return DB::transaction(function () use ($handle, $user, $write): mixed {
+            $result = $write();
+            $held = DropHandleHold::query()->where('handle', $handle)->where('expires_at', '>', now())->where('user_id', '!=', $user->id)->sharedLock()->value('id');
+            if ($held !== null) {
+                throw ValidationException::withMessages(['handle' => self::message('reserved', $handle)]);
             }
 
-            return $write();
+            return $result;
         });
     }
 

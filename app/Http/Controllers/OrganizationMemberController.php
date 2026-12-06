@@ -40,7 +40,8 @@ final class OrganizationMemberController
             }
 
             $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
-            $link = $user->dropLink;
+            // A locking read: under REPEATABLE READ a plain read could miss a link turned on while this waited for the user row.
+            $link = $user->dropLink()->lockForUpdate()->first();
             if ($link?->organization_id === $organization->id) {
                 $turnOff->handle($link);
             }

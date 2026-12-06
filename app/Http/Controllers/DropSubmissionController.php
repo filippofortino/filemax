@@ -14,6 +14,7 @@ use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropReceived;
 use App\Services\Network;
 use App\Services\TransferStorage;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,12 +33,15 @@ final class DropSubmissionController
         /** @var array{sender_name: string, message?: ?string, files: list<array{name: string, size: int, type?: ?string, folder?: ?string}>} $data */
         $data = $request->validated();
         $limitReached = false;
-        $transfer = DB::transaction(function () use ($drop, $data, $storage, $request, &$limitReached): Transfer {
+        $capDay = $drop->startOfToday();
+        $transfer = DB::transaction(function () use ($drop, $data, $storage, $request, &$limitReached, &$capDay): Transfer {
             // Member removal locks the owner before closing their Drops and cancelling unfinished submissions.
             $drop->user()->sharedLock()->firstOrFail(['id']);
             // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
             $drop = ($drop->personal ? Drop::query()->lockForUpdate() : Drop::query()->sharedLock())->findOrFail($drop->id);
             abort_unless($drop->isOpen(), 410, 'This Drop is closed.');
+            // The day the cap is counted for, kept for the owner email: midnight may pass before it goes out.
+            $capDay = $drop->startOfToday();
             $senderEmail = $drop->personal ? $this->enforceDailyLimits($drop, $request) : null;
             $transfer = $drop->submissions()->create([
                 'user_id' => $drop->user_id,
@@ -66,7 +70,7 @@ final class DropSubmissionController
         $request->session()->put('drop_uploads.'.$transfer->id, true);
         if ($limitReached) {
             // The submission is committed: a failed owner email must not cost the sender its id.
-            rescue(fn () => $this->notifyLimitReached($drop));
+            rescue(fn () => $this->notifyLimitReached($drop, $capDay));
         }
 
         return response()->json(['submission' => ['id' => $transfer->id, 'files' => TransferFileResource::collection($transfer->files)->resolve($request)]], 201);
@@ -80,7 +84,8 @@ final class DropSubmissionController
         $blocked = false;
         $transfer = $storage->withTransferLock($transfer, function (Transfer $transfer) use ($storage, &$blocked): Transfer {
             // An upload a block landed on mid-way looks sent to its sender, like every blocked request, but never reaches the owner.
-            if ($transfer->sender_email !== null && $transfer->drop?->blockedSenders()->where('email', $transfer->sender_email)->exists()) {
+            // One the owner already received stays theirs: a retried finalize must not undo it.
+            if ($transfer->status !== 'ready' && $transfer->sender_email !== null && $transfer->drop?->blockedSenders()->where('email', $transfer->sender_email)->exists()) {
                 $blocked = true;
                 if ($transfer->revoked_at === null) {
                     $transfer->update(['revoked_at' => now()]);
@@ -180,12 +185,12 @@ final class DropSubmissionController
     }
 
     /** Emails the owner once per Rome day when the link's cap fills. */
-    private function notifyLimitReached(Drop $drop): void
+    private function notifyLimitReached(Drop $drop, CarbonInterface $day): void
     {
-        $now = now(Config::string('filemax.timezone'));
+        $romeDay = $day->copy()->setTimezone(Config::string('filemax.timezone'));
         $owner = $drop->user;
-        if ($owner->settings->notify_drop_received && Cache::add('drop-limit-mail:'.$drop->id.':'.$now->toDateString(), true, (int) max(1, ceil($now->diffInSeconds($now->copy()->addDay()->startOfDay(), true))))) {
-            $owner->notify(new DropLinkLimitReached($drop, $drop->startOfToday()));
+        if ($owner->settings->notify_drop_received && Cache::add('drop-limit-mail:'.$drop->id.':'.$romeDay->toDateString(), true, (int) max(1, ceil(now()->diffInSeconds($romeDay->copy()->addDay(), true))))) {
+            $owner->notify(new DropLinkLimitReached($drop, $day));
         }
     }
 

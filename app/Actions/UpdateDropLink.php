@@ -8,7 +8,6 @@ use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final readonly class UpdateDropLink
@@ -19,7 +18,7 @@ final readonly class UpdateDropLink
     public function handle(Drop $link, array $data): Drop
     {
         try {
-            $this->check->claim($data['handle'], $link->user, fn (): Drop => DB::transaction(function () use ($link, $data): Drop {
+            $this->check->claim($data['handle'], $link->user, function () use ($link, $data): Drop {
                 // Lock the owner like member removal does, and read the link again: a turn-off or rename may have landed since it was loaded.
                 $user = User::query()->lockForUpdate()->findOrFail($link->user_id);
                 $link = Drop::query()->lockForUpdate()->find($link->id);
@@ -29,7 +28,7 @@ final readonly class UpdateDropLink
                 }
 
                 return $this->save($link, $data);
-            }));
+            });
 
             // The write went to a copy read under lock; the caller's instance (and any relation caching it) should show it too.
             return $link->refresh();

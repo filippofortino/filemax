@@ -248,6 +248,24 @@ it('quietly drops an upload from a sender blocked while it was uploading', funct
     Notification::assertNotSentTo($link->user, DropReceived::class);
 });
 
+it('keeps an upload the owner already received when its sender is blocked and finalize is retried', function (): void {
+    Notification::fake();
+    $link = Drop::factory()->personal()->create();
+    verifySenderCode($link, requestSenderCode($link))->assertOk();
+    $started = startLinkSubmission($link)->assertCreated();
+    [$id, $fileId] = [$started->json('submission.id'), $started->json('submission.files.0.id')];
+    $this->postJson(route('shared.drops.uploads.sign', [$id, $fileId, 1]))->assertOk();
+    $this->call('PUT', route('shared.drops.uploads.upload', [$id, $fileId, 1]), [], [], [], ['CONTENT_TYPE' => 'application/octet-stream', 'HTTP_ACCEPT' => 'application/json'], 'hello')->assertOk();
+    $this->postJson(route('shared.drops.uploads.complete', [$id, $fileId]))->assertOk();
+    $this->postJson(route('shared.drops.uploads.finalize', $id))->assertOk();
+
+    $link->blockedSenders()->create(['email' => 'giulia@studiorossi.it']);
+
+    $this->postJson(route('shared.drops.uploads.finalize', $id))->assertOk()->assertJson(['sent' => true]);
+    $transfer = Transfer::query()->findOrFail($id);
+    expect($transfer->status)->toBe('ready')->and($transfer->revoked_at)->toBeNull()->and($transfer->purged_at)->toBeNull();
+});
+
 it('rejects wrong codes, locks after five tries, and expires old codes', function (): void {
     Notification::fake();
     $link = Drop::factory()->personal()->create();
