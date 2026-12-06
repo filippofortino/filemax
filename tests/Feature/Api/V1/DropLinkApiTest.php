@@ -77,6 +77,19 @@ it('validates the Drop link like the web app does', function (): void {
     expect($user->dropLink()->exists())->toBeFalse();
 });
 
+it('refuses a new handle once three old ones are held', function (): void {
+    $user = User::factory()->create();
+    $link = Drop::factory()->for($user)->personal('alpha')->create();
+    foreach (['bravo', 'charlie', 'delta'] as $handle) {
+        DropHandleHold::factory()->create(['handle' => $handle, 'user_id' => $user->id, 'expires_at' => now()->addDays(30)]);
+    }
+    $this->withToken(plainToken($user));
+
+    $this->putJson(route('api.drop-link.update'), apiDropLinkInput($user, ['handle' => 'echo']))->assertUnprocessable()->assertJsonValidationErrors('handle');
+    $this->putJson(route('api.drop-link.update'), apiDropLinkInput($user, ['handle' => 'bravo']))->assertOk()->assertJsonPath('data.handle', 'bravo');
+    expect($link->refresh()->handle)->toBe('bravo');
+});
+
 it('lets a read-only token read the Drop link but change nothing', function (): void {
     $user = User::factory()->create();
     $link = Drop::factory()->for($user)->personal('filippo')->create();
