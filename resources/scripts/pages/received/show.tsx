@@ -27,7 +27,7 @@ import { folderTree } from '@/lib/folders';
 import { bytes, dateTime } from '@/lib/format';
 import type { ReceivedTransfer } from '@/lib/types';
 import { index as drops } from '@/routes/drops';
-import { destroy, index } from '@/routes/received';
+import { block, destroy, index } from '@/routes/received';
 
 const dayMonth = (value: string | null) =>
     value
@@ -48,6 +48,7 @@ const yearTime = (value: string | null) =>
 export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
     const [allFiles, setAllFiles] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
+    const [blockOpen, setBlockOpen] = useState(false);
     const sender = transfer.sender_name ?? 'Someone';
     const filesLabel = `${transfer.files_count} ${transfer.files_count === 1 ? 'file' : 'files'}`;
     const token = transfer.available ? transfer.token : null;
@@ -113,6 +114,76 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                         check it.
                                     </span>
                                 </div>
+                                {transfer.blocked && (
+                                    <span className="ml-auto text-sm text-muted-foreground">
+                                        Blocked
+                                    </span>
+                                )}
+                                {transfer.can_block && (
+                                    <Dialog
+                                        open={blockOpen}
+                                        onOpenChange={setBlockOpen}
+                                    >
+                                        <DialogTrigger
+                                            render={
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="ml-auto shrink-0"
+                                                />
+                                            }
+                                        >
+                                            Block sender
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle className="wrap-anywhere">
+                                                    Block{' '}
+                                                    {transfer.sender_email}?
+                                                </DialogTitle>
+                                                <DialogDescription>
+                                                    Nothing they send through
+                                                    your Drop link will reach
+                                                    you. You can unblock them in
+                                                    Drop link settings.
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <Form
+                                                action={block(transfer.id)}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                                onSuccess={() =>
+                                                    setBlockOpen(false)
+                                                }
+                                            >
+                                                {({ processing }) => (
+                                                    <DialogFooter>
+                                                        <Button
+                                                            variant="outline"
+                                                            onClick={() =>
+                                                                setBlockOpen(
+                                                                    false,
+                                                                )
+                                                            }
+                                                        >
+                                                            Cancel
+                                                        </Button>
+                                                        <Button
+                                                            type="submit"
+                                                            variant="destructive"
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                        >
+                                                            Block sender
+                                                        </Button>
+                                                    </DialogFooter>
+                                                )}
+                                            </Form>
+                                        </DialogContent>
+                                    </Dialog>
+                                )}
                             </div>
                         </section>
                         {transfer.message && (
@@ -236,11 +307,13 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                     {transfer.drop.title}
                                 </Link>
                                 <p className="text-sm text-muted-foreground">
-                                    {transfer.drop.open
-                                        ? `Open until ${dateTime(transfer.drop.closes_at)}. New uploads arrive as separate items.`
-                                        : transfer.drop.closed_early
-                                          ? `Closed by you ${dateTime(transfer.drop.closed_at)}. Nobody can add files to it.`
-                                          : `Closed ${dateTime(transfer.drop.closed_at)}.`}
+                                    {transfer.drop.personal
+                                        ? 'Through your Drop link.'
+                                        : transfer.drop.open
+                                          ? `Open until ${dateTime(transfer.drop.closes_at)}. New uploads arrive as separate items.`
+                                          : transfer.drop.closed_early
+                                            ? `Closed by you ${dateTime(transfer.drop.closed_at)}. Nobody can add files to it.`
+                                            : `Closed ${dateTime(transfer.drop.closed_at)}.`}
                                 </p>
                             </div>
                         )}

@@ -104,3 +104,12 @@ export function rejectReason(
         return `Over the ${bytes(rules.max_submission_size)} total`;
     return '';
 }
+
+/** A first guess at a Drop link handle: the first name, lowercased, letters and digits only. */
+export function suggestedHandle(name: string): string {
+    return (name.trim().split(/\s+/)[0] ?? '')
+        .normalize('NFD')
+        .replace(/[^A-Za-z0-9]/g, '')
+        .toLowerCase()
+        .slice(0, 30);
+}

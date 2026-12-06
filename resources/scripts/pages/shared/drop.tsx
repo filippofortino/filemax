@@ -4,13 +4,16 @@ import {
     File01Icon,
     Files01Icon,
     Folder01Icon,
+    Globe02Icon,
     Image01Icon,
+    MailSend01Icon,
     Tick02Icon,
     Unlink01Icon,
     Upload01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Head, router } from '@inertiajs/react';
+import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import {
     useEffect,
     useRef,
@@ -21,6 +24,11 @@ import {
 import { Avatar } from '@/components/avatar';
 import { ErrorMessage, FileRow, FolderTree, Shell } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
+import {
+    InputOTP,
+    InputOTPGroup,
+    InputOTPSlot,
+} from '@/components/ui/input-otp';
 import { acceptedList, rejectReason, typesLabel } from '@/lib/drop';
 import {
     droppedFiles,
@@ -35,6 +43,7 @@ import { request } from '@/lib/http';
 import type { Branding, DropRules, TransferFile } from '@/lib/types';
 import { uploadEntries, type UploadEntry } from '@/lib/upload';
 import { cn } from '@/lib/utils';
+import { store as sendCode, verify } from '@/routes/shared/drops/sender';
 import { store } from '@/routes/shared/drops/submissions';
 import {
     cancel,
@@ -52,11 +61,25 @@ type SharedDrop = DropRules & {
     owner: { name: string; avatar_url: string | null } | null;
     organization: string | null;
     open: boolean;
-    closes_at: string;
+    /** Null for a Drop link, which has no deadline. */
+    closes_at: string | null;
     closed_at: string;
     closed_early: boolean;
     max_file_size: number;
     accepted_extensions: string[];
+    /** The rest is only sent for a Drop link. */
+    personal?: boolean;
+    handle?: string;
+    domain?: string;
+    require_email_code?: boolean;
+    limit_reached?: 'link' | null;
+    /** The email this browser already confirmed for the link. */
+    verified_email?: string | null;
+};
+/** A failed request, with the JSON the server answered. */
+type Failure = Error & {
+    status?: number;
+    body?: { reason?: string; tries_left?: number };
 };
 /** `sending` marks the files posted with the submission; the others don't fit the Drop's rules. */
 type Entry = UploadEntry & {
@@ -72,7 +95,13 @@ function entriesIn(entries: Entry[], folder: FolderNode<Entry>) {
             entry.folder?.startsWith(`${folder.path}/`),
     );
 }
-type Sent = { files: Entry[]; time: string; open: boolean; closesAt: string };
+type Sent = {
+    files: Entry[];
+    time: string;
+    open: boolean;
+    closesAt: string | null;
+};
+type Finalized = { open: boolean; closes_at: string | null };
 
 const START_AGAIN = 'This upload can’t continue. Start again.';
 const SOME_FAILED =
@@ -197,8 +226,41 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     const owner = drop.owner;
     // With the owner's name hidden, the copy talks about "the recipient" instead.
     const recipient = owner?.name.split(' ')[0] ?? 'the recipient';
+    const personal = drop.personal === true;
+    const asksEmail = personal && drop.require_email_code === true;
+    const emailInput = useRef<HTMLInputElement>(null);
+    const focusEmail = useRef(false);
+    const [email, setEmail] = useState('');
+    const [verifiedEmail, setVerifiedEmail] = useState(
+        drop.verified_email ?? null,
+    );
+    const [codeStep, setCodeStep] = useState(false);
+    const [code, setCode] = useState('');
+    const [codeError, setCodeError] = useState('');
+    const [resendIn, setResendIn] = useState(0);
+    const [codeSentTo, setCodeSentTo] = useState('');
+    const [limit, setLimit] = useState<{
+        kind: 'link' | 'sender';
+        message: string;
+    } | null>(
+        drop.limit_reached === 'link'
+            ? {
+                  kind: 'link',
+                  message: `${recipient} has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.`,
+              }
+            : null,
+    );
+    const needsCode = asksEmail && !verifiedEmail;
     const sending = entries.filter((entry) => entry.sending);
-    const screen = sent ? 'sent' : sending.length ? 'uploading' : 'form';
+    const screen = sent
+        ? 'sent'
+        : sending.length
+          ? 'uploading'
+          : limit
+            ? 'limit'
+            : codeStep
+              ? 'code'
+              : 'form';
     const reasons = rejections(entries, drop);
     const accepted = entries.filter((entry, index) => !reasons[index]);
     const acceptedSize = accepted.reduce(
@@ -207,6 +269,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     );
     const rejected = entries.length - accepted.length;
     const nameError = tried && !name.trim();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    const emailError = tried && needsCode && !emailValid;
     const types = typesLabel(drop);
     const totalSize = sending.reduce((sum, entry) => sum + entry.file.size, 0);
     const loaded = sending.reduce((sum, entry) => sum + entry.loaded, 0);
@@ -261,6 +325,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             screenHeading.current?.focus();
     }, [screen]);
     useEffect(() => {
+        if (!focusEmail.current) return;
+        focusEmail.current = false;
+        emailInput.current?.focus();
+    }, [screen, verifiedEmail]);
+    useEffect(() => {
+        if (resendIn <= 0) return;
+        const timer = window.setTimeout(
+            () => setResendIn((seconds) => seconds - 1),
+            1000,
+        );
+        return () => window.clearTimeout(timer);
+    }, [resendIn]);
+    useEffect(() => {
         const index = refocusRow.current;
         if (removing || index === null) return;
         refocusRow.current = null;
@@ -308,8 +385,22 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         focusHeading.current = true;
     }
     function fail(cause: unknown) {
-        const status = (cause as { status?: number }).status;
-        if (status === 403 || status === 419) backToForm(START_AGAIN);
+        const { status, body, message } = cause as Failure;
+        const reason = body?.reason;
+        if (
+            !submission.current &&
+            (reason === 'link_limit' || reason === 'sender_limit')
+        ) {
+            backToForm();
+            setLimit({
+                kind: reason === 'link_limit' ? 'link' : 'sender',
+                message,
+            });
+        } else if (status === 403 && asksEmail && !submission.current) {
+            // The confirmed email is gone from the session, so ask for it again.
+            setVerifiedEmail(null);
+            backToForm(message);
+        } else if (status === 403 || status === 419) backToForm(START_AGAIN);
         else if (submission.current) setError((cause as Error).message);
         else backToForm((cause as Error).message);
     }
@@ -325,6 +416,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             nameInput.current?.focus();
             return;
         }
+        if (needsCode) {
+            if (!emailValid) emailInput.current?.focus();
+            // The last code still works and a new one can't be sent yet.
+            else if (email.trim() === codeSentTo && resendIn > 0) {
+                focusHeading.current = true;
+                setCodeStep(true);
+            } else void requestCode();
+            return;
+        }
+        startSending(event.timeStamp);
+    }
+    /** `started` is an event's timeStamp, as for start(). */
+    function startSending(started: number) {
         const reasons = rejections(currentEntries.current, drop);
         changeEntries(
             currentEntries.current.map((entry, index) =>
@@ -332,7 +436,84 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             ),
         );
         focusHeading.current = true;
-        start(event.timeStamp);
+        start(started);
+    }
+    /** Emails a code to confirm the sender, from the form or as a new code. */
+    async function requestCode() {
+        if (operating.current) return;
+        operating.current = true;
+        setBusy(true);
+        setError('');
+        setCodeError('');
+        // The address this request sends to, whatever the field holds by the time it answers.
+        const destination = email.trim();
+        try {
+            const result = await request<{ resend_in: number }>(
+                sendCode.url({ drop: drop.token }),
+                'POST',
+                { email: destination },
+            );
+            setResendIn(result.resend_in);
+            setCodeSentTo(destination);
+            setCode('');
+            if (!codeStep) {
+                focusHeading.current = true;
+                setCodeStep(true);
+            }
+        } catch (cause) {
+            const { message } = cause as Failure;
+            if (codeStep) setCodeError(message);
+            else setError(message);
+        } finally {
+            operating.current = false;
+            setBusy(false);
+        }
+    }
+    async function confirmCode(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (operating.current) return;
+        if (code.length < 6) {
+            setCodeError('Enter the 6-digit code from the email.');
+            return;
+        }
+        const started = event.timeStamp;
+        operating.current = true;
+        setBusy(true);
+        setCodeError('');
+        try {
+            await request(verify.url({ drop: drop.token }), 'POST', { code });
+        } catch (cause) {
+            const { body, message } = cause as Failure;
+            const triesLeft = body?.tries_left ?? 0;
+            if (body?.reason === 'expired') setResendIn(0);
+            if (body?.reason) setCode('');
+            setCodeError(
+                body?.reason === 'wrong'
+                    ? `That code isn’t right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`
+                    : body?.reason === 'expired'
+                      ? 'That code has expired. Send a new one.'
+                      : body?.reason === 'too_many_tries'
+                        ? 'Too many wrong codes. Wait 15 minutes, then send a new code.'
+                        : message,
+            );
+            operating.current = false;
+            setBusy(false);
+            return;
+        }
+        setVerifiedEmail(codeSentTo.toLowerCase());
+        setCodeStep(false);
+        setCode('');
+        operating.current = false;
+        startSending(started);
+    }
+    /** Back to the form with the files kept, to type another email. */
+    function changeEmail() {
+        if (operating.current) return;
+        setVerifiedEmail(null);
+        setCodeStep(false);
+        setCodeError('');
+        setError('');
+        focusEmail.current = true;
     }
     /** `started` is an event's timeStamp, on the same clock as performance.now(). */
     function start(started: number) {
@@ -356,6 +537,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 }>(store.url({ drop: drop.token }), 'POST', {
                     sender_name: name,
                     message,
+                    // Right after a code is confirmed this render still has no verified email: the code went to codeSentTo.
+                    sender_email: verifiedEmail ?? codeSentTo.toLowerCase(),
                     files: posted.map((entry) => ({
                         name: entry.file.name,
                         size: entry.file.size,
@@ -431,7 +614,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 (entry) => entry.sending && entry.status !== 'done',
             );
             // Finalize even after failures: a 422 only means files are missing, a 403 or 419 that this upload can't go on.
-            const result = await request<{ open: boolean; closes_at: string }>(
+            const result = await request<Finalized>(
                 finalize.url(transfer),
                 'POST',
                 undefined,
@@ -464,7 +647,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             setRemaining(null);
         }
     }
-    function showSent(result: { open: boolean; closes_at: string }) {
+    function showSent(result: Finalized) {
         submission.current = null;
         focusHeading.current = true;
         setSent({
@@ -497,7 +680,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 (cause as { status?: number }).status === 409 &&
                 submission.current
             )
-                await request<{ open: boolean; closes_at: string }>(
+                await request<Finalized>(
                     finalize.url(submission.current),
                     'POST',
                 ).then(showSent, fail);
@@ -866,15 +1049,138 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     </p>
                     {sent.open && (
                         <div className="flex flex-col items-center gap-3 text-center">
-                            <p className="text-sm text-muted-foreground">
-                                Forgot something? The same link takes more files
-                                until {dateTime(sent.closesAt)}.
-                            </p>
+                            {sent.closesAt && (
+                                <p className="text-sm text-muted-foreground">
+                                    Forgot something? The same link takes more
+                                    files until {dateTime(sent.closesAt)}.
+                                </p>
+                            )}
                             <Button variant="outline" onClick={sendMore}>
                                 Send more files
                             </Button>
                         </div>
                     )}
+                </section>
+            ) : screen === 'limit' && limit ? (
+                <section className="flex w-full max-w-lg min-w-0 flex-col items-center gap-4 self-center text-center md:rounded-xl md:border md:bg-background md:px-10 md:py-11">
+                    <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <HugeiconsIcon
+                            icon={Clock01Icon}
+                            size={28}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <h1 ref={screenHeading} tabIndex={-1}>
+                        {limit.kind === 'link'
+                            ? 'Try again tomorrow'
+                            : 'You’ve sent a lot today'}
+                    </h1>
+                    <p className="max-w-sm text-base text-muted-foreground">
+                        {limit.message}
+                    </p>
+                    <p className="text-sm wrap-anywhere text-muted-foreground">
+                        {[owner?.name, `${drop.domain}/${drop.handle}`]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </p>
+                </section>
+            ) : screen === 'code' ? (
+                <section className="flex w-full max-w-lg min-w-0 flex-col items-center gap-4 self-center text-center md:rounded-xl md:border md:bg-background md:px-10 md:py-11">
+                    <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <HugeiconsIcon
+                            icon={MailSend01Icon}
+                            size={28}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <h1 ref={screenHeading} tabIndex={-1}>
+                        Check your email
+                    </h1>
+                    <p className="max-w-sm text-base text-muted-foreground">
+                        We sent a 6-digit code to{' '}
+                        <strong className="font-semibold wrap-anywhere text-foreground">
+                            {codeSentTo}
+                        </strong>
+                        . Enter it to send your {plural(accepted.length)} to{' '}
+                        {recipient}.
+                    </p>
+                    <form
+                        noValidate
+                        className="flex w-full flex-col gap-3 text-left"
+                        onSubmit={(event) => void confirmCode(event)}
+                    >
+                        <label
+                            className="text-sm font-semibold"
+                            htmlFor="sender-code"
+                        >
+                            Code
+                        </label>
+                        <InputOTP
+                            id="sender-code"
+                            maxLength={6}
+                            pattern={REGEXP_ONLY_DIGITS}
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            value={code}
+                            onChange={setCode}
+                            aria-invalid={codeError ? true : undefined}
+                            aria-describedby="code-note"
+                        >
+                            <InputOTPGroup className="w-full">
+                                {[0, 1, 2, 3, 4, 5].map((index) => (
+                                    <InputOTPSlot
+                                        key={index}
+                                        index={index}
+                                        aria-invalid={
+                                            codeError ? true : undefined
+                                        }
+                                        className="h-14 flex-1 font-heading text-2xl tabular-nums"
+                                    />
+                                ))}
+                            </InputOTPGroup>
+                        </InputOTP>
+                        {codeError ? (
+                            <ErrorMessage id="code-note">
+                                {codeError}
+                            </ErrorMessage>
+                        ) : (
+                            <p
+                                id="code-note"
+                                className="text-sm text-muted-foreground"
+                            >
+                                It expires in 10 minutes. Check your spam folder
+                                if it isn’t there.
+                            </p>
+                        )}
+                        <Button size="lg" type="submit">
+                            Confirm and send
+                        </Button>
+                    </form>
+                    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
+                        {resendIn > 0 ? (
+                            <span className="text-muted-foreground tabular-nums">
+                                Send a new code in {Math.floor(resendIn / 60)}:
+                                {String(resendIn % 60).padStart(2, '0')}
+                            </span>
+                        ) : (
+                            <Button
+                                variant="link"
+                                className="h-auto min-h-0 p-0 text-sm font-semibold"
+                                onClick={() => void requestCode()}
+                            >
+                                Send a new code
+                            </Button>
+                        )}
+                        <Button
+                            variant="link"
+                            className="h-auto min-h-0 p-0 text-sm font-semibold text-foreground hover:text-foreground/80"
+                            onClick={changeEmail}
+                        >
+                            Change email
+                        </Button>
+                    </div>
                 </section>
             ) : screen === 'uploading' ? (
                 <section className="flex w-full max-w-xl min-w-0 flex-col gap-6 md:gap-7 md:rounded-xl md:border md:bg-background md:p-10">
@@ -1024,7 +1330,9 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     <strong className="text-foreground">
                                         {owner.name}
                                     </strong>{' '}
-                                    is asking for files
+                                    {personal
+                                        ? 'is accepting files'
+                                        : 'is asking for files'}
                                     {drop.organization && (
                                         <span className="block">
                                             {drop.organization}
@@ -1047,18 +1355,37 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         )}
                     </div>
                     <ul
-                        aria-label="What this Drop accepts"
+                        aria-label={
+                            personal
+                                ? 'What this link accepts'
+                                : 'What this Drop accepts'
+                        }
                         className="flex flex-col gap-2.5 rounded-lg bg-muted px-4 py-3 text-sm text-slate-700"
                     >
                         <li className="flex items-start gap-2.5">
                             <HugeiconsIcon
-                                icon={Clock01Icon}
+                                icon={personal ? Globe02Icon : Clock01Icon}
                                 size={16}
                                 className="mt-0.5 shrink-0"
                                 aria-hidden="true"
                             />
-                            <span>Open until {dateTime(drop.closes_at)}</span>
+                            <span>
+                                {personal
+                                    ? 'Open any time'
+                                    : `Open until ${dateTime(drop.closes_at)}`}
+                            </span>
                         </li>
+                        {!types && personal && (
+                            <li className="flex items-start gap-2.5">
+                                <HugeiconsIcon
+                                    icon={Files01Icon}
+                                    size={16}
+                                    className="mt-0.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span>Any file type</span>
+                            </li>
+                        )}
                         {types && (
                             <li className="flex items-start gap-2.5">
                                 <HugeiconsIcon
@@ -1288,6 +1615,65 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             </p>
                         )}
                     </div>
+                    {needsCode ? (
+                        <div className="flex flex-col gap-2">
+                            <label
+                                className="text-sm font-semibold"
+                                htmlFor="sender-email"
+                            >
+                                Your email
+                            </label>
+                            <input
+                                ref={emailInput}
+                                id="sender-email"
+                                type="email"
+                                autoComplete="email"
+                                inputMode="email"
+                                maxLength={254}
+                                required
+                                aria-invalid={emailError}
+                                aria-describedby="email-note"
+                                value={email}
+                                readOnly={busy}
+                                onChange={(event) =>
+                                    setEmail(event.target.value)
+                                }
+                            />
+                            {emailError ? (
+                                <ErrorMessage id="email-note">
+                                    Enter your email so we can send you the
+                                    code.
+                                </ErrorMessage>
+                            ) : (
+                                <p
+                                    id="email-note"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    We’ll send you a 6-digit code to confirm
+                                    it’s you. {recipient} sees this address.
+                                </p>
+                            )}
+                        </div>
+                    ) : (
+                        asksEmail &&
+                        verifiedEmail && (
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                                <p className="min-w-0 wrap-anywhere text-muted-foreground">
+                                    Sending as{' '}
+                                    <strong className="font-semibold text-foreground">
+                                        {verifiedEmail}
+                                    </strong>
+                                </p>
+                                <Button
+                                    variant="link"
+                                    className="h-auto min-h-0 p-0 text-sm font-semibold"
+                                    onClick={changeEmail}
+                                >
+                                    Change email
+                                </Button>
+                            </div>
+                        )
+                    )}
                     <div className="flex flex-col gap-2">
                         <label
                             className="text-sm font-semibold"
@@ -1316,9 +1702,11 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 accepted.length ? undefined : 'send-hint'
                             }
                         >
-                            {accepted.length
-                                ? `Send ${accepted.length} ${accepted.length === 1 ? 'file' : 'files'} · ${bytes(acceptedSize)}`
-                                : 'Send files'}
+                            {needsCode
+                                ? 'Continue'
+                                : accepted.length
+                                  ? `Send ${accepted.length} ${accepted.length === 1 ? 'file' : 'files'} · ${bytes(acceptedSize)}`
+                                  : 'Send files'}
                         </Button>
                         {!accepted.length && (
                             <p

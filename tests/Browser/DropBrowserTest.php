@@ -18,20 +18,6 @@ beforeEach(function (): void {
     });
 });
 
-/** Drops files of the given names and byte sizes onto the page, as dragging them from the desktop would. */
-function dropFilesOnPage(): string
-{
-    return <<<'JS'
-() => {
-    window.dropFiles = (files) => {
-        const data = new DataTransfer();
-        files.forEach(([name, size]) => data.items.add(new File([new Uint8Array(size)], name)));
-        document.querySelector('main').dispatchEvent(new DragEvent('drop', {bubbles: true, dataTransfer: data}));
-    };
-}
-JS;
-}
-
 it('creates a Drop and shows its link', function (): void {
     $this->actingAs(User::factory()->create());
 

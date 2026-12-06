@@ -27,7 +27,8 @@ function filemaxPasskey(User $user): array
         attestationType: 'none',
         trustPath: EmptyTrustPath::create(),
         aaguid: Uuid::fromString('00000000-0000-0000-0000-000000000000'),
-        credentialPublicKey: U2FPublicKey::convertToCoseKey("\x04".$details['ec']['x'].$details['ec']['y']),
+        // OpenSSL drops leading zero bytes, so about one key in 128 had a short coordinate and failed verification.
+        credentialPublicKey: U2FPublicKey::convertToCoseKey("\x04".mb_str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT, '8bit').mb_str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT, '8bit')),
         userHandle: $user->getPasskeyUserHandle(),
         counter: 0,
     );

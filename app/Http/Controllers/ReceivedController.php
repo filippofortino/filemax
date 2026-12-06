@@ -26,7 +26,7 @@ final class ReceivedController
         $totals = ['total' => (clone $query)->count(), 'new' => Transfer::unopenedCountFor($user)];
 
         Transfer::applyReceivedSearch($query, $search);
-        $received = $query->with(['files', 'drop'])->latest('received_at')->latest('id')->paginate(8)->withQueryString();
+        $received = $query->with(['files', 'drop.blockedSenders'])->latest('received_at')->latest('id')->paginate(8)->withQueryString();
 
         if ($received->currentPage() > $received->lastPage()) {
             return redirect($received->url($received->lastPage()));
@@ -46,7 +46,7 @@ final class ReceivedController
         Transfer::query()->whereKey($transfer->id)->whereNull('first_opened_at')->update(['first_opened_at' => now()]);
 
         return Inertia::render('received/show', [
-            'transfer' => new ReceivedTransferResource($transfer->load(['files', 'drop']))->resolve($request),
+            'transfer' => new ReceivedTransferResource($transfer->load(['files', 'drop.blockedSenders']))->resolve($request),
         ]);
     }
 

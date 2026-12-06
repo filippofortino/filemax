@@ -8,6 +8,7 @@ use App\Models\Drop;
 use App\Models\PersonalAccessToken;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Services\Network;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -63,8 +64,21 @@ final class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('drop-submissions', fn (Request $request): Limit => Limit::perHour(30)
-            ->by($this->network((string) $request->ip()))
+            ->by(Network::of((string) $request->ip()))
             ->response(fn (): JsonResponse => response()->json(['message' => 'Too many uploads from your network. Try again later.'], 429)));
+
+        $tooManyCodes = fn (): JsonResponse => response()->json(['message' => 'Too many codes requested. Try again later.'], 429);
+        RateLimiter::for('drop-sender-codes', function (Request $request) use ($tooManyCodes): array {
+            $network = Network::of((string) $request->ip());
+            // A malformed request without an email is keyed by network, so it can't use up a shared bucket.
+            $email = mb_strtolower($request->string('email')->trim()->toString()) ?: $network;
+
+            return [
+                Limit::perMinute(1)->by('drop-code-minute:'.$email)->response($tooManyCodes),
+                Limit::perHour(5)->by('drop-code-hour:'.$email)->response($tooManyCodes),
+                Limit::perHour(10)->by('drop-code-network:'.$network)->response($tooManyCodes),
+            ];
+        });
     }
 
     public function register(): void
@@ -75,21 +89,5 @@ final class AppServiceProvider extends ServiceProvider
             // The SDK's automatic checksum pass rewinds nonseekable HTTP streams.
             Config::set($disk.'.response_checksum_validation', 'when_required');
         }
-    }
-
-    /** One IPv6 /64 is one network, so it shares a single rate-limit bucket; IPv4-mapped addresses stay per IPv4 address. */
-    private function network(string $ip): string
-    {
-        $binary = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ? false : inet_pton($ip);
-
-        if ($binary === false) {
-            return $ip;
-        }
-
-        if (mb_substr($binary, 0, 12, '8bit') === str_repeat("\0", 10)."\xff\xff") {
-            return (string) inet_ntop(mb_substr($binary, 12, 4, '8bit'));
-        }
-
-        return (string) inet_ntop(mb_substr($binary, 0, 8, '8bit').str_repeat("\0", 8));
     }
 }
