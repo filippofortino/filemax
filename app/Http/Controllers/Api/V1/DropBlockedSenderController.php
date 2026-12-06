@@ -21,14 +21,14 @@ final class DropBlockedSenderController
      * For an upload received through your Drop link: nothing its sender sends through the link reaches you any more.
      * Their uploads still in progress stop; ones you already received stay. Unblock from your Drop link's `blocked` list.
      */
-    public function store(Transfer $transfer, BlockDropSender $block): ReceivedTransferResource
+    public function store(Request $request, Transfer $transfer, BlockDropSender $block): ReceivedTransferResource
     {
         Gate::authorize('viewReceived', $transfer);
         // The link may have moved organization since this upload arrived; the token must reach the link too.
         if ($transfer->drop !== null) {
             Gate::authorize('update', $transfer->drop);
         }
-        $block->handle($transfer);
+        $block->handle($transfer, ($request->user() ?? abort(403))->currentOrganization());
 
         return new ReceivedTransferResource($transfer->load(['files', 'drop.blockedSenders']));
     }

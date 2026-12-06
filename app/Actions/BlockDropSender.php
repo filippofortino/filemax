@@ -6,16 +6,21 @@ namespace App\Actions;
 
 use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
+use App\Models\Organization;
 use App\Models\Transfer;
 use App\Services\TransferStorage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final readonly class BlockDropSender
 {
     public function __construct(private TransferStorage $storage) {}
 
-    /** Blocks the sender of an upload received through a Drop link and stops their uploads in progress. Returns the blocked email. */
-    public function handle(Transfer $transfer): string
+    /**
+     * Blocks the sender of an upload received through a Drop link and stops their uploads in progress. Returns the blocked email.
+     * Given an organization, only uploads in progress there stop: an API token reaches no other.
+     */
+    public function handle(Transfer $transfer, ?Organization $organization = null): string
     {
         $drop = $transfer->drop;
         abort_if($drop === null || ! $drop->personal || $drop->closed_at !== null || $transfer->sender_email === null, 404);
@@ -28,7 +33,8 @@ final readonly class BlockDropSender
         });
 
         // Uploads still in progress stop now; ones the owner already received stay.
-        $uploading = $drop->submissions()->where('sender_email', $email)->where('status', 'uploading')->whereNull('revoked_at')->get();
+        $uploading = $drop->submissions()->where('sender_email', $email)->where('status', 'uploading')->whereNull('revoked_at')
+            ->when($organization, fn (Builder $uploads, Organization $organization): Builder => $uploads->whereBelongsTo($organization))->get();
         foreach ($uploading as $upload) {
             $revoked = $this->storage->withTransferLock($upload, fn (Transfer $upload): bool => $upload->status === 'uploading' && $upload->revoked_at === null && $upload->update(['revoked_at' => now()]));
             if ($revoked) {
