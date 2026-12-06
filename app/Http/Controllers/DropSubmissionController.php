@@ -77,7 +77,18 @@ final class DropSubmissionController
     {
         Gate::authorize('submit', $transfer);
 
-        $transfer = $storage->withTransferLock($transfer, function (Transfer $transfer) use ($storage): Transfer {
+        $blocked = false;
+        $transfer = $storage->withTransferLock($transfer, function (Transfer $transfer) use ($storage, &$blocked): Transfer {
+            // An upload a block landed on mid-way looks sent to its sender, like every blocked request, but never reaches the owner.
+            if ($transfer->sender_email !== null && $transfer->drop?->blockedSenders()->where('email', $transfer->sender_email)->exists()) {
+                $blocked = true;
+                if ($transfer->revoked_at === null) {
+                    $transfer->update(['revoked_at' => now()]);
+                }
+
+                return $transfer;
+            }
+
             abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, 'This upload was cancelled.');
             if ($transfer->status === 'ready') {
                 return $transfer;
@@ -104,6 +115,9 @@ final class DropSubmissionController
 
             return $transfer;
         });
+        if ($blocked) {
+            dispatch(new PurgeTransfer($transfer->id));
+        }
 
         $drop = $transfer->drop ?? abort(404);
 

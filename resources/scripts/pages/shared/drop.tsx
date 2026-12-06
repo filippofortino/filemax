@@ -461,11 +461,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 setCodeStep(true);
             }
         } catch (cause) {
-            const { body, message } = cause as Failure;
-            if (body?.reason === 'sender_limit') {
-                focusHeading.current = true;
-                setLimit({ kind: 'sender', message });
-            } else if (codeStep) setCodeError(message);
+            const { message } = cause as Failure;
+            if (codeStep) setCodeError(message);
             else setError(message);
         } finally {
             operating.current = false;

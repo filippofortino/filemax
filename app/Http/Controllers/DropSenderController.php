@@ -24,12 +24,8 @@ final class DropSenderController
         $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:254']]);
         $email = Str::lower($request->string('email')->trim()->toString());
 
-        $accepting = $drop->require_email_code && $drop->isOpen();
-        if ($accepting && $drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($email) >= $drop->sender_daily_limit) {
-            return response()->json(['message' => 'You’ve already sent files from this email as many times as today allows. You can send more tomorrow.', 'reason' => 'sender_limit'], 429);
-        }
-
-        $deliverable = $accepting && ! $drop->blockedSenders()->where('email', $email)->exists();
+        // The sender cap is checked when the upload starts, after the code: answering it here would tell anyone how often an address sent today.
+        $deliverable = $drop->require_email_code && $drop->isOpen() && ! $drop->blockedSenders()->where('email', $email)->exists();
 
         // A blocked, paused or code-off link does everything a normal request does except send, so verify can't tell them apart.
         $code = mb_str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
