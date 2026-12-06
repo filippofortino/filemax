@@ -36,7 +36,7 @@ final class DropBlockedSenderController
     /** Unblock a sender. */
     public function destroy(Request $request, string $blockedSender): Response
     {
-        DropLinkController::link($request)->blockedSenders()->findOrFail($blockedSender)->delete();
+        (($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404))->blockedSenders()->findOrFail($blockedSender)->delete();
 
         return response()->noContent();
     }
