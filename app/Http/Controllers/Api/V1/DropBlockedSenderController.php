@@ -19,7 +19,8 @@ final class DropBlockedSenderController
      * Block a sender.
      *
      * For an upload received through your Drop link: nothing its sender sends through the link reaches you any more.
-     * Their uploads still in progress stop; ones you already received stay. Unblock from your Drop link's `blocked` list.
+     * Their uploads still in progress in the token's organization stop now; any started before the link moved organization are
+     * refused when they finish. Ones you already received stay. Unblock from your Drop link's `blocked` list.
      */
     public function store(Request $request, Transfer $transfer, BlockDropSender $block): ReceivedTransferResource
     {
