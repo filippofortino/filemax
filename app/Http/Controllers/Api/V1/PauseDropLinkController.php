@@ -18,7 +18,7 @@ final class PauseDropLinkController
      */
     public function store(Request $request): DropLinkResource
     {
-        $link = DropLinkController::link($request);
+        $link = (($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404));
         $link->forceFill(['paused_at' => now()])->save();
 
         return new DropLinkResource($link);
@@ -27,7 +27,7 @@ final class PauseDropLinkController
     /** Resume your Drop link. */
     public function destroy(Request $request): DropLinkResource
     {
-        $link = DropLinkController::link($request);
+        $link = (($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404));
         $link->forceFill(['paused_at' => null])->save();
 
         return new DropLinkResource($link);

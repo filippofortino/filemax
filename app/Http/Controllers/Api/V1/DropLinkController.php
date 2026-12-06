@@ -20,14 +20,6 @@ use Illuminate\Validation\ValidationException;
 #[Group('Drops', weight: 4)]
 final class DropLinkController
 {
-    /** The user's Drop link, if it receives into the token's organization. */
-    public static function link(Request $request): Drop
-    {
-        $user = $request->user() ?? abort(403);
-
-        return $user->dropLink()->whereBelongsTo($user->currentOrganization())->with('organization')->first() ?? abort(404);
-    }
-
     /**
      * Get your Drop link.
      *
@@ -36,7 +28,7 @@ final class DropLinkController
      */
     public function show(Request $request): DropLinkResource
     {
-        return new DropLinkResource(self::link($request));
+        return new DropLinkResource($this->link($request));
     }
 
     /**
@@ -67,7 +59,7 @@ final class DropLinkController
      */
     public function update(DropLinkRequest $request, UpdateDropLink $update): DropLinkResource
     {
-        $link = self::link($request);
+        $link = $this->link($request);
         $data = $this->validated($request, $request->user() ?? abort(403));
 
         return new DropLinkResource($update->handle($link, $data)->load('organization'));
@@ -80,9 +72,14 @@ final class DropLinkController
      */
     public function destroy(Request $request, TurnOffDropLink $turnOff): Response
     {
-        $turnOff->handle(self::link($request));
+        $turnOff->handle($this->link($request));
 
         return response()->noContent();
+    }
+
+    private function link(Request $request): Drop
+    {
+        return ($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404);
     }
 
     /** @return array{handle: string, organization_id: string, title: string, instructions?: ?string, keep_days: int, max_file_size?: ?int, max_submission_size?: ?int, file_types?: list<string>, extensions?: list<string>, require_email_code: bool, daily_limit: int, sender_daily_limit: int, notify_each_upload: bool} */
