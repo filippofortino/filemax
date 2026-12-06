@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\CloseDropController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
+use App\Http\Controllers\Api\V1\DropBlockedSenderController;
 use App\Http\Controllers\Api\V1\DropController;
+use App\Http\Controllers\Api\V1\DropHandleController;
+use App\Http\Controllers\Api\V1\DropLinkController;
 use App\Http\Controllers\Api\V1\ExtendTransferController;
+use App\Http\Controllers\Api\V1\PauseDropLinkController;
 use App\Http\Controllers\Api\V1\ReceivedController;
 use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Controllers\Api\V1\TransferFileDownloadController;
@@ -18,7 +22,7 @@ use App\Http\Controllers\TransferUploadPartController as WebTransferUploadPartCo
 use Illuminate\Support\Facades\Route;
 
 // Each token works in its own organization only: see User::currentOrganization() and the Gate::before in AppServiceProvider.
-Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['transfer', 'file', 'drop'])->group(function (): void {
+Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['transfer', 'file', 'drop', 'blockedSender'])->group(function (): void {
     Route::get('user', CurrentUserController::class)->name('user');
 
     Route::get('transfers', [TransferController::class, 'index'])->name('transfers.index');
@@ -32,6 +36,9 @@ Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['trans
 
     Route::get('drops', [DropController::class, 'index'])->name('drops.index');
     Route::get('drops/{drop}', [DropController::class, 'show'])->name('drops.show');
+
+    Route::get('drop-link', [DropLinkController::class, 'show'])->name('drop-link.show');
+    Route::get('drop-link/handle', DropHandleController::class)->name('drop-link.handle');
 
     Route::middleware('abilities:write')->group(function (): void {
         Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
@@ -50,5 +57,13 @@ Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['trans
 
         Route::post('drops', [DropController::class, 'store'])->name('drops.store');
         Route::post('drops/{drop}/close', CloseDropController::class)->name('drops.close');
+
+        Route::post('drop-link', [DropLinkController::class, 'store'])->name('drop-link.store');
+        Route::put('drop-link', [DropLinkController::class, 'update'])->name('drop-link.update');
+        Route::delete('drop-link', [DropLinkController::class, 'destroy'])->name('drop-link.destroy');
+        Route::post('drop-link/pause', [PauseDropLinkController::class, 'store'])->name('drop-link.pause');
+        Route::delete('drop-link/pause', [PauseDropLinkController::class, 'destroy'])->name('drop-link.resume');
+        Route::delete('drop-link/blocked/{blockedSender}', [DropBlockedSenderController::class, 'destroy'])->name('drop-link.blocked.destroy');
+        Route::post('received/{transfer}/block', [DropBlockedSenderController::class, 'store'])->name('received.block');
     });
 });
