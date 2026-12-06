@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\TurnOffDropLink;
 use App\Actions\UpdateDropLink;
+use App\Http\Resources\DropLinkResource;
 use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
@@ -249,6 +250,22 @@ it('shows only what arrived in the link’s organization', function (): void {
     $this->withToken(plainToken($user, $team->id))->getJson(route('api.drop-link.show'))->assertOk()
         ->assertJsonPath('data.latest', null)
         ->assertJsonPath('data.last_7_days.count', 0);
+});
+
+it('answers with the organization it read when the link moves before the response is built', function (): void {
+    $user = User::factory()->create();
+    $personal = $user->organizations()->where('personal', true)->sole();
+    $team = joinOrganization($user);
+    $link = Drop::factory()->for($user)->personal('filippo')->create(['organization_id' => $personal->id]);
+    Transfer::factory()->for($user)->create(['organization_id' => $team->id, 'drop_id' => $link->id, 'status' => 'ready', 'received_at' => now(), 'sender_email' => 'team@example.com']);
+    $read = $link->fresh()->load('organization');
+    Drop::query()->whereKey($link->id)->update(['organization_id' => $team->id]);
+
+    $data = new DropLinkResource($read)->resolve(request());
+
+    expect($data['organization']['id'])->toBe($personal->id)
+        ->and($data['latest'])->toBeNull()
+        ->and($data['last_7_days']['count'])->toBe(0);
 });
 
 it('refuses to block from a regular Drop’s upload', function (): void {
