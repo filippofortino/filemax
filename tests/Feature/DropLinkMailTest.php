@@ -211,6 +211,19 @@ it('keys the limit email to the day the cap filled when midnight passes before i
         ->and(Cache::has('drop-limit-mail:'.$link->id.':2026-12-06'))->toBeFalse();
 });
 
+it('sends the limit email for the new day when midnight passes before the submission is saved', function (): void {
+    $this->travelTo(Date::parse('2026-12-05 23:59:59', 'Europe/Rome')->utc());
+    $link = Drop::factory()->personal()->create(['require_email_code' => false, 'daily_limit' => 1, 'sender_daily_limit' => 20]);
+    Transfer::creating(function (): void {
+        $this->travelTo(Date::parse('2026-12-06 00:00:01', 'Europe/Rome')->utc());
+    });
+
+    $this->postJson(route('shared.drops.submissions.store', $link->token), ['sender_name' => 'Giulia Neri', 'files' => [['name' => 'a.jpg', 'size' => 5]]])->assertCreated();
+
+    Notification::assertSentTo($link->user, DropLinkLimitReached::class, fn (DropLinkLimitReached $mail): bool => $mail->day->equalTo(Date::parse('2026-12-06', 'Europe/Rome')));
+    expect(Cache::has('drop-limit-mail:'.$link->id.':2026-12-06'))->toBeTrue();
+});
+
 it('skips queued owner emails after the owner turns them off', function (): void {
     $link = Drop::factory()->personal()->create();
     $summary = new DropLinkSummary($link, collect([receivedThroughLink($link)]));

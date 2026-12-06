@@ -70,7 +70,8 @@ final class CheckDropHandle
             }
 
             return $result;
-        });
+            // Two renames can deadlock on InnoDB's gap locks; the loser runs again instead of failing.
+        }, 3);
     }
 
     /** @return list<string> */

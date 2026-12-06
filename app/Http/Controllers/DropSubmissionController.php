@@ -40,8 +40,6 @@ final class DropSubmissionController
             // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
             $drop = ($drop->personal ? Drop::query()->lockForUpdate() : Drop::query()->sharedLock())->findOrFail($drop->id);
             abort_unless($drop->isOpen(), 410, 'This Drop is closed.');
-            // The day the cap is counted for, kept for the owner email: midnight may pass before it goes out.
-            $capDay = $drop->startOfToday();
             $senderEmail = $drop->personal ? $this->enforceDailyLimits($drop, $request) : null;
             $transfer = $drop->submissions()->create([
                 'user_id' => $drop->user_id,
@@ -53,6 +51,8 @@ final class DropSubmissionController
                 'visibility' => 'drop',
                 'expires_in_days' => $drop->keep_days,
             ]);
+            // The day this submission counts for, kept for the owner email: midnight may pass before it goes out.
+            $capDay = $transfer->created_at->copy()->setTimezone(Config::string('filemax.timezone'))->startOfDay()->utc();
             $limitReached = $drop->personal && $drop->daily_limit !== null && $drop->submissionsToday() === $drop->daily_limit;
             foreach ($data['files'] as $position => $file) {
                 $transfer->files()->create([
