@@ -68,6 +68,18 @@ it('turns on, reads, updates, pauses and turns off the Drop link', function (): 
         ->and(DropHandleHold::query()->where('handle', 'filippo-f')->value('user_id'))->toBe($user->id);
 });
 
+it('pauses and resumes again without failing when nothing changes', function (): void {
+    $this->freezeTime();
+    $user = User::factory()->create();
+    Drop::factory()->for($user)->personal('filippo')->create();
+    $this->withToken(plainToken($user));
+
+    $this->postJson(route('api.drop-link.pause'))->assertOk();
+    $this->postJson(route('api.drop-link.pause'))->assertOk()->assertJsonPath('data.paused_at', now()->toIso8601String());
+    $this->deleteJson(route('api.drop-link.resume'))->assertOk();
+    $this->deleteJson(route('api.drop-link.resume'))->assertOk()->assertJsonPath('data.paused_at', null);
+});
+
 it('validates the Drop link like the web app does', function (): void {
     $user = User::factory()->create();
     Drop::factory()->personal('taken')->create();
