@@ -43,7 +43,7 @@ final class CheckDropHandle
             return;
         }
 
-        $next = (clone $holds)->orderBy('expires_at')->firstOrFail()->expires_at->setTimezone(Config::string('filemax.timezone'));
+        $next = (clone $holds)->oldest('expires_at')->firstOrFail()->expires_at->setTimezone(Config::string('filemax.timezone'));
 
         throw ValidationException::withMessages(['handle' => 'You’ve changed your handle '.self::MAX_HOLDS.' times in the last 90 days. You can pick a new one on '.$next->format('j M Y').'.']);
     }
