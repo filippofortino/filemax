@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\BlockDropSender;
+use App\Http\Resources\ReceivedTransferResource;
+use App\Models\Transfer;
+use Dedoc\Scramble\Attributes\Group;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+
+#[Group('Received', weight: 3)]
+final class DropBlockedSenderController
+{
+    /**
+     * Block a sender.
+     *
+     * For an upload received through your Drop link: nothing its sender sends through the link reaches you any more.
+     * Their uploads still in progress stop; ones you already received stay. Unblock from your Drop link's `blocked` list.
+     */
+    public function store(Transfer $transfer, BlockDropSender $block): ReceivedTransferResource
+    {
+        Gate::authorize('viewReceived', $transfer);
+        // The link may have moved organization since this upload arrived; the token must reach the link too.
+        if ($transfer->drop !== null) {
+            Gate::authorize('update', $transfer->drop);
+        }
+        $block->handle($transfer);
+
+        return new ReceivedTransferResource($transfer->load(['files', 'drop.blockedSenders']));
+    }
+
+    /** Unblock a sender. */
+    public function destroy(Request $request, string $blockedSender): Response
+    {
+        DropLinkController::link($request)->blockedSenders()->findOrFail($blockedSender)->delete();
+
+        return response()->noContent();
+    }
+}
