@@ -11,6 +11,7 @@ use App\Models\Secret;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 #[Group('Secrets', 'Text that opens a limited number of times, encrypted before it leaves your machine.', weight: 5)]
@@ -47,14 +48,15 @@ final class SecretController
         /** @var array{label?: ?string, payload: string, verifier: string, max_views: int, expires_in_hours: int} $data */
         $data = $request->validated();
         $user = $request->user() ?? abort(403);
-        $secret = $user->secrets()->create([
+        // The transaction holds currentOrganization's shared lock through the insert, so a member removal waits.
+        $secret = DB::transaction(fn (): Secret => $user->secrets()->create([
             'organization_id' => $user->currentOrganization()->id,
             'label' => $data['label'] ?? null,
             'payload' => $data['payload'],
             'verifier_hash' => hash('sha256', $data['verifier']),
             'max_views' => (int) $data['max_views'],
             'expires_at' => now()->addHours((int) $data['expires_in_hours']),
-        ]);
+        ]));
 
         /** @status 201 */
         return new SecretResource($secret);
