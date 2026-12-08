@@ -9,8 +9,8 @@ use App\Http\Controllers\SwitchAccountController;
 use Illuminate\Support\Facades\Route;
 
 // The CLI sends the browser here once it has its answer, so these work signed out too.
-Route::inertia('cli/signed-in', 'cli/status', ['reason' => 'signed-in'])->name('cli.signed-in');
-Route::inertia('cli/cancelled', 'cli/status', ['reason' => 'cancelled'])->name('cli.cancelled');
+Route::get('cli/signed-in', [CliAuthorizationController::class, 'status'])->defaults('reason', 'signed-in')->name('cli.signed-in');
+Route::get('cli/cancelled', [CliAuthorizationController::class, 'status'])->defaults('reason', 'cancelled')->name('cli.cancelled');
 Route::post('switch-account', SwitchAccountController::class)->middleware('auth')->name('account.switch');
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('account/settings', [AccountSettingsController::class, 'show'])->name('account.settings');
