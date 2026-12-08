@@ -16,6 +16,8 @@ final class CurrentUserController
      * Get the current user.
      *
      * Who the token acts as, in which organization, and with which abilities: a CLI's "whoami".
+     *
+     * @response array{data: array{id: string, name: string, email: string, organization: array{id: string, name: string, personal: bool}, abilities: list<string>, token_expires_at: string|null}}
      */
     public function __invoke(Request $request): JsonResponse
     {

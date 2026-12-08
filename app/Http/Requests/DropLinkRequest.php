@@ -26,6 +26,7 @@ final class DropLinkRequest extends FormRequest
             'organization_id' => ['required', 'string', Rule::exists('organization_user', 'organization_id')->where('user_id', $this->user()?->id)],
             'title' => ['required', 'string', 'max:255'],
             'instructions' => ['nullable', 'string', 'max:2000'],
+            /** @var 7|14|30 */
             'keep_days' => ['required', 'integer', Rule::in([7, 14, 30])],
             'max_file_size' => ['nullable', 'integer', 'min:1', 'max:'.Drop::MAX_FILE_SIZE],
             'max_submission_size' => ['nullable', 'integer', 'min:1', Rule::when($this->filled('max_file_size'), ['gte:max_file_size'])],
