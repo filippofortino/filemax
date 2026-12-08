@@ -76,7 +76,7 @@ return [
 
         Each token works in **one organization**, chosen when you create it: it only sees and creates transfers, Drops and Secrets there. A **Read only** token can list and download; anything that changes something needs **Full access**. A token stops working when it expires, when you revoke it, or when you leave its organization.
 
-A command-line tool can instead have the user sign in in their browser: see **Swap a sign-in code for tokens**.
+        A command-line tool can instead have the user sign in in their browser: see **Swap a sign-in code for tokens**.
 
         ## Sending files
 
