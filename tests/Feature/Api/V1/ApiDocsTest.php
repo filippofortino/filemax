@@ -20,3 +20,24 @@ it('publishes the API reference to anyone', function (): void {
         ->assertJsonMissingPath('components.schemas.StoreTransferRequest')
         ->assertJsonMissingPath('paths./transfers/{transfer}/files/{file}/content');
 });
+
+it('types the reference precisely enough for generated clients', function (): void {
+    $document = $this->getJson(route('scramble.docs.document'))->assertOk();
+    $user = 'paths./user.get.responses.200.content.application/json.schema.properties.data.properties';
+    $drop = 'paths./drops.post.requestBody.content.application/json.schema.properties';
+
+    $document
+        ->assertJsonPath("{$user}.organization.properties.personal.type", 'boolean')
+        ->assertJsonPath("{$user}.abilities.items.type", 'string')
+        // Day counts are integers, so their enums must be too.
+        ->assertJsonPath("{$drop}.accept_days.enum", [1, 7, 14, 30])
+        ->assertJsonPath("{$drop}.keep_days.enum", [7, 14, 30])
+        ->assertJsonPath('paths./drop-link.put.requestBody.content.application/json.schema.properties.keep_days.enum', [7, 14, 30]);
+
+    foreach (['get', 'put', 'delete'] as $method) {
+        $document->assertJsonPath("paths./drop-link.{$method}.responses.404.\$ref", '#/components/responses/NotFoundHttpException');
+    }
+    foreach (['post', 'delete'] as $method) {
+        $document->assertJsonPath("paths./drop-link/pause.{$method}.responses.404.\$ref", '#/components/responses/NotFoundHttpException');
+    }
+});

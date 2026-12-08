@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[Group('Drops', weight: 4)]
 final class PauseDropLinkController
@@ -30,6 +31,9 @@ final class PauseDropLinkController
         return new DropLinkResource($this->setPausedAt($request, null));
     }
 
+    /**
+     * @throws NotFoundHttpException when there's no Drop link in the token's organization.
+     */
     private function setPausedAt(Request $request, ?CarbonInterface $pausedAt): Drop
     {
         $user = $request->user() ?? abort(403);

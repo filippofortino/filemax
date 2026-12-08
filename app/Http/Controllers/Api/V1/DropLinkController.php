@@ -16,6 +16,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[Group('Drops', weight: 4)]
 final class DropLinkController
@@ -78,6 +79,9 @@ final class DropLinkController
         return response()->noContent();
     }
 
+    /**
+     * @throws NotFoundHttpException when there's no Drop link in the token's organization.
+     */
     private function link(Request $request): Drop
     {
         return ($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404);
