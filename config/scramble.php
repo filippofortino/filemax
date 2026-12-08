@@ -64,7 +64,7 @@ return [
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
         'description' => <<<'MARKDOWN'
-        Send and receive files from scripts and tools: everything the web app's **Transfers**, **Received** and **Drops** pages do.
+        Send and receive files from scripts and tools: everything the web app's **Transfers**, **Received**, **Drops** and **Secrets** pages do.
 
         ## Authentication
 
@@ -74,7 +74,9 @@ return [
         Authorization: Bearer fmx_…
         ```
 
-        Each token works in **one organization**, chosen when you create it: it only sees and creates transfers and Drops there. A **Read only** token can list and download; anything that changes something needs **Full access**. A token stops working when it expires, when you revoke it, or when you leave its organization.
+        Each token works in **one organization**, chosen when you create it: it only sees and creates transfers, Drops and Secrets there. A **Read only** token can list and download; anything that changes something needs **Full access**. A token stops working when it expires, when you revoke it, or when you leave its organization.
+
+A command-line tool can instead have the user sign in in their browser: see **Swap a sign-in code for tokens**.
 
         ## Sending files
 
