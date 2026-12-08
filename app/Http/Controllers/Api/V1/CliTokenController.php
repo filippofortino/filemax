@@ -7,8 +7,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\CreateApiToken;
 use App\Http\Requests\ExchangeCliCodeRequest;
 use App\Models\CliAuthorization;
+use App\Models\Organization;
 use Dedoc\Scramble\Attributes\Group;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 #[Group('Account')]
 final class CliTokenController
@@ -42,8 +46,13 @@ final class CliTokenController
         $user = $authorization->user;
         // Skips organizations the user left since approving.
         $organizations = $user->organizations()->whereKey($authorization->organization_ids)->get();
-        $tokens = $organizations->map(function ($organization) use ($user, $authorization, $createApiToken): array {
-            [$token, $plainText] = $createApiToken->handle($user, $organization->id, $authorization->name, $authorization->abilities, $authorization->token_expires_at);
+        // All or nothing: the code is spent, so a token whose plain text never reaches the CLI must not stay behind.
+        $tokens = DB::transaction(fn (): Collection => $organizations->map(function (Organization $organization) use ($user, $authorization, $createApiToken): ?array {
+            try {
+                [$token, $plainText] = $createApiToken->handle($user, $organization->id, $authorization->name, $authorization->abilities, $authorization->token_expires_at);
+            } catch (ModelNotFoundException) {
+                return null; // Left the organization a moment ago.
+            }
 
             return [
                 'token' => $plainText,
@@ -51,7 +60,7 @@ final class CliTokenController
                 'abilities' => $token->abilities,
                 'expires_at' => $token->expires_at?->toIso8601String(),
             ];
-        });
+        })->filter());
 
         return response()->json(['data' => [
             'user' => $user->only(['id', 'name', 'email']),

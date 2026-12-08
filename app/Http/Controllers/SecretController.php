@@ -32,10 +32,7 @@ final class SecretController
             'active' => Secret::applyStatus(clone $historyQuery, 'active', $now)->count(),
         ];
 
-        if ($search !== '') {
-            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
-            $historyQuery->whereRaw("LOWER(COALESCE(label, 'Unlabelled secret')) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
-        }
+        Secret::applySearch($historyQuery, $search);
 
         $statusCounts = array_map(fn (string $option): int => Secret::applyStatus(clone $historyQuery, $option, $now)->count(), ['all' => 'all', 'active' => 'active', 'soon' => 'soon', 'expired' => 'expired']);
         $secrets = Secret::applyStatus($historyQuery, $status, $now)->latest()->latest('id')->paginate(8)->withQueryString();

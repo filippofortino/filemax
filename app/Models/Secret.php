@@ -76,6 +76,23 @@ final class Secret extends Model
         return $query;
     }
 
+    /**
+     * Keeps the secrets whose label, as the list shows it, contains the search.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applySearch(Builder $query, string $search): Builder
+    {
+        if ($search === '') {
+            return $query;
+        }
+
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+        return $query->whereRaw("LOWER(COALESCE(label, 'Unlabelled secret')) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

@@ -41,6 +41,7 @@ it('creates, lists, shows and deletes Secrets in the token’s organization', fu
 
     $this->getJson(route('api.secrets.index'))->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $secret->id)->assertJsonMissingPath('data.0.url');
     $this->getJson(route('api.secrets.index', ['status' => 'active']))->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson(route('api.secrets.index', ['search' => 'STAGING']))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $secret->id);
     $this->getJson(route('api.secrets.show', $secret))->assertOk()->assertJsonPath('data.view_count', 0)->assertJsonMissingPath('data.url');
     $this->getJson(route('api.secrets.show', $inPersonal))->assertNotFound();
     $this->deleteJson(route('api.secrets.destroy', $inPersonal))->assertNotFound();

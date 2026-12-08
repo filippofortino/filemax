@@ -19,12 +19,12 @@ final class SecretController
     /**
      * List Secrets.
      *
-     * Your Secrets in the token's organization, newest first. `soon` lists the ones still open that expire within 24 hours.
+     * Your Secrets in the token's organization, newest first. `search` matches labels. `soon` lists the ones still open that expire within 24 hours.
      */
     public function index(IndexSecretsRequest $request): AnonymousResourceCollection
     {
         $user = $request->user() ?? abort(403);
-        $query = Secret::query()->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
+        $query = Secret::applySearch(Secret::query()->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization()), $request->string('search')->toString());
 
         return SecretResource::collection(Secret::applyStatus($query, $request->string('status', 'all')->toString(), now())
             ->latest()
