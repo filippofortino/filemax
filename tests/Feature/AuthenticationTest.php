@@ -230,11 +230,17 @@ test('switching accounts safely preserves the recipient path across logout and l
     $this->assertAuthenticatedAs($other);
 });
 
+test('switching accounts returns to a CLI sign-in link', function (): void {
+    $returnTo = '/cli/authorize?challenge=abc_DEF-123&port=51234&state=s-1&name=Filemax+CLI+on+Mac%E2%80%99s.local';
+    $this->actingAs(User::factory()->create())->post(route('account.switch'), ['return_to' => $returnTo])
+        ->assertRedirect(route('login'))->assertSessionHas('url.intended', $returnTo);
+});
+
 test('switching accounts rejects untrusted return locations', function (string $returnTo): void {
     $user = User::factory()->create();
     $this->actingAs($user)->post(route('account.switch'), ['return_to' => $returnTo])->assertSessionHasErrors('return_to');
     $this->assertAuthenticatedAs($user);
-})->with(['https://evil.test/t/token', '//evil.test/t/token', '/t/token?next=https://evil.test', '/t/../login', "/t/token\nextra"]);
+})->with(['https://evil.test/t/token', '//evil.test/t/token', '/t/token?next=https://evil.test', '/t/../login', "/t/token\nextra", '/cli/authorize?next=//evil.test', '/cli/authorize/../login']);
 
 test('registration keeps the intended transfer until email verification is complete', function (): void {
     Notification::fake();

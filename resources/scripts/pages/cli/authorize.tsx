@@ -2,6 +2,7 @@ import { LockKeyIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import switchAccount from '@/actions/App/Http/Controllers/SwitchAccountController';
 import { Avatar } from '@/components/avatar';
 import {
     Brand,
@@ -13,7 +14,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { date } from '@/lib/format';
 import type { SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { logout } from '@/routes';
 import { tokens } from '@/routes/account/settings';
 import { store } from '@/routes/cli/authorize';
 
@@ -47,7 +47,8 @@ export default function AuthorizeCli({
     link: { challenge: string; port: number; state: string; name: string };
     cancelUrl: string;
 }) {
-    const { user, organizations } = usePage<SharedProps>().props.auth;
+    const { url, props } = usePage<SharedProps>();
+    const { user, organizations } = props.auth;
     const [picked, setPicked] = useState(() =>
         organizations.map((organization) => organization.id),
     );
@@ -98,8 +99,9 @@ export default function AuthorizeCli({
                                     </span>
                                 </span>
                                 <Link
-                                    href={logout()}
+                                    href={switchAccount()}
                                     method="post"
+                                    data={{ return_to: url }}
                                     as="button"
                                     className="shrink-0 text-sm font-medium"
                                 >
