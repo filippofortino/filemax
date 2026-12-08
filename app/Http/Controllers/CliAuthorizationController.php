@@ -22,12 +22,6 @@ final class CliAuthorizationController
         ]);
     }
 
-    /** Where the CLI sends the browser once it has its answer. */
-    public function status(string $reason): Response
-    {
-        return Inertia::render('cli/status', ['reason' => $reason]);
-    }
-
     public function store(CliAuthorizationRequest $request): SymfonyResponse
     {
         $user = $request->user() ?? abort(403);
