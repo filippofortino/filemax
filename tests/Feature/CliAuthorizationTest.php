@@ -65,11 +65,19 @@ it('asks a signed-in user to confirm their password, then shows what the CLI ask
 it('refuses a broken sign-in link', function (array $overrides): void {
     $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('cli.authorize', cliLink($overrides)))
-        ->assertBadRequest();
+        ->assertBadRequest()
+        ->assertInertia(fn (Assert $page): Assert => $page->component('cli/status')->where('reason', 'broken'));
 })->with([
     'no challenge' => [['challenge' => '']],
     'privileged port' => [['port' => 80]],
     'short state' => [['state' => 'abc']],
+]);
+
+it('shows the pages the CLI sends the browser to, signed out too', function (string $route, string $reason): void {
+    $this->get(route($route))->assertOk()->assertInertia(fn (Assert $page): Assert => $page->component('cli/status')->where('reason', $reason));
+})->with([
+    'allowed' => ['cli.signed-in', 'signed-in'],
+    'cancelled' => ['cli.cancelled', 'cancelled'],
 ]);
 
 it('swaps the code and verifier for one token per chosen organization, once', function (): void {

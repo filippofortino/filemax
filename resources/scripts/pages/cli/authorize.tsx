@@ -1,14 +1,37 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { LockKeyIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { Avatar } from '@/components/avatar';
 import {
-    AuthLayout,
+    Brand,
     ErrorMessage,
     OrganizationMark,
     RadioPill,
 } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { date } from '@/lib/format';
 import type { SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { logout } from '@/routes';
+import { tokens } from '@/routes/account/settings';
 import { store } from '@/routes/cli/authorize';
+
+const choiceCard =
+    'flex cursor-pointer rounded-lg border border-input p-4 has-checked:border-primary has-checked:bg-primary/5 has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
+
+const accessOptions = [
+    [
+        'full',
+        'Full access',
+        'Uploads, shares, extends and deletes, as you can.',
+    ],
+    [
+        'read',
+        'Read only',
+        'Lists and downloads. Can’t send, change or delete anything.',
+    ],
+] as const;
 
 const expiries = [
     { value: '30', label: '30 days' },
@@ -25,14 +48,19 @@ export default function AuthorizeCli({
     cancelUrl: string;
 }) {
     const { user, organizations } = usePage<SharedProps>().props.auth;
+    const [picked, setPicked] = useState(() =>
+        organizations.map((organization) => organization.id),
+    );
+    const [expiry, setExpiry] = useState<string>('90');
 
     return (
-        <AuthLayout
-            title="Sign in to the Filemax CLI"
-            description={`“${link.name}” wants to act as ${user?.email ?? 'you'}. Only allow it if you just ran “filemax login”.`}
-        >
+        <main className="flex min-h-svh flex-col items-center gap-8 bg-muted px-5 py-8 md:p-10">
             <Head title="Sign in to the CLI" />
-            <Form action={store()} className="flex flex-col gap-5">
+            <Brand large />
+            <Form
+                action={store()}
+                className="flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-background px-5 py-7 md:p-10"
+            >
                 {({ errors, processing }) => (
                     <>
                         {Object.entries(link).map(([key, value]) => (
@@ -43,55 +71,143 @@ export default function AuthorizeCli({
                                 value={value}
                             />
                         ))}
-                        <fieldset className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2">
+                            <h1>Sign in to the Filemax CLI</h1>
+                            <p className="text-base text-muted-foreground">
+                                <strong className="font-semibold text-foreground">
+                                    {link.name}
+                                </strong>{' '}
+                                wants to act as you from the terminal.
+                            </p>
+                        </div>
+                        {user && (
+                            <div className="flex items-center gap-3 rounded-lg border px-4 py-3">
+                                <Avatar
+                                    name={user.name}
+                                    url={user.avatar_url}
+                                />
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                    <span className="font-semibold">
+                                        {user.name}
+                                    </span>
+                                    <span
+                                        className="truncate text-sm text-muted-foreground"
+                                        title={user.email}
+                                    >
+                                        {user.email}
+                                    </span>
+                                </span>
+                                <Link
+                                    href={logout()}
+                                    method="post"
+                                    as="button"
+                                    className="shrink-0 text-sm font-medium"
+                                >
+                                    Not you?
+                                </Link>
+                            </div>
+                        )}
+                        <fieldset aria-describedby="organizations-hint">
                             <legend className="mb-2.5 text-sm font-semibold">
                                 Organizations
                             </legend>
-                            {organizations.map((organization) => (
-                                <label
-                                    key={organization.id}
-                                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-input p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                {organizations.map((organization) => (
+                                    <label
+                                        key={organization.id}
+                                        className={cn(
+                                            choiceCard,
+                                            'items-center gap-3',
+                                        )}
+                                    >
+                                        <OrganizationMark
+                                            name={organization.name}
+                                            logoUrl={organization.logo_url}
+                                            personal={organization.personal}
+                                        />
+                                        <span className="flex min-w-0 flex-1 flex-col">
+                                            <strong>{organization.name}</strong>
+                                            <span className="text-sm text-muted-foreground">
+                                                {organization.personal
+                                                    ? 'Only you'
+                                                    : 'Organization'}
+                                            </span>
+                                        </span>
+                                        <input
+                                            type="checkbox"
+                                            name="organization_ids[]"
+                                            value={organization.id}
+                                            checked={picked.includes(
+                                                organization.id,
+                                            )}
+                                            onChange={(event) =>
+                                                setPicked((ids) =>
+                                                    event.target.checked
+                                                        ? [
+                                                              ...ids,
+                                                              organization.id,
+                                                          ]
+                                                        : ids.filter(
+                                                              (id) =>
+                                                                  id !==
+                                                                  organization.id,
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                            {picked.length ? (
+                                <p
+                                    id="organizations-hint"
+                                    className="mt-2 text-sm text-muted-foreground"
                                 >
-                                    <OrganizationMark
-                                        name={organization.name}
-                                        logoUrl={organization.logo_url}
-                                        personal={organization.personal}
-                                    />
-                                    <span className="flex-1 font-semibold">
-                                        {organization.name}
-                                    </span>
-                                    <input
-                                        type="checkbox"
-                                        name="organization_ids[]"
-                                        value={organization.id}
-                                        defaultChecked
-                                    />
-                                </label>
-                            ))}
-                            <p className="text-sm text-muted-foreground">
-                                The CLI gets one token for each, and you switch
-                                with “filemax org:switch”.
-                            </p>
+                                    The CLI gets one token for each organization
+                                    you tick.
+                                </p>
+                            ) : (
+                                <ErrorMessage id="organizations-hint">
+                                    Select at least one organization.
+                                </ErrorMessage>
+                            )}
                             <ErrorMessage>
-                                {errors.organization_ids ??
-                                    errors['organization_ids.0']}
+                                {picked.length > 0 &&
+                                    (errors.organization_ids ??
+                                        errors['organization_ids.0'])}
                             </ErrorMessage>
                         </fieldset>
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
                                 Access
                             </legend>
-                            <div className="flex flex-wrap gap-2">
-                                <RadioPill
-                                    name="access"
-                                    value="full"
-                                    defaultChecked
-                                >
-                                    Full access
-                                </RadioPill>
-                                <RadioPill name="access" value="read">
-                                    Read only
-                                </RadioPill>
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                {accessOptions.map(([value, label, hint]) => (
+                                    <label
+                                        key={value}
+                                        className={cn(
+                                            choiceCard,
+                                            'flex-col gap-1',
+                                        )}
+                                    >
+                                        <span className="flex items-center justify-between">
+                                            <strong className="text-base">
+                                                {label}
+                                            </strong>
+                                            <input
+                                                type="radio"
+                                                name="access"
+                                                value={value}
+                                                defaultChecked={
+                                                    value === 'full'
+                                                }
+                                            />
+                                        </span>
+                                        <span className="text-sm text-muted-foreground">
+                                            {hint}
+                                        </span>
+                                    </label>
+                                ))}
                             </div>
                             <ErrorMessage>{errors.access}</ErrorMessage>
                         </fieldset>
@@ -105,7 +221,8 @@ export default function AuthorizeCli({
                                         key={option.value}
                                         name="expires_in_days"
                                         value={option.value}
-                                        defaultChecked={option.value === '90'}
+                                        checked={expiry === option.value}
+                                        onChange={() => setExpiry(option.value)}
                                     >
                                         {option.label}
                                     </RadioPill>
@@ -115,14 +232,33 @@ export default function AuthorizeCli({
                                 {errors.expires_in_days}
                             </ErrorMessage>
                         </fieldset>
-                        <div className="flex flex-col gap-2">
-                            <Button
-                                type="submit"
-                                size="lg"
-                                disabled={processing}
-                            >
-                                {processing ? 'Signing in…' : 'Allow access'}
-                            </Button>
+                        <p
+                            className="text-sm text-muted-foreground"
+                            role="status"
+                        >
+                            {expiry === 'never'
+                                ? 'The CLI stays signed in until you run filemax logout or revoke its tokens.'
+                                : `The CLI stays signed in until ${date(new Date(Date.now() + Number(expiry) * 86_400_000).toISOString())}, then asks you to sign in again.`}
+                        </p>
+                        <div className="flex flex-col gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
+                            <strong className="inline-flex items-center gap-2">
+                                <HugeiconsIcon
+                                    icon={LockKeyIcon}
+                                    size={16}
+                                    aria-hidden="true"
+                                />
+                                Only if you started this
+                            </strong>
+                            <p className="text-sm">
+                                Allow access only if you just ran{' '}
+                                <code className="rounded-md bg-muted px-1 font-mono text-sm whitespace-nowrap text-foreground">
+                                    filemax login
+                                </code>{' '}
+                                on your computer. Filemax never sends this page
+                                by email or chat.
+                            </p>
+                        </div>
+                        <div className="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
                             <a
                                 href={cancelUrl}
                                 className={cn(
@@ -134,10 +270,21 @@ export default function AuthorizeCli({
                             >
                                 Cancel
                             </a>
+                            <Button
+                                type="submit"
+                                size="lg"
+                                disabled={processing}
+                            >
+                                {processing ? 'Signing in…' : 'Allow access'}
+                            </Button>
                         </div>
                     </>
                 )}
             </Form>
-        </AuthLayout>
+            <p className="max-w-sm text-center text-sm text-muted-foreground">
+                You can revoke these tokens any time in{' '}
+                <Link href={tokens()}>Settings › API tokens</Link>.
+            </p>
+        </main>
     );
 }

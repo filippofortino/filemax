@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 /** What the CLI put in the sign-in link, plus, on approval, what the user chose to grant. */
 final class CliAuthorizationRequest extends FormRequest
@@ -30,7 +32,9 @@ final class CliAuthorizationRequest extends FormRequest
     public function validateResolved(): void
     {
         // A broken link has nothing the user can fix in the form: the CLI has to start over.
-        abort_if(Validator::make($this->all(), $this->linkRules())->fails(), 400, 'This sign-in link is broken. Run “filemax login” again.');
+        if (Validator::make($this->all(), $this->linkRules())->fails()) {
+            throw new HttpResponseException(Inertia::render('cli/status', ['reason' => 'broken'])->toResponse($this)->setStatusCode(400));
+        }
 
         parent::validateResolved();
     }
