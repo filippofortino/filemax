@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# Preserve dependencies, the application key, and local data across wake-ups.
+mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+# Drop cached configuration without booting Laravel with a previous thread's environment.
+rm -f bootstrap/cache/config.php

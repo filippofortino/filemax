@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${AMP_ORB:-}" != 1 ]]; then
+    echo 'This setup script is only for Amp orbs.' >&2
+    exit 1
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+repo_root="$PWD"
+downloads="$repo_root/.amp/in/orb-backup/setup-downloads"
+mkdir -p "$downloads"
+SECONDS=0
+
+step() {
+    printf '\n[%ss] %s\n' "$SECONDS" "$*"
+}
+
+step 'Installing missing PHP 8.5 packages'
+packages=(
+    php8.5-cli php8.5-bcmath php8.5-curl php8.5-gd php8.5-imagick
+    php8.5-intl php8.5-mbstring php8.5-sqlite3 php8.5-xml php8.5-zip
+    php8.5-xdebug ghostscript
+)
+missing=()
+for package in "${packages[@]}"; do
+    if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != 'install ok installed' ]]; then
+        missing+=("$package")
+    fi
+done
+
+if ((${#missing[@]})); then
+    if [[ ! -f /usr/share/keyrings/debsuryorg-archive-keyring.gpg ]]; then
+        curl --compressed -fsSL https://packages.sury.org/debsuryorg-archive-keyring.deb \
+            -o "$downloads/debsuryorg-archive-keyring.deb"
+        sudo dpkg -i "$downloads/debsuryorg-archive-keyring.deb"
+    fi
+    source /etc/os-release
+    printf 'deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ %s main\n' "$VERSION_CODENAME" \
+        | sudo tee /etc/apt/sources.list.d/filemax-php.list >/dev/null
+    sudo apt-get update -qq
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+fi
+sudo ln -sfn /usr/bin/php8.5 /usr/local/bin/php
+# The coverage command enables Xdebug explicitly; other commands should not pay its cost.
+printf 'xdebug.mode=off\n' | sudo tee /etc/php/8.5/cli/conf.d/99-filemax-orb.ini >/dev/null
+
+step 'Installing Composer 2 when missing'
+if ! command -v composer >/dev/null || [[ "$(composer --version --no-ansi)" != 'Composer version 2.'* ]]; then
+    curl --compressed -fsSL https://getcomposer.org/download/latest-2.x/composer.phar -o "$downloads/composer.phar"
+    checksum="$(curl --compressed -fsSL https://getcomposer.org/download/latest-2.x/composer.phar.sha256sum | cut -d ' ' -f 1)"
+    printf '%s  %s\n' "$checksum" "$downloads/composer.phar" | sha256sum --check
+    sudo install -m 755 "$downloads/composer.phar" /usr/local/bin/composer
+fi
+
+step 'Matching the CI Node version and the package.json Bun pin'
+case "$(uname -m)" in
+    x86_64) node_arch=x64; bun_arch=x64 ;;
+    aarch64) node_arch=arm64; bun_arch=aarch64 ;;
+    *) echo 'Unsupported orb architecture.' >&2; exit 1 ;;
+esac
+
+if [[ "$(node -p 'process.versions.node.split(".")[0]')" != 24 ]]; then
+    checksum="$(curl --compressed -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep " node-v.*-linux-$node_arch.tar.xz$")"
+    archive="${checksum##* }"
+    curl --compressed -fsSL "https://nodejs.org/dist/latest-v24.x/$archive" -o "$downloads/$archive"
+    printf '%s  %s\n' "${checksum%% *}" "$downloads/$archive" | sha256sum --check
+    sudo tar -xJf "$downloads/$archive" -C /usr/local --strip-components=1
+fi
+
+bun_version="$(node -p 'require("./package.json").devEngines.packageManager.version')"
+if [[ "$(bun --version)" != "$bun_version" ]]; then
+    curl --compressed -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/bun-linux-$bun_arch.zip" \
+        -o "$downloads/bun.zip"
+    unzip -qo "$downloads/bun.zip" -d "$downloads"
+    sudo install -m 755 "$downloads/bun-linux-$bun_arch/bun" /usr/local/bin/bun
+    sudo ln -sfn bun /usr/local/bin/bunx
+fi
+
+step 'Installing locked PHP and JavaScript dependencies'
+mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+# Composer hooks and the asset build also boot Laravel. Keep every setup command local.
+export APP_ENV=local DB_CONNECTION=sqlite DB_DATABASE="$repo_root/database/database.sqlite" DB_URL=
+export FILESYSTEM_DISK=local FILEMAX_DISK=local MAIL_MAILER=log QUEUE_CONNECTION=sync
+export CACHE_STORE=array SESSION_DRIVER=array APP_CONFIG_CACHE="$repo_root/bootstrap/cache/config.php"
+rm -f "$APP_CONFIG_CACHE"
+if [[ ! -f .env ]]; then
+    cp -- .env.example .env
+    sed -i -e 's/^MAIL_MAILER=.*/MAIL_MAILER=log/' -e 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' .env
+fi
+composer install --no-interaction --prefer-dist --no-progress
+bun install --frozen-lockfile
+
+step 'Preparing the isolated SQLite database'
+if [[ -z "${APP_KEY:-}" ]] && php -r '
+    require "vendor/autoload.php";
+    $values = Dotenv\Dotenv::parse(file_get_contents(".env"));
+    exit(empty($values["APP_KEY"]) ? 0 : 1);
+'; then
+    php artisan key:generate --no-interaction
+fi
+[[ -f database/database.sqlite ]] || touch database/database.sqlite
+php artisan migrate --seed --force --no-interaction
+if [[ ! -e public/storage && ! -L public/storage ]]; then
+    php artisan storage:link --no-interaction
+fi
+
+step 'Building browser and SSR assets'
+bun run build
+
+step 'Preparing Chromium for Pest browser tests'
+# Amp already ships Chromium's system libraries. Let Playwright reuse its own browser cache.
+bunx --no-install playwright install chromium
+check_browser() {
+    node --input-type=module -e '
+        import { chromium } from "playwright";
+        const browser = await chromium.launch();
+        await browser.close();
+    '
+}
+if ! check_browser; then
+    bunx --no-install playwright install-deps chromium
+    check_browser
+fi
+
+step 'Orb setup finished'
