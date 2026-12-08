@@ -9,6 +9,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\SecretFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -55,6 +56,43 @@ final class Secret extends Model
         });
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applyStatus(Builder $query, string $status, CarbonInterface $now): Builder
+    {
+        if ($status === 'expired') {
+            return $query->whereNot(fn (Builder $query): Builder => self::applyStatus($query, 'active', $now));
+        }
+
+        if ($status === 'active' || $status === 'soon') {
+            $query->whereNull('revoked_at')->whereColumn('view_count', '<', 'max_views')->where('expires_at', '>', $now);
+            if ($status === 'soon') {
+                $query->where('expires_at', '<=', $now->copy()->addHours(24));
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Keeps the secrets whose label, as the list shows it, contains the search.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function applySearch(Builder $query, string $search): Builder
+    {
+        if ($search === '') {
+            return $query;
+        }
+
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+        return $query->whereRaw("LOWER(COALESCE(label, 'Unlabelled secret')) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -66,7 +104,11 @@ final class Secret extends Model
         return $this->unavailableReason() === null;
     }
 
-    /** Why the secret can no longer be opened, or null while it still can. */
+    /**
+     * Why the secret can no longer be opened, or null while it still can.
+     *
+     * @return 'deleted'|'opened'|'expired'|null
+     */
     public function unavailableReason(): ?string
     {
         return match (true) {
@@ -75,6 +117,14 @@ final class Secret extends Model
             ! $this->expires_at->isFuture() => 'expired',
             default => null,
         };
+    }
+
+    /** Stops the link working and drops the ciphertext. Does nothing once the secret can no longer be opened. */
+    public function revoke(): void
+    {
+        if ($this->isAvailable()) {
+            self::query()->whereKey($this->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]);
+        }
     }
 
     public function displayLabel(): string

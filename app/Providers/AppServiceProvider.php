@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\Drop;
 use App\Models\PersonalAccessToken;
+use App\Models\Secret;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Services\Network;
@@ -48,7 +49,7 @@ final class AppServiceProvider extends ServiceProvider
             $model = $arguments[0] ?? null;
 
             return $token instanceof PersonalAccessToken
-                && ($model instanceof Transfer || $model instanceof Drop)
+                && ($model instanceof Transfer || $model instanceof Drop || $model instanceof Secret)
                 && $model->organization_id !== $token->organization_id
                 ? Response::denyAsNotFound()
                 : null;

@@ -8,8 +8,6 @@ use App\Http\Requests\IndexSecretsRequest;
 use App\Http\Requests\StoreSecretRequest;
 use App\Http\Resources\SecretResource;
 use App\Models\Secret;
-use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,16 +29,13 @@ final class SecretController
         $historyQuery = Secret::query()->whereBelongsTo($user)->whereBelongsTo($user->currentOrganization());
         $totals = [
             'total' => (clone $historyQuery)->count(),
-            'active' => $this->applyStatus(clone $historyQuery, 'active', $now)->count(),
+            'active' => Secret::applyStatus(clone $historyQuery, 'active', $now)->count(),
         ];
 
-        if ($search !== '') {
-            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
-            $historyQuery->whereRaw("LOWER(COALESCE(label, 'Unlabelled secret')) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
-        }
+        Secret::applySearch($historyQuery, $search);
 
-        $statusCounts = array_map(fn (string $option): int => $this->applyStatus(clone $historyQuery, $option, $now)->count(), ['all' => 'all', 'active' => 'active', 'soon' => 'soon', 'expired' => 'expired']);
-        $secrets = $this->applyStatus($historyQuery, $status, $now)->latest()->latest('id')->paginate(8)->withQueryString();
+        $statusCounts = array_map(fn (string $option): int => Secret::applyStatus(clone $historyQuery, $option, $now)->count(), ['all' => 'all', 'active' => 'active', 'soon' => 'soon', 'expired' => 'expired']);
+        $secrets = Secret::applyStatus($historyQuery, $status, $now)->latest()->latest('id')->paginate(8)->withQueryString();
 
         if ($secrets->currentPage() > $secrets->lastPage()) {
             return redirect($secrets->url($secrets->lastPage()));
@@ -93,32 +88,10 @@ final class SecretController
     {
         Gate::authorize('delete', $secret);
 
-        if ($secret->isAvailable()) {
-            Secret::query()->whereKey($secret->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]);
-        }
+        $secret->revoke();
 
         Inertia::flash('toast', ['title' => 'Secret deleted', 'description' => "The link to “{$secret->displayLabel()}” no longer works."]);
 
         return to_route('secrets.index');
-    }
-
-    /**
-     * @param  Builder<Secret>  $query
-     * @return Builder<Secret>
-     */
-    private function applyStatus(Builder $query, string $status, CarbonInterface $now): Builder
-    {
-        if ($status === 'expired') {
-            return $query->whereNot(fn (Builder $query): Builder => $this->applyStatus($query, 'active', $now));
-        }
-
-        if ($status === 'active' || $status === 'soon') {
-            $query->whereNull('revoked_at')->whereColumn('view_count', '<', 'max_views')->where('expires_at', '>', $now);
-            if ($status === 'soon') {
-                $query->where('expires_at', '<=', $now->copy()->addHours(24));
-            }
-        }
-
-        return $query;
     }
 }
