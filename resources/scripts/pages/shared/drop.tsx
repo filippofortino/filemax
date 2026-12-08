@@ -230,6 +230,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     const asksEmail = personal && drop.require_email_code === true;
     const emailInput = useRef<HTMLInputElement>(null);
     const focusEmail = useRef(false);
+    const codeInput = useRef<HTMLInputElement>(null);
+    const focusCode = useRef(false);
     const [email, setEmail] = useState('');
     const [verifiedEmail, setVerifiedEmail] = useState(
         drop.verified_email ?? null,
@@ -329,6 +331,12 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         focusEmail.current = false;
         emailInput.current?.focus();
     }, [screen, verifiedEmail]);
+    // Into the code field when the code screen opens and after each code request ends.
+    useEffect(() => {
+        if (!focusCode.current || busy) return;
+        focusCode.current = false;
+        codeInput.current?.focus();
+    }, [screen, busy]);
     useEffect(() => {
         if (resendIn <= 0) return;
         const timer = window.setTimeout(
@@ -420,7 +428,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             if (!emailValid) emailInput.current?.focus();
             // The last code still works and a new one can't be sent yet.
             else if (email.trim() === codeSentTo && resendIn > 0) {
-                focusHeading.current = true;
+                focusCode.current = true;
                 setCodeStep(true);
             } else void requestCode();
             return;
@@ -456,14 +464,14 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             setResendIn(result.resend_in);
             setCodeSentTo(destination);
             setCode('');
-            if (!codeStep) {
-                focusHeading.current = true;
-                setCodeStep(true);
-            }
+            focusCode.current = true;
+            setCodeStep(true);
         } catch (cause) {
             const { message } = cause as Failure;
-            if (codeStep) setCodeError(message);
-            else setError(message);
+            if (codeStep) {
+                focusCode.current = true;
+                setCodeError(message);
+            } else setError(message);
         } finally {
             operating.current = false;
             setBusy(false);
@@ -474,6 +482,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         if (operating.current) return;
         if (code.length < 6) {
             setCodeError('Enter the 6-digit code from the email.');
+            codeInput.current?.focus();
             return;
         }
         const started = event.timeStamp;
@@ -487,6 +496,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             const triesLeft = body?.tries_left ?? 0;
             if (body?.reason === 'expired') setResendIn(0);
             if (body?.reason) setCode('');
+            focusCode.current = true;
             setCodeError(
                 body?.reason === 'wrong'
                     ? `That code isn’t right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`
@@ -1098,7 +1108,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     <h1 ref={screenHeading} tabIndex={-1}>
                         Check your email
                     </h1>
-                    <p className="max-w-sm text-base text-muted-foreground">
+                    <p
+                        id="code-sent"
+                        className="max-w-sm text-base text-muted-foreground"
+                    >
                         We sent a 6-digit code to{' '}
                         <strong className="font-semibold wrap-anywhere text-foreground">
                             {codeSentTo}
@@ -1118,15 +1131,20 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             Code
                         </label>
                         <InputOTP
+                            ref={codeInput}
                             id="sender-code"
                             maxLength={6}
                             pattern={REGEXP_ONLY_DIGITS}
                             inputMode="numeric"
                             autoComplete="one-time-code"
                             value={code}
-                            onChange={setCode}
+                            onChange={(value) => {
+                                setCode(value);
+                                setCodeError('');
+                            }}
+                            readOnly={busy}
                             aria-invalid={codeError ? true : undefined}
-                            aria-describedby="code-note"
+                            aria-describedby="code-sent code-note"
                         >
                             <InputOTPGroup className="w-full">
                                 {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -1154,7 +1172,12 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 if it isn’t there.
                             </p>
                         )}
-                        <Button size="lg" type="submit">
+                        <Button
+                            size="lg"
+                            type="submit"
+                            disabled={busy}
+                            aria-busy={busy}
+                        >
                             Confirm and send
                         </Button>
                     </form>
@@ -1168,6 +1191,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             <Button
                                 variant="link"
                                 className="h-auto min-h-0 p-0 text-sm font-semibold"
+                                disabled={busy}
                                 onClick={() => void requestCode()}
                             >
                                 Send a new code

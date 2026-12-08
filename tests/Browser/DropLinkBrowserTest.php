@@ -138,8 +138,10 @@ it('sends files after confirming the email with a code', function (): void {
         ->assertSee('Check your email')
         ->assertSee('We sent a 6-digit code to giulia@studiorossi.it')
         ->assertSee('Enter it to send your 2 files to Filippo.')
-        ->assertSee('Send a new code in')
-        ->click('button:text-is("Change email")')
+        ->assertSee('Send a new code in');
+    expect($page->script('() => document.activeElement?.id'))->toBe('sender-code');
+
+    $page->click('button:text-is("Change email")')
         ->assertValue('#sender-email', 'giulia@studiorossi.it')
         ->assertSee('2 files')
         ->click('button[type="submit"]:text-is("Continue")')
@@ -155,8 +157,10 @@ it('sends files after confirming the email with a code', function (): void {
     $page->fill('#sender-code', $code === '000000' ? '111111' : '000000')
         ->click('button[type="submit"]:text-is("Confirm and send")')
         ->assertSee('That code isn’t right. 4 tries left.')
-        ->screenshot(filename: 'drop-link-code-desktop')
-        ->fill('#sender-code', (string) $code)
+        ->screenshot(filename: 'drop-link-code-desktop');
+    expect($page->script('() => document.activeElement?.id'))->toBe('sender-code');
+
+    $page->fill('#sender-code', (string) $code)
         ->click('button[type="submit"]:text-is("Confirm and send")')
         ->assertSee('Files sent')
         ->assertSee('Send more files')
