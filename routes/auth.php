@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\ApiTokenController;
+use App\Http\Controllers\CliAuthorizationController;
 use App\Http\Controllers\SwitchAccountController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,5 +20,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('account/settings/tokens', [AccountSettingsController::class, 'show'])
         ->defaults('section', 'tokens')->middleware(['password.confirm', 'cache.headers:private;no_store'])->name('account.settings.tokens');
     Route::post('account/tokens', [ApiTokenController::class, 'store'])->middleware(['password.confirm', 'throttle:20,1'])->name('account.tokens.store');
+
+    Route::get('cli/authorize', [CliAuthorizationController::class, 'create'])->middleware(['password.confirm', 'cache.headers:private;no_store'])->name('cli.authorize');
+    Route::post('cli/authorize', [CliAuthorizationController::class, 'store'])->middleware(['password.confirm', 'throttle:20,1'])->name('cli.authorize.store');
     Route::delete('account/tokens/{token}', [ApiTokenController::class, 'destroy'])->whereNumber('token')->name('account.tokens.destroy');
 });

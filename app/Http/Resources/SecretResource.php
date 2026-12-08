@@ -6,10 +6,12 @@ namespace App\Http\Resources;
 
 use App\Models\Secret;
 use Carbon\CarbonInterface;
+use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @mixin Secret */
+#[SchemaName('Secret')]
 final class SecretResource extends JsonResource
 {
     /** @return array<string, mixed> */
@@ -33,6 +35,8 @@ final class SecretResource extends JsonResource
             'expiring_soon' => $available && $this->expires_at->lte(now()->addHours(24)),
             'expires_in' => $available ? $this->expires_at->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE) : null,
             'reason' => $this->unavailableReason(),
+            // Only when just created: share it with "#" and the key appended.
+            'url' => $this->when($this->wasRecentlyCreated, fn (): string => route('shared.secrets.show', $this->token)),
         ];
     }
 }

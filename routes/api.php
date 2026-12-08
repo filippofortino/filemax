@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\CliTokenController;
 use App\Http\Controllers\Api\V1\CloseDropController;
+use App\Http\Controllers\Api\V1\CurrentTokenController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\DropBlockedSenderController;
 use App\Http\Controllers\Api\V1\DropController;
@@ -11,6 +13,7 @@ use App\Http\Controllers\Api\V1\DropLinkController;
 use App\Http\Controllers\Api\V1\ExtendTransferController;
 use App\Http\Controllers\Api\V1\PauseDropLinkController;
 use App\Http\Controllers\Api\V1\ReceivedController;
+use App\Http\Controllers\Api\V1\SecretController;
 use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Controllers\Api\V1\TransferFileDownloadController;
 use App\Http\Controllers\Api\V1\TransferFileUploadController;
@@ -21,9 +24,13 @@ use App\Http\Controllers\TransferFileDownloadController as WebTransferFileDownlo
 use App\Http\Controllers\TransferUploadPartController as WebTransferUploadPartController;
 use Illuminate\Support\Facades\Route;
 
+// The CLI's browser sign-in ends here, before it holds a token.
+Route::post('v1/cli/token', [CliTokenController::class, 'store'])->middleware('throttle:20,1')->name('api.cli.token');
+
 // Each token works in its own organization only: see User::currentOrganization() and the Gate::before in AppServiceProvider.
-Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['transfer', 'file', 'drop', 'blockedSender'])->group(function (): void {
+Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['transfer', 'file', 'drop', 'blockedSender', 'secret'])->group(function (): void {
     Route::get('user', CurrentUserController::class)->name('user');
+    Route::delete('user/token', [CurrentTokenController::class, 'destroy'])->name('user.token.destroy');
 
     Route::get('transfers', [TransferController::class, 'index'])->name('transfers.index');
     Route::get('transfers/{transfer}', [TransferController::class, 'show'])->name('transfers.show');
@@ -39,6 +46,9 @@ Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['trans
 
     Route::get('drop-link', [DropLinkController::class, 'show'])->name('drop-link.show');
     Route::get('drop-link/handle', DropHandleController::class)->name('drop-link.handle');
+
+    Route::get('secrets', [SecretController::class, 'index'])->name('secrets.index');
+    Route::get('secrets/{secret}', [SecretController::class, 'show'])->name('secrets.show');
 
     Route::middleware('abilities:write')->group(function (): void {
         Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
@@ -65,5 +75,8 @@ Route::prefix('v1')->name('api.')->middleware('auth:sanctum')->whereUuid(['trans
         Route::delete('drop-link/pause', [PauseDropLinkController::class, 'destroy'])->name('drop-link.resume');
         Route::delete('drop-link/blocked/{blockedSender}', [DropBlockedSenderController::class, 'destroy'])->name('drop-link.blocked.destroy');
         Route::post('received/{transfer}/block', [DropBlockedSenderController::class, 'store'])->name('received.block');
+
+        Route::post('secrets', [SecretController::class, 'store'])->name('secrets.store');
+        Route::delete('secrets/{secret}', [SecretController::class, 'destroy'])->name('secrets.destroy');
     });
 });
