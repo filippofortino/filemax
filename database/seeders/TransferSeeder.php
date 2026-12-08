@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Exceptions\TransferStorageException;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Services\TransferStorage;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -53,7 +55,7 @@ final class TransferSeeder extends Seeder
     /**
      * A finished transfer whose files hold a line of text, so they really download.
      *
-     * @param  array<string, mixed>  $attributes
+     * @param  array{title: string, message?: string, visibility?: string, organization_id?: string, password_hash?: string, download_count?: int, first_opened_at?: CarbonInterface, first_downloaded_at?: CarbonInterface, last_downloaded_at?: CarbonInterface, expires_at?: CarbonInterface, expires_in_days?: int, drop_id?: string, sender_name?: string, sender_email?: string, received_at?: CarbonInterface}  $attributes
      * @param  array<string, string|null>  $files  file name => folder
      * @param  list<string>  $recipients
      */
@@ -71,7 +73,7 @@ final class TransferSeeder extends Seeder
         foreach ($files as $name => $folder) {
             $path = 'transfers/'.$transfer->id.'/'.Str::uuid();
             $contents = "Demo file {$name}, seeded for a preview environment.\n";
-            $storage->disk()->put($path, $contents);
+            throw_unless($storage->disk()->put($path, $contents), TransferStorageException::class, 'Could not write a demo file.');
             $transfer->files()->create([
                 'original_name' => $name,
                 'folder' => $folder,

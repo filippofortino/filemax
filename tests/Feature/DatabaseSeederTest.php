@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\TransferStorageException;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Models\User;
 use Database\Seeders\UserSeeder;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
@@ -29,4 +31,13 @@ it('seeds demo data that can be signed in to and downloaded, only once', functio
 
     $this->post(route('login.store'), ['email' => UserSeeder::DEMO_EMAIL, 'password' => 'password']);
     $this->assertAuthenticatedAs($demo);
+});
+
+it('rolls back a run that fails, so the next deploy seeds again', function (): void {
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('put')->andReturnFalse();
+    Storage::set('local', $disk);
+
+    expect(fn () => $this->seed())->toThrow(TransferStorageException::class)
+        ->and(User::query()->count())->toBe(0);
 });
