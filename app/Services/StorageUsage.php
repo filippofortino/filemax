@@ -17,13 +17,19 @@ use Illuminate\Support\Facades\Config;
  * that hasn't been deleted yet, plus their finished zips. Sent transfers count for their sender, Drop uploads for the Drop's owner.
  *
  * shortcut: loads every stored transfer of the organization into memory; move the sums into grouped SQL if one holds tens of thousands.
+ *
+ * @phpstan-type Part array{size: int, files: int}
+ * @phpstan-type Summary array{total: int, files: int, zips: int, transfers: Part, expired: Part, drops: Part, freeing: array{week: int, month: int}}
+ * @phpstan-type Item array{id: string, title: string, kind: 'transfer'|'expired'|'drop', size: int, expires_at: string|null, deletes_at: string|null}
+ * @phpstan-type OrganizationItem array{id: string, title: string, kind: 'transfer'|'expired'|'drop', size: int, expires_at: string|null, deletes_at: string|null, owner: string, former: bool}
+ * @phpstan-type MemberItem array{id: string, title: string, kind: 'transfer'|'expired'|'drop', size: int, expires_at: string|null, deletes_at: string|null, sender_name: string|null}
  */
 final class StorageUsage
 {
     public const int HISTORY_DAYS = 365;
 
     /**
-     * @return array{summary: array<string, mixed>, members: list<array<string, mixed>>, former: array{count: int, transfers: int, drops: int}, largest: list<array<string, mixed>>, history: list<array{date: string, transfers: int, drops: int}>}
+     * @return array{summary: Summary, members: list<array{id: string, name: string, avatar_url: string|null, you: bool, transfers: int, drops: int}>, former: array{count: int, transfers: int, drops: int}, largest: list<OrganizationItem>, history: list<array{date: string, transfers: int, drops: int}>}
      */
     public static function forOrganization(Organization $organization, User $viewer): array
     {
@@ -63,7 +69,7 @@ final class StorageUsage
     }
 
     /**
-     * @return array{organization: array{name: string, personal: bool}, summary: array<string, mixed>, largest: list<array<string, mixed>>, others: list<array{id: string, name: string, personal: bool, logo_url: string|null, size: int}>}
+     * @return array{organization: array{name: string, personal: bool}, summary: Summary, largest: list<MemberItem>, others: list<array{id: string, name: string, personal: bool, logo_url: string|null, size: int}>}
      */
     public static function forMember(Organization $organization, User $member): array
     {
@@ -156,7 +162,7 @@ final class StorageUsage
 
     /**
      * @param  Collection<int, Transfer>  $stored
-     * @return array<string, mixed>
+     * @return Summary
      */
     private static function summary(Collection $stored): array
     {
@@ -186,7 +192,7 @@ final class StorageUsage
         return $stored->sortByDesc(fn (Transfer $transfer): int => self::size($transfer))->take(10)->values()->load(['files', 'user:id,name']);
     }
 
-    /** @return array<string, mixed> */
+    /** @return Item */
     private static function item(Transfer $transfer): array
     {
         return [
@@ -201,7 +207,8 @@ final class StorageUsage
 
     /**
      * Bytes kept at the end of each day, rebuilt from when each transfer was created and deleted, so it needs no snapshots.
-     * shortcut: zips of transfers deleted since don't show in past days; keep their size on purge if the history must include them.
+     * shortcut: a zip counts from the day its transfer was created, not the day it was built, and zips of transfers deleted since
+     * don't show in past days; record when each zip is built and keep its size on purge if the history must be exact.
      *
      * @return list<array{date: string, transfers: int, drops: int}>
      */

@@ -41,7 +41,10 @@ it('backfills the size of zips built before sizes were recorded', function (): v
     Storage::disk('local')->put('archives/old/folder.zip', 'five!');
     Exceptions::fake();
 
-    $this->artisan('filemax:backfill-archive-sizes')->expectsOutputToContain('Recorded the size of 2 zips.')->assertSuccessful();
+    $this->artisan('filemax:backfill-archive-sizes')
+        ->expectsOutputToContain('Recorded the size of 2 zips.')
+        ->expectsOutputToContain('Could not measure 1 zips.')
+        ->assertFailed();
 
     expect($transfer->refresh()->archive_size)->toBe(12)
         ->and($folder->refresh()->archive_size)->toBe(5)

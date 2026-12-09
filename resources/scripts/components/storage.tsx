@@ -293,7 +293,11 @@ function LargestItems<T extends Item>({
 function tickStep(peak: number): number {
     const rough = Math.max(peak, 1) / 4;
     const power = 10 ** Math.floor(Math.log10(rough));
-    return ([1, 2, 2.5, 5, 10].find((m) => m * power >= rough) ?? 10) * power;
+    // Never below one byte, so an empty chart still labels whole bytes.
+    return Math.max(
+        1,
+        ([1, 2, 2.5, 5, 10].find((m) => m * power >= rough) ?? 10) * power,
+    );
 }
 
 const shortDate = (value: string) =>
