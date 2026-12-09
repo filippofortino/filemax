@@ -1,6 +1,7 @@
 import {
     Add01Icon,
     ArrowDown01Icon,
+    Database02Icon,
     Download01Icon,
     Globe02Icon,
     PaintbrushIcon,
@@ -23,6 +24,10 @@ import {
     RecipientOrganization,
     Shell,
 } from '@/components/filemax';
+import {
+    OrganizationStorage,
+    type OrganizationStorageUsage,
+} from '@/components/storage';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -46,6 +51,7 @@ import {
     domains as domainSettings,
     members as memberSettings,
     show as generalSettings,
+    storage as storageSettings,
     update as updateOrganization,
 } from '@/routes/organization';
 import { update as updateBranding } from '@/routes/organization/branding';
@@ -107,6 +113,12 @@ const sections = [
         href: memberSettings,
     },
     {
+        id: 'storage',
+        label: 'Storage',
+        icon: Database02Icon,
+        href: storageSettings,
+    },
+    {
         id: 'domains',
         label: 'Allowed domains',
         icon: Globe02Icon,
@@ -127,6 +139,7 @@ export default function OrganizationSettings({
     invitations,
     domains,
     branding,
+    storage,
 }: {
     section: (typeof sections)[number]['id'];
     organization: OrganizationDetails;
@@ -134,6 +147,7 @@ export default function OrganizationSettings({
     invitations: Invitation[];
     domains: Domain[];
     branding: BrandingSettings | null;
+    storage: OrganizationStorageUsage | null;
 }) {
     const { auth } = usePage<SharedProps>().props;
     const nav = useRef<HTMLElement>(null);
@@ -204,6 +218,12 @@ export default function OrganizationSettings({
                                     />
                                     <Invitations invitations={invitations} />
                                 </>
+                            )}
+                            {section === 'storage' && storage && (
+                                <OrganizationStorage
+                                    name={organization.name}
+                                    storage={storage}
+                                />
                             )}
                             {section === 'branding' &&
                                 branding &&

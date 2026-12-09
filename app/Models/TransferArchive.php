@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $archive_status
  * @property ?string $archive_path
  * @property int $archive_progress
+ * @property ?int $archive_size
  * @property ?CarbonInterface $archive_requested_at
  * @property int $download_count
  * @property-read Transfer $transfer
@@ -51,6 +52,6 @@ final class TransferArchive extends Model
     /** @return array<string, string> */
     public function casts(): array
     {
-        return ['archive_requested_at' => 'datetime', 'archive_progress' => 'integer', 'download_count' => 'integer'];
+        return ['archive_requested_at' => 'datetime', 'archive_progress' => 'integer', 'archive_size' => 'integer', 'download_count' => 'integer'];
     }
 }

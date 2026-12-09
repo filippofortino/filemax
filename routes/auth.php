@@ -17,6 +17,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('account/settings', [AccountSettingsController::class, 'show'])->name('account.settings');
     Route::get('account/settings/notifications', [AccountSettingsController::class, 'show'])
         ->defaults('section', 'notifications')->name('account.settings.notifications');
+    Route::get('account/settings/storage', [AccountSettingsController::class, 'show'])
+        ->defaults('section', 'storage')->name('account.settings.storage');
     Route::get('account/settings/security', [AccountSettingsController::class, 'show'])
         ->defaults('section', 'security')->middleware('password.confirm')->name('account.settings.security');
     Route::put('account/settings', [AccountSettingsController::class, 'update'])->name('account.settings.update');

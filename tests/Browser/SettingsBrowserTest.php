@@ -17,7 +17,7 @@ it('saves the profile name and renders settings on desktop and phone', function 
 
     $page = visit('/account/settings')->resize(1280, 1512)
         ->assertTitle('Profile · Settings · Filemax')
-        ->assertSee('Your profile, privacy, notifications, password, and the devices you sign in with.')
+        ->assertSee('Your profile, privacy, notifications, storage, password, and the devices you sign in with.')
         ->assertSeeIn('nav[aria-label="Settings"] [aria-current="page"]', 'Profile')
         ->assertSee('Upload photo')
         ->assertSee('Show my name and photo')
@@ -39,6 +39,10 @@ it('saves the profile name and renders settings on desktop and phone', function 
         ->click('nav[aria-label="Settings"] a:has-text("Notifications")')
         ->assertPathIs('/account/settings/notifications')
         ->assertSee('Transfer about to expire')
+        ->click('nav[aria-label="Settings"] a:has-text("Storage")')
+        ->assertPathIs('/account/settings/storage')
+        ->assertSee('Your personal storage')
+        ->assertSee('Nothing is stored right now.')
         ->click('nav[aria-label="Settings"] a:has-text("Profile")')
         ->assertPathIs('/account/settings')
         ->assertNoJavascriptErrors();

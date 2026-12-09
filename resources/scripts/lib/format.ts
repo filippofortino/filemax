@@ -12,10 +12,10 @@ export function passwordHint(
     return `At least ${requirements.min} characters${includes.length ? `, including ${new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(includes)}` : ''}.`;
 }
 
-export function bytes(value: number): string {
+export function bytes(value: number, digits = 2): string {
     if (!value) return '0 B';
     const unit = Math.min(Math.floor(Math.log(value) / Math.log(1000)), 5);
-    return `${new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(value / 1000 ** unit)} ${['B', 'KB', 'MB', 'GB', 'TB', 'PB'][unit]}`;
+    return `${new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(value / 1000 ** unit)} ${['B', 'KB', 'MB', 'GB', 'TB', 'PB'][unit]}`;
 }
 export function date(value: string | null): string {
     return value

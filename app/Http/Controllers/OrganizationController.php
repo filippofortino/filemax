@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\OrganizationDomain;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Services\StorageUsage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -50,6 +51,7 @@ final class OrganizationController
                     ...$domain->only(['id', 'domain']),
                     'members_count' => $organization->users()->where('email', 'like', '%@'.$domain->domain)->count(),
                 ]),
+            'storage' => $section !== 'storage' ? null : StorageUsage::forOrganization($organization, $user),
         ]);
     }
 

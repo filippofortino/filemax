@@ -45,6 +45,7 @@ use Illuminate\Support\Str;
  * @property ?string $archive_status
  * @property ?string $archive_path
  * @property int $archive_progress
+ * @property ?int $archive_size
  * @property ?CarbonInterface $archive_requested_at
  * @property ?string $drop_id
  * @property ?string $sender_name
@@ -326,6 +327,7 @@ final class Transfer extends Model
             'purged_at' => 'datetime',
             'archive_requested_at' => 'datetime',
             'archive_progress' => 'integer',
+            'archive_size' => 'integer',
             'received_at' => 'datetime',
         ];
     }

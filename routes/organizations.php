@@ -22,6 +22,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::prefix('organization')->name('organization.')->group(function (): void {
         Route::get('/', [OrganizationController::class, 'show'])->name('show');
         Route::get('/members', [OrganizationController::class, 'show'])->defaults('section', 'members')->name('members');
+        Route::get('/storage', [OrganizationController::class, 'show'])->defaults('section', 'storage')->name('storage');
         Route::get('/domains', [OrganizationController::class, 'show'])->defaults('section', 'domains')->name('domains');
         Route::get('/branding', [OrganizationController::class, 'show'])->defaults('section', 'branding')->name('branding');
         Route::post('/', [OrganizationController::class, 'update'])->middleware(EnsureCurrentOrganization::class)->name('update');
