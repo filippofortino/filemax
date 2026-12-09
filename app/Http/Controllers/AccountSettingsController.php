@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateAccountSettingsRequest;
 use App\Models\PersonalAccessToken;
+use App\Services\StorageUsage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,6 +29,13 @@ final class AccountSettingsController
                         'created_at' => $passkey->created_at?->toIso8601String(),
                         'last_used_at' => $passkey->last_used_at?->toIso8601String(),
                     ]),
+            ]);
+        }
+
+        if ($section === 'storage') {
+            return Inertia::render('account/settings', [
+                'section' => $section,
+                'storage' => StorageUsage::forMember($user->currentOrganization(), $user),
             ]);
         }
 

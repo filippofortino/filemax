@@ -6,6 +6,7 @@ import {
     Clock01Icon,
     CodeXmlIcon,
     CommandLineIcon,
+    Database02Icon,
     Copy01Icon,
     Delete02Icon,
     EncryptIcon,
@@ -31,6 +32,7 @@ import {
     Shell,
 } from '@/components/filemax';
 import { sessionExpired } from '@/components/passkey-button';
+import { MemberStorage, type MemberStorageUsage } from '@/components/storage';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -50,6 +52,7 @@ import { settings as profileSettings } from '@/routes/account';
 import {
     notifications as notificationSettings,
     security as securitySettings,
+    storage as storageSettings,
     tokens as tokenSettings,
 } from '@/routes/account/settings';
 import {
@@ -99,6 +102,12 @@ const sections = [
         href: notificationSettings,
     },
     {
+        id: 'storage',
+        label: 'Storage',
+        icon: Database02Icon,
+        href: storageSettings,
+    },
+    {
         id: 'security',
         label: 'Security',
         icon: LockKeyIcon,
@@ -115,6 +124,7 @@ const sections = [
 export default function Settings(
     props:
         | { section: 'profile' | 'notifications'; settings: AccountSettings }
+        | { section: 'storage'; storage: MemberStorageUsage }
         | { section: 'security'; passkeys: Passkey[] }
         | { section: 'tokens'; tokens: ApiToken[] },
 ) {
@@ -141,8 +151,8 @@ export default function Settings(
                     <div className="flex flex-col gap-2">
                         <h1>Settings</h1>
                         <p className="text-muted-foreground">
-                            Your profile, privacy, notifications, password, and
-                            the devices you sign in with.
+                            Your profile, privacy, notifications, storage,
+                            password, and the devices you sign in with.
                         </p>
                     </div>
                     <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-10">
@@ -189,6 +199,9 @@ export default function Settings(
                                     user={auth.user}
                                     settings={props.settings}
                                 />
+                            )}
+                            {props.section === 'storage' && (
+                                <MemberStorage storage={props.storage} />
                             )}
                             {props.section === 'security' && (
                                 <>

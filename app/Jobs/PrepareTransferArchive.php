@@ -102,8 +102,9 @@ final class PrepareTransferArchive implements ShouldBeUnique, ShouldQueue
             $maximumSize = $totalSize + $files->sum(fn (TransferFile $file): int => 4096 + 2 * mb_strlen($directories[$this->relativeFolder($file)].$this->entrySafe($file->safeName()), '8bit')) + 1024;
             $path = $this->folder === null ? 'archives/'.$transfer->id.'.zip' : TransferArchive::storagePath($transfer->id, $this->folder);
 
-            $storage->writeArchive($path, $maximumSize, function (callable $write) use ($storage, $files, $directories, $totalSize): void {
-                $written = 0;
+            // Every byte of the zip passes through here, so its size needs no call to the storage provider afterwards.
+            $written = 0;
+            $storage->writeArchive($path, $maximumSize, function (callable $write) use ($storage, $files, $directories, $totalSize, &$written): void {
                 $progress = -1;
                 $output = CallbackStreamWrapper::open(function (string $bytes) use ($write, $totalSize, &$written, &$progress): void {
                     $write($bytes);
@@ -159,7 +160,7 @@ final class PrepareTransferArchive implements ShouldBeUnique, ShouldQueue
             $available = fn (Builder $query): Builder => $query->where('status', 'ready')->whereNull('revoked_at')->whereNull('purged_at')->where('expires_at', '>', now());
             $published = $this->currentRequest()->where('archive_status', 'processing')
                 ->when($this->folder === null, $available, fn (Builder $query): Builder => $query->whereHas('transfer', $available))
-                ->update(['archive_status' => 'ready', 'archive_path' => $path, 'archive_progress' => 100]);
+                ->update(['archive_status' => 'ready', 'archive_path' => $path, 'archive_progress' => 100, 'archive_size' => $written]);
 
             if ($published === 0) {
                 throw_unless($storage->disk()->delete($path), RuntimeException::class, 'Could not delete the cancelled transfer archive.');

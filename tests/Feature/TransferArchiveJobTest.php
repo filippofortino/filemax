@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Jobs\PrepareTransferArchive;
 use App\Models\Transfer;
+use App\Models\TransferArchive;
 use App\Models\TransferFile;
 use App\Services\TransferStorage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -26,7 +28,26 @@ it('keeps the original archive request timestamp throughout preparation', functi
 
     expect($transfer->refresh()->archive_status)->toBe('ready')
         ->and($transfer->archive_progress)->toBe(100)
+        ->and($transfer->archive_size)->toBe(Storage::disk('local')->size((string) $transfer->archive_path))
         ->and($transfer->archive_requested_at->format('Y-m-d H:i:s'))->toBe($requestedAt);
+});
+
+it('backfills the size of zips built before sizes were recorded', function (): void {
+    $transfer = Transfer::factory()->create(['archive_status' => 'ready', 'archive_path' => 'archives/old.zip']);
+    $folder = TransferArchive::factory()->for($transfer)->create(['archive_status' => 'ready', 'archive_path' => 'archives/old/folder.zip']);
+    $missing = Transfer::factory()->create(['archive_status' => 'ready', 'archive_path' => 'archives/gone.zip']);
+    $measured = Transfer::factory()->create(['archive_status' => 'ready', 'archive_path' => 'archives/new.zip', 'archive_size' => 99]);
+    Storage::disk('local')->put('archives/old.zip', 'twelve bytes');
+    Storage::disk('local')->put('archives/old/folder.zip', 'five!');
+    Exceptions::fake();
+
+    $this->artisan('filemax:backfill-archive-sizes')->expectsOutputToContain('Recorded the size of 2 zips.')->assertSuccessful();
+
+    expect($transfer->refresh()->archive_size)->toBe(12)
+        ->and($folder->refresh()->archive_size)->toBe(5)
+        ->and($missing->refresh()->archive_size)->toBeNull()
+        ->and($measured->refresh()->archive_size)->toBe(99);
+    Exceptions::assertReportedCount(1);
 });
 
 it('does not let an old job process or fail a newer archive request', function (): void {
