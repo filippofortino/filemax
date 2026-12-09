@@ -5,11 +5,14 @@ import {
     Calendar01Icon,
     Clock01Icon,
     CodeXmlIcon,
+    CommandLineIcon,
+    Copy01Icon,
     Delete02Icon,
     EncryptIcon,
     Key01Icon,
     LockKeyIcon,
     Notification01Icon,
+    Tick02Icon,
     UserIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -194,7 +197,10 @@ export default function Settings(
                                 </>
                             )}
                             {props.section === 'tokens' && (
-                                <ApiTokens tokens={props.tokens} />
+                                <>
+                                    <CommandLine />
+                                    <ApiTokens tokens={props.tokens} />
+                                </>
                             )}
                         </div>
                     </div>
@@ -862,6 +868,112 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
     );
 }
 
+const cliInstallCommand = 'npm install -g github:filippofortino/filemax-cli';
+
+function CommandLine() {
+    const [copied, setCopied] = useState(false);
+    const [error, setError] = useState('');
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(cliInstallCommand);
+            setCopied(true);
+            setError('');
+        } catch {
+            setError(
+                'Copy is unavailable. Select the command and copy it manually.',
+            );
+        }
+    }
+
+    return (
+        <section
+            id="cli"
+            aria-labelledby="cli-title"
+            className="flex flex-col gap-5 rounded-xl border bg-background p-6"
+        >
+            <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-3">
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                        <HugeiconsIcon
+                            icon={CommandLineIcon}
+                            size={20}
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <h2 id="cli-title" className="text-xl">
+                        Filemax in your terminal
+                    </h2>
+                    <NewBadge />
+                </div>
+                <p className="max-w-lg text-sm text-muted-foreground">
+                    The Filemax CLI sends files and whole folders, lists your
+                    transfers and what you’ve received, sets up Drops and your
+                    Drop link, and creates Secrets, all from the command line.
+                </p>
+            </div>
+            <div className="flex flex-col gap-2">
+                <span id="cli-install-label" className="text-sm font-semibold">
+                    Install
+                </span>
+                <div className="flex flex-wrap gap-2 md:flex-nowrap">
+                    <pre
+                        aria-labelledby="cli-install-label"
+                        className="m-0 min-w-0 flex-1 rounded-lg bg-slate-900 px-4 py-3 font-mono text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-slate-100"
+                    >
+                        <span
+                            aria-hidden="true"
+                            className="text-slate-400 select-none"
+                        >
+                            ${' '}
+                        </span>
+                        {cliInstallCommand}
+                    </pre>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={copy}
+                        className="w-full md:w-auto"
+                    >
+                        <HugeiconsIcon
+                            key={copied ? 'copied' : 'copy'}
+                            icon={copied ? Tick02Icon : Copy01Icon}
+                            size={18}
+                            aria-hidden="true"
+                            className={
+                                copied
+                                    ? 'transition-[opacity,scale,filter] duration-150 ease-out starting:opacity-0 starting:blur-[2px] motion-safe:starting:scale-90'
+                                    : undefined
+                            }
+                        />
+                        {copied ? 'Copied' : 'Copy'}
+                    </Button>
+                </div>
+                <span role="status" className="sr-only">
+                    {copied ? 'Install command copied to clipboard' : ''}
+                </span>
+                <ErrorMessage>{error}</ErrorMessage>
+            </div>
+            <p className="text-sm text-muted-foreground">
+                Then run{' '}
+                <code className="rounded-md bg-muted px-1 font-mono text-sm whitespace-nowrap text-foreground">
+                    filemax login
+                </code>{' '}
+                and approve it in your browser. The CLI adds its own token
+                below, so there’s nothing to copy. Needs Node.js 22.18 or newer.{' '}
+                <a
+                    href="https://github.com/filippofortino/filemax-cli#readme"
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-primary underline hover:text-primary/90"
+                >
+                    All commands
+                </a>
+            </p>
+        </section>
+    );
+}
+
 const tokenExpiries = [
     { value: '30', label: '30 days' },
     { value: '90', label: '90 days' },
@@ -903,9 +1015,9 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                         API tokens
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        Let the Filemax command line or your own scripts act as
-                        you. Each token works in one organization, and you can
-                        revoke it at any time.{' '}
+                        Let your own scripts and tools act as you. Each token
+                        works in one organization, and you can revoke it at any
+                        time.{' '}
                         <a
                             href="/docs/api"
                             className="font-semibold text-primary underline hover:text-primary/90"
@@ -936,8 +1048,9 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                     </span>
                     <strong className="text-lg">No tokens yet</strong>
                     <p className="max-w-sm text-sm text-muted-foreground">
-                        Create one to upload and share from the terminal, or to
-                        connect Filemax to your own tools.
+                        Create one to connect Filemax to your own scripts and
+                        tools. The CLI doesn’t need one: it signs in from the
+                        browser.
                     </p>
                     <Button className="mt-2" onClick={openCreate}>
                         <HugeiconsIcon
@@ -1097,7 +1210,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                         <input
                                             id="token-name"
                                             name="name"
-                                            placeholder="MacBook CLI"
+                                            placeholder="Deploy script"
                                             required
                                             maxLength={100}
                                             aria-invalid={!!errors.name}

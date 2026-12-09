@@ -63,7 +63,30 @@ it('fits the new token and its curl example inside the dialog', function (): voi
         ->assertNoJavascriptErrors();
 
     // The create dialog may still be closing, so measure the one holding the curl example.
-    expect($page->script('() => { const dialog = document.querySelector("pre").closest("[role=dialog]"); return dialog.scrollWidth <= dialog.clientWidth; }'))->toBeTrue();
+    expect($page->script('() => { const dialog = document.querySelector("[role=dialog] pre").closest("[role=dialog]"); return dialog.scrollWidth <= dialog.clientWidth; }'))->toBeTrue();
+});
+
+it('tells people about the CLI on the tokens tab and copies its install command', function (): void {
+    $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+
+    $page = visit('/account/settings/tokens')
+        ->assertSeeIn('#cli', 'Filemax in your terminal')
+        ->assertSeeIn('#cli pre', 'npm install -g github:filippofortino/filemax-cli')
+        ->assertSeeIn('#cli', 'filemax login')
+        ->assertSee('The CLI doesn’t need one')
+        ->assertNoJavascriptErrors();
+
+    $page->script(<<<'JS'
+() => {
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => window.copied.push(text) } });
+}
+JS);
+    $page->click('#cli button:has-text("Copy")')->assertSeeIn('#cli button', 'Copied');
+    expect($page->script('() => window.copied'))->toBe(['npm install -g github:filippofortino/filemax-cli']);
+
+    $page->resize(390, 844)->screenshot(filename: 'settings-cli-phone');
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 });
 
 it('keeps the active settings tab in view on a narrow phone', function (): void {
