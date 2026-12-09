@@ -71,7 +71,7 @@ it('tells people about the CLI on the tokens tab and copies its install command'
 
     $page = visit('/account/settings/tokens')
         ->assertSeeIn('#cli', 'Filemax in your terminal')
-        ->assertSeeIn('#cli pre', 'npm install -g github:filippofortino/filemax-cli')
+        ->assertSeeIn('#cli pre', 'npm install -g github:filippofortino/filemax-cli#semver:^0')
         ->assertSeeIn('#cli', 'filemax login')
         ->assertSee('The CLI doesn’t need one')
         ->assertNoJavascriptErrors();
@@ -83,7 +83,7 @@ it('tells people about the CLI on the tokens tab and copies its install command'
 }
 JS);
     $page->click('#cli button:has-text("Copy")')->assertSeeIn('#cli button', 'Copied');
-    expect($page->script('() => window.copied'))->toBe(['npm install -g github:filippofortino/filemax-cli']);
+    expect($page->script('() => window.copied'))->toBe(['npm install -g github:filippofortino/filemax-cli#semver:^0']);
 
     $page->resize(390, 844)->screenshot(filename: 'settings-cli-phone');
     expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();

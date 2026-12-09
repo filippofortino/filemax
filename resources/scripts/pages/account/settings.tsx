@@ -868,7 +868,9 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
     );
 }
 
-const cliInstallCommand = 'npm install -g github:filippofortino/filemax-cli';
+// Installs the newest release tag only, never main; becomes ^1 when the CLI reaches 1.0.
+const cliInstallCommand =
+    'npm install -g github:filippofortino/filemax-cli#semver:^0';
 
 function CommandLine() {
     const [copied, setCopied] = useState(false);
