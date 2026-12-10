@@ -27,9 +27,12 @@ final class TransferFilePreviewController
         $transfer->recordActivity($request, 'previewed', $file);
 
         $expires = now()->addHour()->min($transfer->expires_at);
-        $url = $storage->previewUrl($file->setRelation('transfer', $transfer), $file->preview_kind === 'image' ? 'preview' : 'original', $expires);
+        $file->setRelation('transfer', $transfer);
+        $url = $storage->previewUrl($file, $file->preview_kind === 'image' ? 'preview' : 'original', $expires);
+        // A video's frame shows while it loads, and behind the message when the browser can't play it.
+        $poster = $file->preview_kind === 'video' ? ['poster' => $storage->previewUrl($file, 'preview', $expires)] : [];
 
-        return response()->json(['url' => $url])->header('Cache-Control', 'no-store');
+        return response()->json(['url' => $url, ...$poster])->header('Cache-Control', 'no-store');
     }
 
     /** Serves previews from the local disk; on remote storage the browser fetches them from the bucket instead. */
@@ -37,7 +40,7 @@ final class TransferFilePreviewController
     {
         Gate::forUser($request->user())->authorize('download', $transfer);
         $kind = $file->status === 'ready' ? $file->preview_kind : null;
-        abort_unless($kind !== null && ($variant === 'original' ? $kind !== 'image' : in_array($kind, ['image', 'pdf'], true)), 404);
+        abort_unless($kind !== null && ($variant === 'original' ? $kind !== 'image' : in_array($kind, ['image', 'pdf', 'video'], true)), 404);
 
         $headers = [
             'Content-Type' => $variant === 'original' ? $file->mime_type : 'image/webp',

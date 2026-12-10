@@ -11,16 +11,19 @@ use finfo;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Process\Exceptions\ProcessFailedException;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
+use Illuminate\Support\Facades\Process;
 use Imagick;
 use ImagickException;
 use Throwable;
 
 /**
- * Sniffs a finished file's real type and, for images and PDFs, stores a small thumbnail and a larger preview as WebP.
- * Video and audio need no copies: the browser plays the original.
+ * Sniffs a finished file's real type and stores a small thumbnail and a larger preview as WebP: of an image, a PDF's first
+ * page or a frame of a video. Video and audio also get their length, audio a waveform; the browser plays the original.
  */
 #[Timeout(600)]
 #[Tries(3)]
@@ -29,7 +32,7 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    /** Only these types are ever shown in the browser; the ImageMagick coder is named explicitly so a file can't pick its own. */
+    /** Only these types are ever shown in the browser; the ImageMagick coder or ffmpeg demuxer is named so a file can't pick its own. */
     public const array KINDS = [
         'image/jpeg' => ['image', 'jpeg'],
         'image/png' => ['image', 'png'],
@@ -40,24 +43,29 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
         'image/heif' => ['image', 'heic'],
         'image/tiff' => ['image', 'tiff'],
         'application/pdf' => ['pdf', 'pdf'],
-        'video/mp4' => ['video', null],
-        'video/webm' => ['video', null],
-        'video/quicktime' => ['video', null],
-        'audio/mpeg' => ['audio', null],
-        'audio/mp4' => ['audio', null],
-        'audio/x-m4a' => ['audio', null],
-        'audio/aac' => ['audio', null],
-        'audio/wav' => ['audio', null],
-        'audio/x-wav' => ['audio', null],
-        'audio/ogg' => ['audio', null],
-        'audio/flac' => ['audio', null],
-        'audio/x-flac' => ['audio', null],
+        'video/mp4' => ['video', 'mov'],
+        'video/webm' => ['video', 'matroska'],
+        'video/quicktime' => ['video', 'mov'],
+        'video/x-matroska' => ['video', 'matroska'],
+        'video/x-msvideo' => ['video', 'avi'],
+        'audio/mpeg' => ['audio', 'mp3'],
+        'audio/mp4' => ['audio', 'mov'],
+        'audio/x-m4a' => ['audio', 'mov'],
+        'audio/aac' => ['audio', 'aac'],
+        'audio/wav' => ['audio', 'wav'],
+        'audio/x-wav' => ['audio', 'wav'],
+        'audio/ogg' => ['audio', 'ogg'],
+        'audio/flac' => ['audio', 'flac'],
+        'audio/x-flac' => ['audio', 'flac'],
     ];
+
+    /** How many levels an audio waveform keeps: the viewer draws them all, tiles fewer. */
+    public const int WAVEFORM_LEVELS = 80;
 
     /** Camera RAW files, recognised by name: what's rendered is only the JPEG found inside, so the name can't make the server decode anything else. */
     public const array RAW_EXTENSIONS = ['3fr', 'arw', 'cr2', 'cr3', 'crw', 'dng', 'erf', 'iiq', 'kdc', 'mef', 'mos', 'mrw', 'nef', 'nrw', 'orf', 'pef', 'raf', 'rw2', 'rwl', 'sr2', 'srf', 'srw', 'x3f'];
 
-    /** Bigger sources would strain the worker's memory and temporary disk; they still download as usual. */
+    /** Bigger images and PDFs would strain the worker's memory and temporary disk; they still download as usual. Video and audio are read where they're stored. */
     private const int MAX_RENDER_BYTES = 300_000_000;
 
     /** RAW files are read into memory whole to find their JPEG. */
@@ -88,18 +96,21 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
         [$kind, $coder] = in_array(mb_strtolower(pathinfo($file->original_name, PATHINFO_EXTENSION)), self::RAW_EXTENSIONS, true)
             ? ['image', 'raw']
             : self::KINDS[$mimeType] ?? [null, null];
-        $pageCount = null;
+        $details = ['page_count' => null, 'duration' => null, 'waveform' => null];
 
-        if ($coder !== null) {
-            try {
-                $pageCount = $file->size <= self::MAX_RENDER_BYTES ? $this->render($storage, $file, $coder) : throw new ImagickException('Too large to render.');
-            } catch (ImagickException $exception) {
-                report($exception);
-                $kind = null;
+        try {
+            if ($kind === 'video' || $kind === 'audio') {
+                [$kind, $details['duration'], $details['waveform']] = $this->media($storage, $file, $kind, (string) $coder);
+            } elseif ($coder !== null) {
+                $details['page_count'] = $file->size <= self::MAX_RENDER_BYTES ? $this->render($storage, $file, $coder) : throw new ImagickException('Too large to render.');
             }
+        } catch (ImagickException|ProcessFailedException|ProcessTimedOutException $exception) {
+            // What ffmpeg can't decode, a browser can't play either.
+            report($exception);
+            $kind = null;
         }
 
-        $file->update(['mime_type' => $mimeType, 'preview_kind' => $kind, 'preview_status' => $kind === null ? 'none' : 'ready', 'page_count' => $pageCount]);
+        $file->update(['mime_type' => $mimeType, 'preview_kind' => $kind, 'preview_status' => $kind === null ? 'none' : 'ready', ...$details]);
 
         // shortcut: a purge that ran while this job rendered would leave the copies behind; delete them here instead of locking the transfer for the whole render.
         if ($file->transfer->refresh()->purged_at !== null) {
@@ -175,25 +186,7 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
                 $image = $image->mergeImageLayers(Imagick::LAYERMETHOD_FLATTEN);
             }
 
-            $image->autoOrient();
-            $this->convertToSrgb($image);
-
-            // Drop EXIF (camera, GPS) and keep only the colour profile, which the browser needs to show colours right.
-            $profile = $image->getImageProfiles('icc', true)['icc'] ?? null;
-            $image->stripImage();
-            if (is_string($profile)) {
-                $image->profileImage('icc', $profile);
-            }
-
-            $image->setImageFormat('webp');
-            foreach (['preview' => [2048, 82], 'thumbnail' => [640, 75]] as $variant => [$edge, $quality]) {
-                if ($image->getImageWidth() > $edge || $image->getImageHeight() > $edge) {
-                    $image->resizeImage($edge, $edge, Imagick::FILTER_LANCZOS, 1, true);
-                }
-
-                $image->setImageCompressionQuality($quality);
-                throw_unless($storage->disk()->put($file->previewPath($variant), $image->getImageBlob(), ['mimetype' => 'image/webp']), TransferStorageException::class, 'Could not save a preview.');
-            }
+            $this->saveCopies($storage, $file, $image);
 
             if ($coder !== 'pdf') {
                 return null;
@@ -206,6 +199,117 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
         } finally {
             fclose($source);
         }
+    }
+
+    private function saveCopies(TransferStorage $storage, TransferFile $file, Imagick $image): void
+    {
+        $image->autoOrient();
+        $this->convertToSrgb($image);
+
+        // Drop EXIF (camera, GPS) and keep only the colour profile, which the browser needs to show colours right.
+        $profile = $image->getImageProfiles('icc', true)['icc'] ?? null;
+        $image->stripImage();
+        if (is_string($profile)) {
+            $image->profileImage('icc', $profile);
+        }
+
+        $image->setImageFormat('webp');
+        foreach (['preview' => [2048, 82], 'thumbnail' => [640, 75]] as $variant => [$edge, $quality]) {
+            if ($image->getImageWidth() > $edge || $image->getImageHeight() > $edge) {
+                $image->resizeImage($edge, $edge, Imagick::FILTER_LANCZOS, 1, true);
+            }
+
+            $image->setImageCompressionQuality($quality);
+            throw_unless($storage->disk()->put($file->previewPath($variant), $image->getImageBlob(), ['mimetype' => 'image/webp']), TransferStorageException::class, 'Could not save a preview.');
+        }
+    }
+
+    /**
+     * Reads the length, then keeps a frame of a video as its copies, or a waveform of audio. ffmpeg reads the original where
+     * it's stored with range requests, so a frame costs a few megabytes, never the whole file.
+     *
+     * @return array{'video'|'audio', ?float, ?list<float>}
+     */
+    private function media(TransferStorage $storage, TransferFile $file, string $kind, string $demuxer): array
+    {
+        $source = $storage->isRemote() ? $storage->disk()->temporaryUrl($file->path, now()->addMinutes(15)) : $storage->disk()->path($file->path);
+        // Only reading the source itself is allowed, so nothing inside a file can send ffmpeg to another address or file.
+        $input = ['-protocol_whitelist', 'file,http,https,tcp,tls', '-f', $demuxer, '-i', $source];
+
+        $probe = json_decode(Process::timeout(60)->run(['ffprobe', '-v', 'error', ...$input, '-show_entries', 'format=duration:stream=codec_type:stream_disposition=attached_pic', '-of', 'json'])->throw()->output(), true);
+        $seconds = data_get($probe, 'format.duration');
+        $duration = is_numeric($seconds) ? (float) $seconds : null;
+        // An album cover is a video stream too, and an MP4 may hold only sound: those are audio.
+        $streams = data_get($probe, 'streams');
+        $hasPicture = is_array($streams) && array_any($streams, fn (mixed $stream): bool => data_get($stream, 'codec_type') === 'video' && data_get($stream, 'disposition.attached_pic') === 0);
+
+        if ($kind === 'video' && $hasPicture) {
+            $this->saveFrame($storage, $file, $input, $duration);
+
+            return ['video', $duration, null];
+        }
+
+        return ['audio', $duration, $duration > 0 ? $this->waveform($input, $duration) : null];
+    }
+
+    /**
+     * One frame from a tenth of the way in, past most fades from black, drawn at its display shape.
+     * shortcut: HDR video isn't tone-mapped, so an iPhone HDR frame looks a little flat; add zscale tone mapping if people notice.
+     *
+     * @param  list<string>  $input
+     */
+    private function saveFrame(TransferStorage $storage, TransferFile $file, array $input, ?float $duration): void
+    {
+        $frame = tmpfile();
+        $path = $frame === false ? null : (stream_get_meta_data($frame)['uri'] ?? null);
+        throw_unless(is_resource($frame) && is_string($path), TransferStorageException::class, 'Not enough temporary storage to render a preview.');
+
+        try {
+            Process::timeout(120)->run([
+                'ffmpeg', '-v', 'error', '-y', '-ss', (string) round(($duration ?? 0) / 10, 3), ...$input, '-frames:v', '1',
+                '-vf', "scale=iw*sar:ih,setsar=1,scale=w='min(2048,iw)':h='min(2048,ih)':force_original_aspect_ratio=decrease",
+                '-f', 'image2', '-c:v', 'png', $path,
+            ])->throw();
+
+            $image = new Imagick;
+            $image->readImage('png:'.$path);
+            $this->saveCopies($storage, $file, $image);
+        } finally {
+            fclose($frame);
+        }
+    }
+
+    /**
+     * ffmpeg decodes the whole recording once, mixed to mono at a low rate, and reports the loudness of each of the slices.
+     *
+     * @param  list<string>  $input
+     * @return list<float>
+     */
+    private function waveform(array $input, float $duration): array
+    {
+        $slice = max(1, (int) ceil($duration * 8000 / self::WAVEFORM_LEVELS));
+        $output = Process::timeout(300)->run([
+            'ffmpeg', '-v', 'error', ...$input, '-vn', '-sn', '-dn', '-af',
+            "aformat=sample_fmts=flt:channel_layouts=mono:sample_rates=8000,asetnsamples=n={$slice}:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-",
+            '-f', 'null', '-',
+        ])->throw()->output();
+
+        preg_match_all('/RMS_level=(\S+)/', $output, $matches);
+        // A square-root scale, as ffmpeg's own waveform pictures offer, so quiet speech still shows; silence reads as -inf.
+        $levels = array_map(fn (string $decibels): float => is_numeric($decibels) ? 10 ** ((float) $decibels / 40) : 0.0, $matches[1]);
+        $loudest = max([0.0, ...$levels]) ?: 1.0;
+
+        // The length is only an estimate for some files, such as an MP3 without a header, so a few slices more or fewer come out: each level keeps the loudest it covers.
+        $count = count($levels);
+        if ($count > 0 && $count !== self::WAVEFORM_LEVELS) {
+            $levels = array_map(function (int $level) use ($levels, $count): float {
+                $start = intdiv($level * $count, self::WAVEFORM_LEVELS);
+
+                return max([0.0, ...array_slice($levels, $start, max(1, intdiv(($level + 1) * $count, self::WAVEFORM_LEVELS) - $start))]);
+            }, range(0, self::WAVEFORM_LEVELS - 1));
+        }
+
+        return array_map(fn (float $level): float => round($level / $loudest, 2), $levels);
     }
 
     /**
