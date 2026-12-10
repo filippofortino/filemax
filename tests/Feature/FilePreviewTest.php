@@ -7,9 +7,11 @@ use App\Jobs\PurgeTransfer;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Services\TransferStorage;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -120,6 +122,17 @@ it('reads the length of audio and how loud it gets along the way, without making
     'MP3' => ['Intervista.mp3', ['-c:a', 'libmp3lame'], 'audio/mpeg'],
     'MP4 with only sound' => ['Intervista.mp4', ['-c:a', 'aac'], 'video/mp4'],
 ])->skip(withoutFfmpeg(...), 'ffmpeg reads video and audio; it is not installed here.');
+
+it('still plays video and audio from the original when ffmpeg can’t start', function (): void {
+    Process::fake(['*' => Process::result(errorOutput: 'ffprobe: error while loading shared libraries: libxml2.so.2', exitCode: 127)]);
+
+    $file = generatePreview(storedFile(Transfer::factory()->create(), 'Reel.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64)));
+
+    expect($file->preview_kind)->toBe('video')
+        ->and($file->preview_status)->toBe('ready')
+        ->and($file->duration)->toBeNull();
+    Process::assertRan(fn (PendingProcess $process): bool => is_array($process->command) && $process->command[0] === 'ffprobe');
+});
 
 it('never shows other files in the browser, whatever their name says', function (string $name, string $bytes): void {
     $transfer = Transfer::factory()->create();

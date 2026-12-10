@@ -105,9 +105,9 @@ final class GenerateFilePreview implements ShouldBeUnique, ShouldQueue
                 $details['page_count'] = $file->size <= self::MAX_RENDER_BYTES ? $this->render($storage, $file, $coder) : throw new ImagickException('Too large to render.');
             }
         } catch (ImagickException|ProcessFailedException|ProcessTimedOutException $exception) {
-            // What ffmpeg can't decode, a browser can't play either.
             report($exception);
-            $kind = null;
+            // What ffmpeg can't decode, a browser can't play either; but when ffmpeg itself can't start (missing, or a library it needs), the browser still plays the original.
+            $kind = $exception instanceof ProcessFailedException && in_array($exception->result->exitCode(), [126, 127], true) ? $kind : null;
         }
 
         $file->update(['mime_type' => $mimeType, 'preview_kind' => $kind, 'preview_status' => $kind === null ? 'none' : 'ready', ...$details]);
