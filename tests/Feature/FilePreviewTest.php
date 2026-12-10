@@ -206,11 +206,12 @@ it('streams video originals inline with their own type and frame, and PDFs witho
     $transfer = Transfer::factory()->create();
     $video = TransferFile::factory()->for($transfer)->create(['preview_kind' => 'video', 'preview_status' => 'ready', 'mime_type' => 'video/mp4']);
     Storage::disk('local')->put($video->path, 'mp4');
+    Storage::disk('local')->put($video->previewPath('preview'), 'webp');
     $pdf = TransferFile::factory()->for($transfer)->create(['preview_kind' => 'pdf', 'preview_status' => 'ready', 'mime_type' => 'application/pdf']);
     Storage::disk('local')->put($pdf->path, '%PDF-1.4');
 
     $video = $this->postJson(route('shared.files.preview', [$transfer->token, $video]))->assertOk();
-    expect($video->json('poster'))->toContain('/media/preview');
+    $this->get($video->json('poster'))->assertOk()->assertHeader('Content-Type', 'image/webp');
     $response = $this->get($video->json('url'))->assertOk()->assertHeader('Content-Type', 'video/mp4');
     expect($response->headers->get('Content-Security-Policy'))->toStartWith('sandbox');
 
@@ -291,6 +292,15 @@ it('queues new previews for video and audio sent before ffmpeg read them', funct
     expect($video->refresh()->preview_status)->toBeNull()
         ->and($matroska->refresh()->preview_status)->toBeNull()
         ->and($photo->refresh()->preview_status)->toBe('ready');
+});
+
+it('makes previews of files sent before previews existed once every migration has run', function (): void {
+    $file = storedFile(Transfer::factory()->create(), 'Stand_001.jpg', jpeg(800, 600));
+    $this->artisan('migrate:rollback', ['--step' => 10])->assertSuccessful();
+
+    $this->artisan('migrate')->assertSuccessful();
+
+    expect($file->refresh()->preview_kind)->toBe('image')->and($file->preview_status)->toBe('ready');
 });
 
 it('makes previews once each file finishes uploading', function (): void {
