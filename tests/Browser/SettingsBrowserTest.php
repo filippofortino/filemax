@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\AuditEvent;
 use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -293,4 +294,28 @@ it('tabs from the settings navigation straight to Upload photo, which announces 
         ->assertScript('document.activeElement.innerText', 'Upload photo')
         ->assertScript('document.getElementById(document.activeElement.getAttribute("aria-describedby"))?.innerText.startsWith("JPG or PNG")')
         ->assertNoJavascriptErrors();
+});
+
+it('switches Activity between what you did and what was done to your things, and back', function (): void {
+    $user = User::factory()->create();
+    AuditEvent::factory()->create(['causer_type' => $user->getMorphClass(), 'causer_id' => $user->id, 'actor_type' => 'user', 'description' => 'Sent Quarterly report', 'subject_label' => 'Quarterly report']);
+    AuditEvent::factory()->create(['owner_id' => $user->id, 'event' => 'transfer.downloaded', 'actor_type' => 'anonymous', 'via' => 'link', 'description' => 'Downloaded Brand guidelines', 'subject_label' => 'Brand guidelines']);
+    $this->actingAs($user);
+    $mine = '[data-slot="toggle-group-item"]:has-text("Done by you")';
+    $things = '[data-slot="toggle-group-item"]:has-text("On your things")';
+
+    visit('/account/settings/activity')
+        ->assertSee('Quarterly report')
+        ->assertDontSee('Brand guidelines')
+        ->click($things)
+        ->assertQueryStringHas('mode', 'things')
+        ->assertAttribute($things, 'aria-pressed', 'true')
+        ->assertSee('Brand guidelines')
+        ->assertDontSee('Quarterly report')
+        ->click($mine)
+        ->assertQueryStringMissing('mode')
+        ->assertAttribute($mine, 'aria-pressed', 'true')
+        ->assertSee('Quarterly report')
+        ->assertDontSee('Brand guidelines')
+        ->assertNoJavaScriptErrors();
 });

@@ -119,7 +119,11 @@ function query(filters: AuditFilters): Record<string, string> {
     );
 }
 
-function useFilterVisits(url: string, filters: AuditFilters) {
+function useFilterVisits(
+    url: string,
+    filters: AuditFilters,
+    meta: 'audit' | 'activity',
+) {
     const [search, setSearch] = useState(filters.q);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -132,6 +136,8 @@ function useFilterVisits(url: string, filters: AuditFilters) {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            // reset makes this a partial reload of events alone, so ask for the filters and counts too.
+            only: [meta],
             reset: ['events'],
         });
     }
@@ -160,6 +166,7 @@ export function OrganizationAuditLog({
     const { search, visit, onSearch } = useFilterVisits(
         organizationAudit.url(),
         filters,
+        'audit',
     );
     const [open, setOpen] = useState<AuditEvent | null>(null);
 
@@ -294,6 +301,7 @@ export function ActivityLog({
     const { search, visit, onSearch } = useFilterVisits(
         activitySettings.url(),
         filters,
+        'activity',
     );
     const [open, setOpen] = useState<AuditEvent | null>(null);
 
