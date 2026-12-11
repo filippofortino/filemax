@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\AuditEvent;
+use App\Models\Drop;
 use App\Models\Organization;
 use App\Models\PersonalAccessToken;
 use App\Models\Secret;
@@ -281,4 +282,50 @@ test('retention keeps a year, and forgets addresses and devices after 90 days', 
         ->and($old->refresh()->ip_address)->toBeNull()
         ->and($old->device)->toBeNull()
         ->and($recent->refresh()->ip_address)->toBe('93.41.208.17');
+});
+
+test('names are written as they are, even when they look like placeholders, and match the bold item', function (): void {
+    $user = User::factory()->create(['email' => 'ada@example.test']);
+    $organization = Organization::factory()->create(['name' => ':causer.email']);
+
+    expect(Audit::event('organization.joined')->on($organization)->by($user)->log()?->description)->toBe('Joined :causer.email');
+
+    foreach (['Quarterly  report', str_repeat('Long title ', 30)] as $label) {
+        $event = Audit::event('organization.renamed')->bySystem()->label($label)->log();
+        expect($event?->description)->toContain((string) $event?->subject_label);
+    }
+});
+
+test('a deadline that passed is still recorded when the transfer is extended or deleted before the next run', function (): void {
+    $owner = User::factory()->create();
+    $this->travelTo(now()->subDay(), fn (): ?AuditEvent => Audit::event('organization.renamed')->bySystem()->label('Start')->log());
+    $extended = Transfer::factory()->for($owner)->create(['title' => 'Extended', 'expires_at' => now()->subMinutes(10)]);
+    $deleted = Transfer::factory()->for($owner)->create(['title' => 'Deleted', 'expires_at' => now()->subMinutes(10)]);
+
+    $this->actingAs($owner)->postJson(route('transfers.extend', $extended), ['expected_expires_at' => $extended->expires_at?->toIso8601String()])->assertOk();
+    $deleted->revoke();
+    $this->artisan('filemax:record-expirations')->assertSuccessful();
+
+    expect(AuditEvent::query()->where('subject_id', $extended->id)->orderBy('id')->pluck('event')->all())->toBe(['transfer.expired', 'transfer.extended'])
+        ->and(AuditEvent::query()->where('subject_id', $deleted->id)->orderBy('id')->pluck('event')->all())->toBe(['transfer.expired', 'transfer.deleted']);
+});
+
+test('pausing or resuming a Drop link that is already so records nothing', function (): void {
+    $owner = User::factory()->create();
+    Drop::factory()->personal()->for($owner)->create();
+    $this->actingAs($owner);
+
+    $this->post(route('drops.link.pause'))->assertRedirect();
+    $this->post(route('drops.link.pause'))->assertRedirect();
+    $this->delete(route('drops.link.resume'))->assertRedirect();
+    $this->delete(route('drops.link.resume'))->assertRedirect();
+
+    expect(AuditEvent::query()->orderBy('id')->pluck('event')->all())->toBe(['droplink.paused', 'droplink.resumed']);
+});
+
+test('a custom period with a date that does not exist falls back to the last 30 days', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get(route('account.settings.activity', ['period' => 'custom', 'from' => '2026-99-01', 'to' => '2026-99-02']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page): Assert => $page->where('activity.filters.period', '30')->where('activity.filters.from', null));
 });

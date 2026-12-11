@@ -42,7 +42,8 @@ final class AuditLog
     public static function filters(Request $request): array
     {
         $string = fn (string $key, string $default = ''): string => is_string($value = $request->query($key)) ? Str::limit(mb_trim($value), 200, '') : $default;
-        $day = fn (string $key): ?string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $string($key)) === 1 ? $string($key) : null;
+        $day = fn (string $key): ?string => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $string($key), $date) === 1
+            && checkdate((int) $date[2], (int) $date[3], (int) $date[1]) ? $date[0] : null;
         $period = $string('period', '30');
         $from = $day('from');
         $to = $day('to');

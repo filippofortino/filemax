@@ -245,7 +245,7 @@ final class Transfer extends Model
         // A recipient who signs in as the member with their own address is one person, so one open covers both.
         $samePerson = $user !== null && $memberId !== null && $person['transfer_recipient_id'] !== null
             && $this->recipients()->whereKey($person['transfer_recipient_id'])->where('email', $user->email)->exists();
-        $opened = DB::transaction(function () use ($person, $samePerson): bool {
+        DB::transaction(function () use ($person, $samePerson, $request): void {
             // The row lock keeps two page loads at once from both recording the first open.
             self::query()->lockForUpdate()->findOrFail($this->id);
             $opened = $this->activities()->where('kind', 'opened')->where(fn (Builder $query): Builder => $samePerson
@@ -254,14 +254,9 @@ final class Transfer extends Model
 
             if (! $opened) {
                 $this->activities()->create([...$person, 'kind' => 'opened']);
+                $this->audit($request, 'transfer.opened');
             }
-
-            return $opened;
         });
-
-        if (! $opened) {
-            $this->audit($request, 'transfer.opened');
-        }
     }
 
     /**

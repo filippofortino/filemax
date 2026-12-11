@@ -51,8 +51,8 @@ final class OrganizationMemberController
             }
 
             $reason = 'Its owner was removed from the organization';
-            $drops = $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->get();
-            $drops->each(fn (Drop $drop) => $drop->close($reason));
+            $closed = $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->get()
+                ->filter(fn (Drop $drop): bool => $drop->close($reason))->count();
             // A locking read: under REPEATABLE READ a plain read could miss a link turned on while this waited for the user row.
             $link = $user->dropLink()->lockForUpdate()->first();
             $linkTurnedOff = $link?->organization_id === $organization->id;
@@ -64,7 +64,7 @@ final class OrganizationMemberController
                 ->where('status', 'uploading')->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
             Audit::event('member.removed')->on($user)->in($organization)->details(
-                $drops->isEmpty() ? null : Audit::count($drops->count(), 'Drop').' closed',
+                $closed === 0 ? null : Audit::count($closed, 'Drop').' closed',
                 $linkTurnedOff ? 'Drop link turned off' : null,
                 $tokens > 0 ? Audit::count($tokens, 'token').' revoked' : null,
                 $uploads > 0 ? Audit::count($uploads, 'upload').' stopped' : null,

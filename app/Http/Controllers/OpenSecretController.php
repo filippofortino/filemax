@@ -8,6 +8,7 @@ use App\Http\Requests\OpenSecretRequest;
 use App\Models\Secret;
 use App\Services\Audit;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -35,23 +36,26 @@ final class OpenSecretController
 
         $payload = $secret->payload;
         $now = now();
-        // One conditional increment spends the view atomically on every driver, so only one request can take the last view.
-        $spent = Secret::query()->whereKey($secret->id)
-            ->whereNull('revoked_at')
-            ->whereColumn('view_count', '<', 'max_views')
-            ->where('expires_at', '>', $now)
-            ->increment('view_count', 1, ['last_opened_at' => $now]);
-        abort_if($spent === 0 || $payload === null, 410);
-        $secret->refresh();
+        // One transaction, so a view is never spent without being recorded, or recorded without being spent.
+        DB::transaction(function () use ($secret, $payload, $now): void {
+            // One conditional increment spends the view atomically on every driver, so only one request can take the last view.
+            $spent = Secret::query()->whereKey($secret->id)
+                ->whereNull('revoked_at')
+                ->whereColumn('view_count', '<', 'max_views')
+                ->where('expires_at', '>', $now)
+                ->increment('view_count', 1, ['last_opened_at' => $now]);
+            abort_if($spent === 0 || $payload === null, 410);
+            $secret->refresh();
 
-        if ($secret->view_count >= $secret->max_views) {
-            $secret->update(['payload' => null]);
-        }
+            if ($secret->view_count >= $secret->max_views) {
+                $secret->update(['payload' => null]);
+            }
 
-        Audit::event('secret.opened')->on($secret)->via('secret')->details(
-            "View {$secret->view_count} of {$secret->max_views}",
-            $secret->view_count >= $secret->max_views ? 'Nothing is left to open' : null,
-        )->log();
+            Audit::event('secret.opened')->on($secret)->via('secret')->details(
+                "View {$secret->view_count} of {$secret->max_views}",
+                $secret->view_count >= $secret->max_views ? 'Nothing is left to open' : null,
+            )->log();
+        });
 
         return response()->json([
             'payload' => $payload,

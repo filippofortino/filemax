@@ -24,8 +24,8 @@ final class CreateApiToken
             // The shared lock makes a member removal in flight wait for this token and delete it, or finish first so this 404s.
             $organization = $user->organizations()->whereKey($organizationId)->sharedLock()->firstOrFail();
 
-            /** @var PersonalAccessToken */
-            return $user->tokens()->create([
+            /** @var PersonalAccessToken $token */
+            $token = $user->tokens()->create([
                 'name' => $name,
                 'organization_id' => $organization->id,
                 'token' => hash('sha256', $plainText),
@@ -33,12 +33,13 @@ final class CreateApiToken
                 'cli' => $cli,
                 'expires_at' => $expiresAt,
             ]);
-        });
+            Audit::event($cli ? 'token.cli_signed_in' : 'token.created')->on($token)->by($user)->via($cli ? 'cli' : 'web')->details(
+                $abilities === ['read'] ? 'Read only' : 'Read and write',
+                $expiresAt instanceof CarbonInterface ? 'Expires '.Audit::date($expiresAt) : 'Never expires',
+            )->log();
 
-        Audit::event($cli ? 'token.cli_signed_in' : 'token.created')->on($token)->by($user)->via($cli ? 'cli' : 'web')->details(
-            $abilities === ['read'] ? 'Read only' : 'Read and write',
-            $expiresAt instanceof CarbonInterface ? 'Expires '.Audit::date($expiresAt) : 'Never expires',
-        )->log();
+            return $token;
+        });
 
         return [$token, $plainText];
     }

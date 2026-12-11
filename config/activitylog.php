@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Actions\LogAuditEvent;
 use App\Models\AuditEvent;
 use Spatie\Activitylog\Actions\CleanActivityLogAction;
-use Spatie\Activitylog\Actions\LogActivityAction;
 
 return [
     'enabled' => env('ACTIVITYLOG_ENABLED', true),
@@ -27,7 +27,7 @@ return [
     ],
 
     'actions' => [
-        'log_activity' => LogActivityAction::class,
+        'log_activity' => LogAuditEvent::class,
         'clean_log' => CleanActivityLogAction::class,
     ],
 ];

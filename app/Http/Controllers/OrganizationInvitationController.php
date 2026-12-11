@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Notifications\OrganizationInvite;
 use App\Services\Audit;
+use App\Services\Expirations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -50,9 +51,10 @@ final class OrganizationInvitationController
     }
 
     /** Resends the email and restarts the invite's 7 days. */
-    public function update(Request $request, OrganizationInvitation $invitation): RedirectResponse
+    public function update(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
+        $expirations->catchUp($invitation);
         $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
         Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation));
         Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
@@ -62,9 +64,10 @@ final class OrganizationInvitationController
         return back();
     }
 
-    public function destroy(Request $request, OrganizationInvitation $invitation): RedirectResponse
+    public function destroy(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
+        $expirations->catchUp($invitation);
         $invitation->delete();
         Audit::event('invite.cancelled')->on($invitation)->log();
 

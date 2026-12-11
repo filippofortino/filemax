@@ -10,6 +10,7 @@ use App\Services\Audit;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 #[Description('Create an organization and make an existing user its first admin')]
@@ -26,11 +27,15 @@ final class MakeOrganizationCommand extends Command
             return self::FAILURE;
         }
 
-        $organization = Organization::query()->create(['name' => $this->argument('name')]);
-        $organization->users()->attach($user, ['role' => 'admin']);
-        Audit::event('organization.joined')->on($organization)->owner($user)->by($user)->via('system')
-            ->details('Added from the command line', 'as Admin')
-            ->log();
+        $organization = DB::transaction(function () use ($user): Organization {
+            $organization = Organization::query()->create(['name' => $this->argument('name')]);
+            $organization->users()->attach($user, ['role' => 'admin']);
+            Audit::event('organization.joined')->on($organization)->owner($user)->by($user)->via('system')
+                ->details('Added from the command line', 'as Admin')
+                ->log();
+
+            return $organization;
+        });
         $this->info("Created {$organization->name} with {$user->email} as admin.");
 
         return self::SUCCESS;

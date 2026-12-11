@@ -370,6 +370,8 @@ final class Audit
         };
         $person = $this->actorType !== 'system' && $inRequest;
         [$category, $sentence] = self::EVENTS[$this->event];
+        // Shortened and tidied once, so the sentence holds exactly the label the log shows in bold.
+        $this->subjectLabel = $this->subjectLabel === null ? null : Str::limit(Str::squish($this->subjectLabel), 250);
 
         $logger = activity($category)
             ->event($this->event)
@@ -381,7 +383,7 @@ final class Audit
             ->tap(function (AuditEvent $event) use ($token, $via, $person, $request): void {
                 $event->forceFill([
                     'organization_id' => $this->organizationId,
-                    'subject_label' => $this->subjectLabel === null ? null : Str::limit($this->subjectLabel, 250),
+                    'subject_label' => $this->subjectLabel,
                     'owner_id' => $this->ownerId,
                     'actor_type' => $this->actorType,
                     'actor_name' => $this->user->name ?? $this->actorName,
@@ -394,7 +396,8 @@ final class Audit
                     'device' => $person && ! $token instanceof PersonalAccessToken ? self::device($request->userAgent()) : null,
                 ]);
                 if ($this->at instanceof CarbonInterface) {
-                    $event->forceFill(['created_at' => $this->at, 'updated_at' => $this->at]);
+                    // The id carries the time too, so an event recorded late still sorts where it happened.
+                    $event->forceFill(['id' => (string) Str::uuid7($this->at), 'created_at' => $this->at, 'updated_at' => $this->at]);
                 }
             });
 
