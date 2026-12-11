@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\Transfer;
 use App\Models\TransferFile;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ final readonly class DownloadTransferFile
             $transfer->recordDownload($request->user());
             $file->increment('download_count');
             $transfer->recordActivity($request, 'downloaded', $file);
+            $transfer->audit($request, 'transfer.downloaded', $file->original_name, Audit::bytes($file->size));
 
             return $transfer;
         }, attempts: 5);

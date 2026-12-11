@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Jobs\PurgeTransfer;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Notifications\TransferDownloaded;
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\TransferFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
@@ -244,7 +245,7 @@ final class Transfer extends Model
         // A recipient who signs in as the member with their own address is one person, so one open covers both.
         $samePerson = $user !== null && $memberId !== null && $person['transfer_recipient_id'] !== null
             && $this->recipients()->whereKey($person['transfer_recipient_id'])->where('email', $user->email)->exists();
-        DB::transaction(function () use ($person, $samePerson): void {
+        DB::transaction(function () use ($person, $samePerson, $request): void {
             // The row lock keeps two page loads at once from both recording the first open.
             self::query()->lockForUpdate()->findOrFail($this->id);
             $opened = $this->activities()->where('kind', 'opened')->where(fn (Builder $query): Builder => $samePerson
@@ -253,8 +254,31 @@ final class Transfer extends Model
 
             if (! $opened) {
                 $this->activities()->create([...$person, 'kind' => 'opened']);
+                $this->audit($request, 'transfer.opened');
             }
         });
+    }
+
+    /**
+     * Records a visit in the audit log as the signed-in person, the emailed recipient whose link this session came from,
+     * or someone with the link. The owner's own visits aren't recorded.
+     */
+    public function audit(Request $request, string $event, ?string ...$details): void
+    {
+        $user = $request->user();
+        if ($user?->id === $this->user_id) {
+            return;
+        }
+
+        $audit = Audit::event($event)->on($this)->details(...$details);
+        $recipientId = $user === null && $request->hasSession() ? $request->session()->get('transfer_recipients.'.$this->id) : null;
+        $recipient = is_string($recipientId) ? $this->recipients()->find($recipientId) : null;
+        match (true) {
+            $user instanceof User => $audit,
+            $recipient instanceof TransferRecipient => $audit->byGuest($recipient->email)->via('email'),
+            default => $audit->byAnonymous()->via('link'),
+        };
+        $audit->log();
     }
 
     /** @return HasMany<TransferFile, $this> */
@@ -270,6 +294,10 @@ final class Transfer extends Model
             $transfer = self::query()->lockForUpdate()->findOrFail($this->id);
             if ($transfer->revoked_at === null) {
                 $transfer->update(['revoked_at' => now()]);
+                // A draft cancelled while uploading was never sent, so it isn't worth a line.
+                if ($transfer->status === 'ready') {
+                    Audit::event($transfer->drop_id === null ? 'transfer.deleted' : 'drop.upload_deleted')->on($transfer)->log();
+                }
             }
         });
         dispatch(new PurgeTransfer($this->id));

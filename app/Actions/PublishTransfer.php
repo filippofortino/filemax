@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\Transfer;
 use App\Models\TransferFile;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +37,15 @@ final readonly class PublishTransfer
                 }
 
                 $transfer->update(['status' => 'ready', 'expires_at' => now()->addDays($transfer->expires_in_days)]);
+                Audit::event('transfer.sent')->on($transfer)->details(
+                    Audit::count($transfer->files->count(), 'file').', '.Audit::bytes($transfer->files->sum(fn (TransferFile $file): int => $file->size)),
+                    match (true) {
+                        $transfer->visibility === 'members' => 'Members only',
+                        $transfer->password_hash !== null => 'Anyone with the link and password',
+                        default => 'Anyone with the link',
+                    },
+                    'Expires '.Audit::date($transfer->expires_at),
+                )->log();
             }
 
             return $transfer->load(['files', 'organization']);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -103,7 +104,12 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function joinOrganizationsByDomain(): void
     {
         $organizations = OrganizationDomain::query()->where('domain', OrganizationDomain::of($this->email))->pluck('organization_id');
-        $this->organizations()->syncWithoutDetaching($organizations->all());
+        $joined = $this->organizations()->syncWithoutDetaching($organizations->all())['attached'];
+        foreach (Organization::query()->whereKey($joined)->get() as $organization) {
+            Audit::event('organization.joined')->on($organization)->owner($this)->by($this)
+                ->details('Verified an email on the allowed domain '.OrganizationDomain::of($this->email))
+                ->log();
+        }
     }
 
     /** @return HasMany<Secret, $this> */

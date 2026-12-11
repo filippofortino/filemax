@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\DropFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -111,10 +113,22 @@ final class Drop extends Model
         return $this->hasMany(Transfer::class);
     }
 
-    /** Stops accepting uploads now. A Drop past its deadline stays "reached its deadline" rather than "closed by you". */
-    public function close(): void
+    /**
+     * Stops accepting uploads now, and says whether it did. A Drop past its deadline stays "reached its deadline" rather
+     * than "closed by you".
+     */
+    public function close(?string $reason = null): bool
     {
-        self::query()->whereKey($this->id)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
+        return DB::transaction(function () use ($reason): bool {
+            $closed = self::query()->whereKey($this->id)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
+            if ($closed > 0) {
+                Audit::event('drop.closed')->on($this)
+                    ->details($reason, Audit::count($this->submissions()->where('status', 'ready')->count(), 'upload').' received')
+                    ->log();
+            }
+
+            return $closed > 0;
+        });
     }
 
     /** @return HasMany<DropBlockedSender, $this> */

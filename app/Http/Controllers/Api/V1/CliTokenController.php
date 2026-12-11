@@ -49,7 +49,7 @@ final class CliTokenController
         // All or nothing: the code is spent, so a token whose plain text never reaches the CLI must not stay behind.
         $tokens = DB::transaction(fn (): Collection => $organizations->map(function (Organization $organization) use ($user, $authorization, $createApiToken): ?array {
             try {
-                [$token, $plainText] = $createApiToken->handle($user, $organization->id, $authorization->name, $authorization->abilities, $authorization->token_expires_at);
+                [$token, $plainText] = $createApiToken->handle($user, $organization->id, $authorization->name, $authorization->abilities, $authorization->token_expires_at, cli: true);
             } catch (ModelNotFoundException) {
                 return null; // Left the organization a moment ago.
             }

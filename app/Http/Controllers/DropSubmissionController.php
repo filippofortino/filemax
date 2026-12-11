@@ -12,6 +12,7 @@ use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Notifications\DropLinkLimitReached;
 use App\Notifications\DropReceived;
+use App\Services\Audit;
 use App\Services\Network;
 use App\Services\TransferStorage;
 use Carbon\CarbonInterface;
@@ -54,6 +55,10 @@ final class DropSubmissionController
             // The day this submission counts for, kept for the owner email: midnight may pass before it goes out.
             $capDay = $transfer->created_at->copy()->setTimezone(Config::string('filemax.timezone'))->startOfDay()->utc();
             $limitReached = $drop->personal && $drop->daily_limit !== null && $drop->submissionsToday() === $drop->daily_limit;
+            if ($limitReached) {
+                Audit::event('droplink.limit_reached')->on($drop)->bySystem()
+                    ->details('Up to '.Audit::count((int) $drop->daily_limit, 'upload').' a day', 'New uploads wait until midnight')->log();
+            }
             foreach ($data['files'] as $position => $file) {
                 $transfer->files()->create([
                     'original_name' => $file['name'],
@@ -114,10 +119,15 @@ final class DropSubmissionController
                 }
 
                 $transfer->update(['status' => 'ready', 'received_at' => now(), 'expires_at' => now()->addDays($transfer->expires_in_days)]);
+                $drop = $transfer->drop ?? abort(404);
+                // Filed where the upload is kept, even if the Drop link has moved to another organization since it started.
+                Audit::event('drop.received')->on($drop)->in($transfer->organization_id)->byGuest($transfer->sender_email, $transfer->sender_name)->via('drop')
+                    ->with(['files' => Audit::count($transfer->files->count(), 'file'), 'target' => $drop->personal ? 'the Drop link' : 'the Drop'])
+                    ->details(Audit::bytes($transfer->files->sum(fn (TransferFile $file): int => $file->size)), 'Kept until '.Audit::date($transfer->expires_at))->log();
 
                 $owner = $transfer->user;
                 // A Drop link in daily mode sends its owner a summary instead.
-                $perUpload = $transfer->drop?->personal !== true || $transfer->drop->notify_each_upload;
+                $perUpload = ! $drop->personal || $drop->notify_each_upload;
                 if ($perUpload && $owner->settings->notify_drop_received) {
                     // Ten emails an hour per Drop; beyond that submissions still arrive, just quietly.
                     RateLimiter::attempt('drop-mail:'.$transfer->drop_id, 10, fn () => $owner->notify(new DropReceived($transfer)), 3600);

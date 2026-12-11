@@ -8,6 +8,7 @@ use App\Actions\BlockDropSender;
 use App\Models\DropBlockedSender;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +32,7 @@ final class DropBlockedSenderController
         abort_unless($user instanceof User && $blockedSender->drop->user_id === $user->id, 404);
 
         $blockedSender->delete();
+        Audit::event('drop.sender_unblocked')->on($blockedSender)->in($blockedSender->drop->organization_id)->owner($user)->log();
 
         Inertia::flash('toast', ['title' => 'Sender unblocked', 'description' => "{$blockedSender->email} can send through your Drop link again."]);
 

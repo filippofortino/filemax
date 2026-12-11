@@ -58,7 +58,7 @@ it('gives Drop links a closing time when the migration is rolled back', function
     $live = Drop::factory()->personal()->create();
     $off = Drop::factory()->personal()->create(['handle' => null, 'closed_at' => now()->subDay()]);
 
-    $this->artisan('migrate:rollback', ['--step' => 4])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => 6])->assertSuccessful();
 
     expect(DB::table('drops')->where('id', $live->id)->value('closes_at'))->toBe(now()->toDateTimeString())
         ->and(DB::table('drops')->where('id', $off->id)->value('closes_at'))->toBe(now()->subDay()->toDateTimeString())

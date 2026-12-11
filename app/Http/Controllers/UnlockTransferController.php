@@ -23,7 +23,8 @@ final class UnlockTransferController
         }
 
         if (! Hash::check($request->string('password')->toString(), $transfer->password_hash ?? abort(403))) {
-            RateLimiter::hit($key, 60);
+            $attempt = RateLimiter::hit($key, 60);
+            $transfer->audit($request, 'transfer.wrong_password', "Try {$attempt} of 5 this minute");
 
             throw ValidationException::withMessages(['password' => 'That password isn’t right. Check it and try again.'])
                 ->redirectTo(route('shared.show', $transfer->token));

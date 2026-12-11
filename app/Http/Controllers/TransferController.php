@@ -12,6 +12,7 @@ use App\Http\Resources\TransferResource;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Models\TransferRecipient;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,6 +114,8 @@ final class TransferController
             Gate::authorize('update', $transfer);
             abort_unless($transfer->visibility === 'members' && $transfer->revoked_at === null, 422);
             $transfer->update(['visibility' => 'public']);
+            Audit::event('transfer.visibility_changed')->on($transfer)->with(['visibility' => 'public'])
+                ->changes(['Who can open it' => ['Members only', 'Anyone with the link']])->log();
         });
 
         if ($request->expectsJson()) {
