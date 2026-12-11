@@ -31,9 +31,9 @@ final class TransferStorage
     }
 
     /**
-     * What a page needs to draw a file's tile. Video and audio tiles load the original: the browser reads a frame and the duration from it.
+     * What a page needs to draw a file's tile: never the original, so a page of videos loads only small pictures.
      *
-     * @return array{kind: ?string, pending: bool, page_count: ?int, thumbnail_url: ?string}
+     * @return array{kind: ?string, pending: bool, page_count: ?int, duration: ?float, waveform: ?list<float>, thumbnail_url: ?string}
      */
     public function previewProps(TransferFile $file): array
     {
@@ -44,11 +44,9 @@ final class TransferStorage
             'kind' => $kind,
             'pending' => $file->status === 'ready' && $file->preview_status === null,
             'page_count' => $file->page_count,
-            'thumbnail_url' => match ($kind) {
-                'image', 'pdf' => $this->previewUrl($file, 'thumbnail', $expires),
-                'video', 'audio' => $this->previewUrl($file, 'original', $expires),
-                default => null,
-            },
+            'duration' => $file->duration,
+            'waveform' => $file->waveform,
+            'thumbnail_url' => in_array($kind, ['image', 'pdf', 'video'], true) ? $this->previewUrl($file, 'thumbnail', $expires) : null,
         ];
     }
 

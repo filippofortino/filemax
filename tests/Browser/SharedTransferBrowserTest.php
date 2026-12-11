@@ -228,6 +228,32 @@ it('shows photos as thumbnails and opens each one in the viewer, counting previe
         ->and($transfer->refresh()->download_count)->toBe(0);
 });
 
+it('shows a frame and the length of a video, and plays audio over its waveform', function (): void {
+    Storage::fake('local');
+    config(['filemax.disk' => 'local']);
+    $transfer = Transfer::factory()->create();
+    $sources = [
+        'Reel.mp4' => ['-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10:duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p'],
+        'Intervista.mp3' => ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:a', 'libmp3lame'],
+    ];
+
+    foreach (array_keys($sources) as $position => $name) {
+        $bytes = media($name, $sources[$name]);
+        $file = TransferFile::factory()->for($transfer)->create(['original_name' => $name, 'position' => $position, 'size' => mb_strlen($bytes, '8bit'), 'mime_type' => 'application/octet-stream']);
+        Storage::disk('local')->put($file->path, $bytes);
+        dispatch_sync(new GenerateFilePreview($file->id));
+    }
+
+    visit(route('shared.show', $transfer->token))
+        ->assertPresent('img[src*="/media/thumbnail"]')
+        ->assertSee('0:02')
+        ->assertSee('0:03')
+        ->click('[aria-label="Preview Intervista.mp3"]')
+        ->assertPresent('[aria-label="Seek"]')
+        ->assertSee('/ 0:03')
+        ->assertNoJavascriptErrors();
+})->skip(withoutFfmpeg(...), 'ffmpeg reads video and audio; it is not installed here.');
+
 it('opens folders among the thumbnails, expands them in the list and zips one folder', function (): void {
     Storage::fake('local');
     config(['filemax.disk' => 'local']);

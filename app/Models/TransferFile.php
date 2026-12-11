@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $preview_kind image, pdf, video or audio; null when the file has no preview
  * @property ?string $preview_status null while the preview job hasn't run, then ready or none
  * @property ?int $page_count
+ * @property ?float $duration seconds of video or audio, when the preview job could read it
+ * @property ?list<float> $waveform audio levels from 0 to 1 (the loudest is 1), for the page to draw as bars
  * @property int $preview_count
  * @property-read Transfer $transfer
  */
@@ -97,6 +99,6 @@ final class TransferFile extends Model
     /** @return array<string, string> */
     public function casts(): array
     {
-        return ['size' => 'integer', 'position' => 'integer', 'download_count' => 'integer', 'part_size' => 'integer', 'page_count' => 'integer', 'preview_count' => 'integer'];
+        return ['size' => 'integer', 'position' => 'integer', 'download_count' => 'integer', 'part_size' => 'integer', 'page_count' => 'integer', 'preview_count' => 'integer', 'duration' => 'float', 'waveform' => 'array'];
     }
 }

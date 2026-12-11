@@ -5,6 +5,7 @@ import {
     File01Icon,
     Folder01Icon,
     MusicNote01Icon,
+    PauseIcon,
     PlayIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -47,7 +48,11 @@ export type FilePreview = {
     kind: 'image' | 'pdf' | 'video' | 'audio' | null;
     pending: boolean;
     page_count: number | null;
-    /** Image and PDF: the small copy. Video and audio: the original, read for a frame and the duration. */
+    /** Seconds of video or audio. */
+    duration: number | null;
+    /** Audio levels from 0 to 1, drawn as bars. */
+    waveform: number[] | null;
+    /** The small copy of an image, a PDF's first page or a video's frame. */
     thumbnail_url: string | null;
 };
 
@@ -74,23 +79,73 @@ function extension(name: string) {
     return (ext ?? '').toUpperCase();
 }
 
-function duration(seconds: number) {
-    if (!Number.isFinite(seconds)) return null;
+function duration(seconds: number | null) {
+    if (seconds === null || !Number.isFinite(seconds)) return null;
     const total = Math.round(seconds);
     const hours = Math.floor(total / 3600);
     const rest = `${Math.floor((total % 3600) / 60)}:${String(total % 60).padStart(2, '0')}`;
     return hours ? `${hours}:${rest.padStart(5, '0')}` : rest;
 }
 
-function Pill({ children }: { children: string }) {
+function Pill({ children }: { children: ReactNode }) {
     return (
-        <span className="absolute bottom-2 left-2 rounded-full bg-slate-900/80 px-2 text-xs leading-5 font-semibold text-white">
+        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2 text-xs leading-5 font-semibold text-white">
             {children}
         </span>
     );
 }
 
-/** What fills a tile: the copy, a frame the browser grabs from the video, or an icon. */
+/** Audio levels as bars, `count` of them at most; with `played` (0 to 1), the part already heard is brighter. */
+function Waveform({
+    levels,
+    count,
+    played,
+    className,
+}: {
+    levels: number[];
+    count: number;
+    played?: number;
+    className?: string;
+}) {
+    // Each bar keeps the loudest level it stands for; without levels, a flat line still shows progress.
+    const size = levels.length / count;
+    const bars =
+        levels.length > count
+            ? Array.from({ length: count }, (_, bar) =>
+                  Math.max(
+                      ...levels.slice(
+                          Math.floor(bar * size),
+                          Math.floor((bar + 1) * size),
+                      ),
+                  ),
+              )
+            : levels.length
+              ? levels
+              : Array<number>(count).fill(0);
+    return (
+        <span
+            className={cn('flex items-center gap-0.5', className)}
+            aria-hidden="true"
+        >
+            {bars.map((level, bar) => (
+                <span
+                    key={bar}
+                    className={cn(
+                        'min-w-0 flex-1 rounded-full',
+                        played === undefined
+                            ? 'bg-primary'
+                            : (bar + 0.5) / bars.length <= played
+                              ? 'bg-slate-50'
+                              : 'bg-slate-50/30',
+                    )}
+                    style={{ height: `${Math.max(level * 100, 6)}%` }}
+                />
+            ))}
+        </span>
+    );
+}
+
+/** What fills a tile: the small copy, an audio waveform, or an icon. */
 function ThumbnailContent({
     file,
     url,
@@ -100,10 +155,10 @@ function ThumbnailContent({
     url: string | null;
     small?: boolean;
 }) {
-    const [length, setLength] = useState<string | null>(null);
     const [broken, setBroken] = useState(false);
     const [loaded, setLoaded] = useState(false);
-    const { kind, pending, page_count } = file.preview;
+    const { kind, pending, page_count, waveform } = file.preview;
+    const length = duration(file.preview.duration);
     // A cached image can finish before hydration attaches onLoad, so check on mount too.
     const markLoadedIfReady = (element: HTMLImageElement | null) => {
         if (element?.complete && element.naturalWidth > 0) setLoaded(true);
@@ -121,7 +176,11 @@ function ThumbnailContent({
         );
     }
 
-    if ((kind === 'image' || kind === 'pdf') && url && !broken) {
+    if (
+        (kind === 'image' || kind === 'pdf' || kind === 'video') &&
+        url &&
+        !broken
+    ) {
         return (
             <>
                 {skeleton}
@@ -142,44 +201,23 @@ function ThumbnailContent({
                 {!small && kind === 'pdf' && page_count && (
                     <Pill>{`PDF · ${page_count} ${page_count === 1 ? 'page' : 'pages'}`}</Pill>
                 )}
-            </>
-        );
-    }
-
-    if (kind === 'video' && url && !broken) {
-        return (
-            <>
-                {skeleton}
-                <video
-                    src={`${url}#t=0.5`}
-                    preload="metadata"
-                    muted
-                    playsInline
-                    aria-hidden="true"
-                    tabIndex={-1}
-                    onLoadedMetadata={(event) => {
-                        setLength(duration(event.currentTarget.duration));
-                        // Safari stops at metadata with preload="metadata", so loadeddata may never come.
-                        setLoaded(true);
-                    }}
-                    onError={() => setBroken(true)}
-                    className="pointer-events-none size-full bg-slate-800 object-cover"
-                />
-                <span className="absolute inset-0 flex items-center justify-center">
-                    <span
-                        className={cn(
-                            'inline-flex items-center justify-center rounded-full bg-white/90 text-slate-900',
-                            small ? 'size-5' : 'size-11',
-                        )}
-                    >
-                        <HugeiconsIcon
-                            icon={PlayIcon}
-                            size={small ? 10 : 18}
-                            aria-hidden="true"
-                        />
+                {kind === 'video' && (
+                    <span className="absolute inset-0 flex items-center justify-center">
+                        <span
+                            className={cn(
+                                'inline-flex items-center justify-center rounded-full bg-white/90 text-slate-900',
+                                small ? 'size-5' : 'size-11',
+                            )}
+                        >
+                            <HugeiconsIcon
+                                icon={PlayIcon}
+                                size={small ? 10 : 18}
+                                aria-hidden="true"
+                            />
+                        </span>
                     </span>
-                </span>
-                {!small && length && <Pill>{length}</Pill>}
+                )}
+                {!small && kind === 'video' && length && <Pill>{length}</Pill>}
             </>
         );
     }
@@ -187,22 +225,35 @@ function ThumbnailContent({
     if (kind === 'audio') {
         return (
             <span className="flex size-full items-center justify-center bg-blue-50 text-primary">
-                <HugeiconsIcon
-                    icon={MusicNote01Icon}
-                    size={small ? 16 : 36}
-                    aria-hidden="true"
-                />
-                {!small && url && (
-                    <audio
-                        src={url}
-                        preload="metadata"
+                {waveform?.length ? (
+                    <Waveform
+                        levels={waveform}
+                        count={small ? 10 : 32}
+                        className={cn(
+                            'absolute',
+                            small
+                                ? 'inset-x-1.5 inset-y-2'
+                                : 'inset-x-4 top-[18%] bottom-[30%]',
+                        )}
+                    />
+                ) : (
+                    <HugeiconsIcon
+                        icon={MusicNote01Icon}
+                        size={small ? 16 : 36}
                         aria-hidden="true"
-                        onLoadedMetadata={(event) =>
-                            setLength(duration(event.currentTarget.duration))
-                        }
                     />
                 )}
-                {!small && length && <Pill>{length}</Pill>}
+                {!small && length && (
+                    <Pill>
+                        <HugeiconsIcon
+                            icon={MusicNote01Icon}
+                            size={12}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                        />
+                        {length}
+                    </Pill>
+                )}
             </span>
         );
     }
@@ -372,8 +423,91 @@ function ViewerMessage({
     );
 }
 
+/** Plays audio over its waveform: the part already heard brightens, and clicking, dragging or the arrow keys move through it. */
+function AudioPlayer({
+    url,
+    file,
+    onError,
+}: {
+    url: string;
+    file: PreviewFile;
+    onError: () => void;
+}) {
+    const audio = useRef<HTMLAudioElement>(null);
+    const [time, setTime] = useState(0);
+    const [total, setTotal] = useState(file.preview.duration ?? 0);
+    const [playing, setPlaying] = useState(false);
+    const length = duration(total) ?? '0:00';
+
+    return (
+        <div className="mx-4 flex w-full max-w-2xl flex-col gap-5 rounded-xl bg-white/5 p-6 md:p-8">
+            <audio
+                ref={audio}
+                src={url}
+                autoPlay
+                onLoadedMetadata={(event) =>
+                    Number.isFinite(event.currentTarget.duration) &&
+                    setTotal(event.currentTarget.duration)
+                }
+                onTimeUpdate={(event) =>
+                    setTime(event.currentTarget.currentTime)
+                }
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onError={onError}
+            />
+            <div className="relative h-24 rounded-sm has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-4 has-[input:focus-visible]:outline-white md:h-32">
+                <Waveform
+                    levels={file.preview.waveform ?? []}
+                    count={80}
+                    played={total ? time / total : 0}
+                    className="size-full"
+                />
+                <input
+                    type="range"
+                    min={0}
+                    max={total || 1}
+                    step="any"
+                    value={time}
+                    onChange={(event) => {
+                        if (audio.current)
+                            audio.current.currentTime = Number(
+                                event.target.value,
+                            );
+                    }}
+                    aria-label="Seek"
+                    aria-valuetext={`${duration(time) ?? '0:00'} of ${length}`}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                />
+            </div>
+            <div className="flex items-center gap-3">
+                <Button
+                    size="icon"
+                    className="size-11 rounded-full bg-slate-50 text-slate-900 hover:bg-white"
+                    onClick={() =>
+                        audio.current?.paused
+                            ? void audio.current.play()
+                            : audio.current?.pause()
+                    }
+                    aria-label={playing ? 'Pause' : 'Play'}
+                >
+                    <HugeiconsIcon
+                        icon={playing ? PauseIcon : PlayIcon}
+                        size={18}
+                        aria-hidden="true"
+                    />
+                </Button>
+                <span className="text-sm text-slate-300 tabular-nums">
+                    {duration(time) ?? '0:00'} / {length}
+                </span>
+            </div>
+        </div>
+    );
+}
+
 function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
     const [url, setUrl] = useState<string | null>(null);
+    const [poster, setPoster] = useState<string | undefined>();
     const [error, setError] = useState('');
     const [unplayable, setUnplayable] = useState(false);
     const { kind, pending } = file.preview;
@@ -381,13 +515,16 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
     useEffect(() => {
         if (!kind || pending) return;
         const controller = new AbortController();
-        request<{ url: string }>(
+        request<{ url: string; poster?: string }>(
             previewRoute.url({ transfer: token, file: file.id }),
             'POST',
             undefined,
             controller.signal,
         )
-            .then((result) => setUrl(result.url))
+            .then((result) => {
+                setUrl(result.url);
+                setPoster(result.poster);
+            })
             .catch((caught: unknown) => {
                 if (!controller.signal.aborted)
                     setError(
@@ -416,10 +553,25 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
         );
     }
     if (unplayable) {
-        return (
+        const message = (
             <ViewerMessage title="Your browser can’t play this file">
                 Download it to open it on your device.
             </ViewerMessage>
+        );
+        // A video's frame still says what it is.
+        return poster ? (
+            <div className="relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                <img
+                    src={poster}
+                    alt=""
+                    className="max-h-full max-w-full object-contain opacity-30"
+                />
+                <div className="absolute inset-0 flex items-center justify-center">
+                    {message}
+                </div>
+            </div>
+        ) : (
+            message
         );
     }
     if (error) {
@@ -452,6 +604,7 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
         return (
             <video
                 src={url}
+                poster={poster}
                 controls
                 autoPlay
                 playsInline
@@ -461,22 +614,11 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
         );
     }
     return (
-        <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-xl bg-white/5 px-6 py-8">
-            <span className="inline-flex size-20 items-center justify-center rounded-full bg-primary/30 text-blue-200">
-                <HugeiconsIcon
-                    icon={MusicNote01Icon}
-                    size={36}
-                    aria-hidden="true"
-                />
-            </span>
-            <audio
-                src={url}
-                controls
-                autoPlay
-                onError={() => setUnplayable(true)}
-                className="w-full"
-            />
-        </div>
+        <AudioPlayer
+            url={url}
+            file={file}
+            onError={() => setUnplayable(true)}
+        />
     );
 }
 
@@ -498,7 +640,12 @@ export function PreviewViewer({
         onIndexChange((index + step + files.length) % files.length);
 
     function onKeyDown(event: KeyboardEvent) {
-        if (event.target instanceof HTMLMediaElement) return;
+        // Media controls and the audio seek bar use the arrows themselves.
+        if (
+            event.target instanceof HTMLMediaElement ||
+            event.target instanceof HTMLInputElement
+        )
+            return;
         if (event.key === 'ArrowLeft') move(-1);
         if (event.key === 'ArrowRight') move(1);
     }
