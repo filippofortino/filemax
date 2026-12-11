@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Jobs\GenerateFilePreview;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -32,11 +34,14 @@ return new class extends Migration
             ->whereNull('transfers.revoked_at')
             ->pluck('transfer_files.id');
 
-        foreach ($ids as $id) {
-            if (is_string($id)) {
-                dispatch(new GenerateFilePreview($id));
+        // Queued once every migration has run: the job also writes columns that later migrations add.
+        Event::listen(MigrationsEnded::class, function () use ($ids): void {
+            foreach ($ids as $id) {
+                if (is_string($id)) {
+                    dispatch(new GenerateFilePreview($id));
+                }
             }
-        }
+        });
     }
 
     public function down(): void

@@ -9,6 +9,7 @@ use Aws\MockHandler;
 use Aws\S3\S3Client;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -128,4 +129,26 @@ function dropFilesOnPage(): string
     };
 }
 JS;
+}
+
+/**
+ * Real video or audio, made by ffmpeg from its own test sources.
+ *
+ * @param  list<string>  $arguments
+ */
+function media(string $name, array $arguments): string
+{
+    $path = sys_get_temp_dir().'/'.Str::uuid().'-'.$name;
+    Process::run(['ffmpeg', '-v', 'error', '-y', ...$arguments, $path])->throw();
+
+    try {
+        return (string) file_get_contents($path);
+    } finally {
+        File::delete($path);
+    }
+}
+
+function withoutFfmpeg(): bool
+{
+    return ! is_executable((string) exec('command -v ffmpeg'));
 }

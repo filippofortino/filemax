@@ -7,8 +7,11 @@ use App\Jobs\PurgeTransfer;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Services\TransferStorage;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -80,17 +83,56 @@ it('converts CMYK images to sRGB for the browser', function (): void {
     expect($copy->getImageColorspace())->toBe(Imagick::COLORSPACE_SRGB);
 });
 
-it('plays video and audio from the original without making copies', function (string $name, string $bytes, string $kind, string $mimeType): void {
-    $file = generatePreview(storedFile(Transfer::factory()->create(), $name, $bytes));
+it('keeps a frame of a video at the shape it is shown, and reads its length', function (string $name, array $arguments, string $mimeType, array $size): void {
+    $file = generatePreview(storedFile(Transfer::factory()->create(), $name, media($name, ['-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10:duration=2', ...$arguments])));
 
-    expect($file->preview_kind)->toBe($kind)
+    expect($file->preview_kind)->toBe('video')
         ->and($file->preview_status)->toBe('ready')
         ->and($file->mime_type)->toBe($mimeType)
+        ->and($file->duration)->toEqualWithDelta(2, 0.1)
+        ->and($file->waveform)->toBeNull();
+
+    $copy = new Imagick;
+    $copy->readImageBlob(Storage::disk('local')->get($file->previewPath('preview')));
+    expect($copy->getImageFormat())->toBe('WEBP')
+        ->and([$copy->getImageWidth(), $copy->getImageHeight()])->toBe($size);
+    Storage::disk('local')->assertExists($file->previewPath('thumbnail'));
+})->with([
+    'MP4' => ['Reel.mp4', ['-c:v', 'libx264', '-pix_fmt', 'yuv420p'], 'video/mp4', [320, 240]],
+    'MKV' => ['Reel.mkv', ['-c:v', 'libx264', '-pix_fmt', 'yuv420p'], 'video/x-matroska', [320, 240]],
+    'AVI' => ['Reel.avi', ['-c:v', 'mpeg4'], 'video/x-msvideo', [320, 240]],
+    'anamorphic' => ['Reel.mov', ['-vf', 'setsar=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p'], 'video/quicktime', [640, 240]],
+])->skip(withoutFfmpeg(...), 'ffmpeg reads video and audio; it is not installed here.');
+
+it('reads the length of audio and how loud it gets along the way, without making copies', function (string $name, array $arguments, string $mimeType): void {
+    // A quiet first second, then loud.
+    $file = generatePreview(storedFile(Transfer::factory()->create(), $name, media($name, ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-af', "volume='if(lt(t,1),0.01,1)':eval=frame", ...$arguments])));
+
+    expect($file->preview_kind)->toBe('audio')
+        ->and($file->preview_status)->toBe('ready')
+        ->and($file->mime_type)->toBe($mimeType)
+        ->and($file->duration)->toEqualWithDelta(3, 0.1)
+        ->and($file->waveform)->toHaveCount(GenerateFilePreview::WAVEFORM_LEVELS)
+        ->and(max($file->waveform))->toEqual(1)
+        ->and($file->waveform[2])->toBeLessThan(0.2)
+        ->and($file->waveform[60])->toBeGreaterThan(0.9)
         ->and(Storage::disk('local')->allFiles($file->previewDirectory()))->toBe([]);
 })->with([
-    'video' => ['Reel.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64), 'video', 'video/mp4'],
-    'audio' => ['Intervista.wav', 'RIFF'.pack('V', 36).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 8000, 8000, 1, 8).'data'.pack('V', 0), 'audio', 'audio/x-wav'],
-]);
+    'WAV' => ['Intervista.wav', [], 'audio/x-wav'],
+    'MP3' => ['Intervista.mp3', ['-c:a', 'libmp3lame'], 'audio/mpeg'],
+    'MP4 with only sound' => ['Intervista.mp4', ['-c:a', 'aac'], 'video/mp4'],
+])->skip(withoutFfmpeg(...), 'ffmpeg reads video and audio; it is not installed here.');
+
+it('still plays video and audio from the original when ffmpeg can’t start', function (): void {
+    Process::fake(['*' => Process::result(errorOutput: 'ffprobe: error while loading shared libraries: libxml2.so.2', exitCode: 127)]);
+
+    $file = generatePreview(storedFile(Transfer::factory()->create(), 'Reel.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64)));
+
+    expect($file->preview_kind)->toBe('video')
+        ->and($file->preview_status)->toBe('ready')
+        ->and($file->duration)->toBeNull();
+    Process::assertRan(fn (PendingProcess $process): bool => is_array($process->command) && $process->command[0] === 'ffprobe');
+});
 
 it('never shows other files in the browser, whatever their name says', function (string $name, string $bytes): void {
     $transfer = Transfer::factory()->create();
@@ -104,6 +146,7 @@ it('never shows other files in the browser, whatever their name says', function 
     'html' => ['photo.jpg', '<html><body><script>alert(1)</script></body></html>'],
     'svg' => ['logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
     'broken image' => ['Stand_002.jpg', "\xFF\xD8\xFF\xE0".str_repeat('x', 200)],
+    'broken video' => ['Reel.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64)],
     'RAW without a JPEG inside' => ['DSC_0001.NEF', "II*\x00".str_repeat('x', 200)],
 ]);
 
@@ -159,14 +202,17 @@ it('counts opening a preview apart from downloads and emails nobody', function (
     Notification::assertNothingSent();
 });
 
-it('streams video originals inline with their own type, and PDFs without a sandbox', function (): void {
+it('streams video originals inline with their own type and frame, and PDFs without a sandbox', function (): void {
     $transfer = Transfer::factory()->create();
-    $video = generatePreview(storedFile($transfer, 'Reel.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64)));
+    $video = TransferFile::factory()->for($transfer)->create(['preview_kind' => 'video', 'preview_status' => 'ready', 'mime_type' => 'video/mp4']);
+    Storage::disk('local')->put($video->path, 'mp4');
+    Storage::disk('local')->put($video->previewPath('preview'), 'webp');
     $pdf = TransferFile::factory()->for($transfer)->create(['preview_kind' => 'pdf', 'preview_status' => 'ready', 'mime_type' => 'application/pdf']);
     Storage::disk('local')->put($pdf->path, '%PDF-1.4');
 
-    $videoUrl = $this->postJson(route('shared.files.preview', [$transfer->token, $video]))->assertOk()->json('url');
-    $response = $this->get($videoUrl)->assertOk()->assertHeader('Content-Type', 'video/mp4');
+    $video = $this->postJson(route('shared.files.preview', [$transfer->token, $video]))->assertOk();
+    $this->get($video->json('poster'))->assertOk()->assertHeader('Content-Type', 'image/webp');
+    $response = $this->get($video->json('url'))->assertOk()->assertHeader('Content-Type', 'video/mp4');
     expect($response->headers->get('Content-Security-Policy'))->toStartWith('sandbox');
 
     $pdfUrl = $this->postJson(route('shared.files.preview', [$transfer->token, $pdf]))->assertOk()->json('url');
@@ -213,6 +259,48 @@ it('gives the share page each file’s preview and the owner its counts', functi
         ->where('transfer.preview_count', 1)
         ->where('transfer.files.0.preview_count', 1)
         ->where('previews.'.$photo->id.'.kind', 'image'));
+});
+
+it('gives the share page the length of video and audio, a video’s frame and the levels audio draws', function (): void {
+    $transfer = Transfer::factory()->create();
+    TransferFile::factory()->for($transfer)->create(['position' => 0, 'mime_type' => 'video/mp4', 'preview_kind' => 'video', 'preview_status' => 'ready', 'duration' => 12.5]);
+    TransferFile::factory()->for($transfer)->create(['position' => 1, 'mime_type' => 'audio/mpeg', 'preview_kind' => 'audio', 'preview_status' => 'ready', 'duration' => 30, 'waveform' => [0.5, 1]]);
+
+    $this->get(route('shared.show', $transfer->token))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+        ->where('transfer.files.0.preview.kind', 'video')
+        ->where('transfer.files.0.preview.duration', 12.5)
+        ->where('transfer.files.0.preview.waveform', null)
+        ->where('transfer.files.0.preview.thumbnail_url', fn (string $url): bool => str_contains($url, '/media/thumbnail'))
+        ->where('transfer.files.1.preview.kind', 'audio')
+        ->where('transfer.files.1.preview.duration', fn (float|int $seconds): bool => $seconds === 30)
+        ->where('transfer.files.1.preview.waveform', fn (Collection $levels): bool => $levels->all() === [0.5, 1])
+        ->where('transfer.files.1.preview.thumbnail_url', null));
+});
+
+it('queues new previews for video and audio sent before ffmpeg read them', function (): void {
+    Queue::fake([GenerateFilePreview::class]);
+    $transfer = Transfer::factory()->create();
+    $video = TransferFile::factory()->for($transfer)->create(['mime_type' => 'video/mp4', 'preview_kind' => 'video', 'preview_status' => 'ready']);
+    $matroska = TransferFile::factory()->for($transfer)->create(['mime_type' => 'video/x-matroska', 'preview_kind' => null, 'preview_status' => 'none']);
+    $photo = TransferFile::factory()->for($transfer)->create(['mime_type' => 'image/jpeg', 'preview_kind' => 'image', 'preview_status' => 'ready']);
+    TransferFile::factory()->for(Transfer::factory()->create(['purged_at' => now()]))->create(['mime_type' => 'audio/mpeg', 'preview_kind' => 'audio', 'preview_status' => 'ready']);
+
+    $this->artisan('filemax:regenerate-media-previews')->expectsOutputToContain('Queued new previews for 2 video and audio files.')->assertSuccessful();
+
+    Queue::assertPushed(GenerateFilePreview::class, 2);
+    Queue::assertPushed(GenerateFilePreview::class, fn (GenerateFilePreview $job): bool => in_array($job->fileId, [$video->id, $matroska->id], true));
+    expect($video->refresh()->preview_status)->toBeNull()
+        ->and($matroska->refresh()->preview_status)->toBeNull()
+        ->and($photo->refresh()->preview_status)->toBe('ready');
+});
+
+it('makes previews of files sent before previews existed once every migration has run', function (): void {
+    $file = storedFile(Transfer::factory()->create(), 'Stand_001.jpg', jpeg(800, 600));
+    $this->artisan('migrate:rollback', ['--step' => 10])->assertSuccessful();
+
+    $this->artisan('migrate')->assertSuccessful();
+
+    expect($file->refresh()->preview_kind)->toBe('image')->and($file->preview_status)->toBe('ready');
 });
 
 it('makes previews once each file finishes uploading', function (): void {
