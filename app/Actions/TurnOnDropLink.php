@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,7 @@ final readonly class TurnOnDropLink
                     ->where(fn ($hold) => $hold->where('expires_at', '<=', now())->orWhere('user_id', $user->id))
                     ->delete();
 
-                return $user->drops()->create([
+                $link = $user->drops()->create([
                     'organization_id' => $data['organization_id'],
                     'personal' => true,
                     'handle' => $data['handle'],
@@ -55,6 +56,14 @@ final readonly class TurnOnDropLink
                     'sender_daily_limit' => $data['sender_daily_limit'],
                     'notify_each_upload' => $data['notify_each_upload'],
                 ]);
+                $settings = UpdateDropLink::settings($link);
+                Audit::event('droplink.turned_on')->on($link)->by($user)->details(
+                    'Uploads go to '.$settings['Uploads go to'],
+                    'up to '.$link->daily_limit.' a day',
+                    $link->require_email_code ? 'email code on' : 'email code off',
+                )->log();
+
+                return $link;
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['handle' => "Someone already uses {$data['handle']}."]);

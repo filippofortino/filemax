@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\OpenSecretRequest;
 use App\Models\Secret;
+use App\Services\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +26,8 @@ final class OpenSecretController
 
         if (! hash_equals($secret->verifier_hash, hash('sha256', $verifier))) {
             $secret->increment('wrong_key_count', 1, ['last_wrong_key_at' => now()]);
-            RateLimiter::hit($throttle, 60);
+            $attempt = RateLimiter::hit($throttle, 60);
+            Audit::event('secret.wrong_key')->on($secret)->via('secret')->details("Try {$attempt} of 5 this minute")->log();
             abort_if(RateLimiter::tooManyAttempts($throttle, 5), 429, self::TOO_MANY_TRIES);
 
             throw ValidationException::withMessages(['key' => 'That key doesn’t open this secret. Check it and try again.']);
@@ -45,6 +47,11 @@ final class OpenSecretController
         if ($secret->view_count >= $secret->max_views) {
             $secret->update(['payload' => null]);
         }
+
+        Audit::event('secret.opened')->on($secret)->via('secret')->details(
+            "View {$secret->view_count} of {$secret->max_views}",
+            $secret->view_count >= $secret->max_views ? 'Nothing is left to open' : null,
+        )->log();
 
         return response()->json([
             'payload' => $payload,

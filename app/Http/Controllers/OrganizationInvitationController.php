@@ -8,6 +8,7 @@ use App\Http\Requests\StoreOrganizationInvitationsRequest;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Notifications\OrganizationInvite;
+use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,6 +35,10 @@ final class OrganizationInvitationController
                 'expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS),
             ]);
             Notification::route('mail', $email)->notify(new OrganizationInvite($invitation));
+            Audit::event('invite.sent')->on($invitation)->in($organization)
+                ->with(['role' => $data['role'] === 'admin' ? 'an Admin' : 'a Member'])
+                ->details('The invite works until '.Audit::date($invitation->expires_at))
+                ->log();
         }
 
         $sent = count($emails);
@@ -50,6 +55,7 @@ final class OrganizationInvitationController
         $this->organization($request, $invitation);
         $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
         Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation));
+        Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
 
         Inertia::flash('toast', ['title' => 'Invite sent again', 'description' => "{$invitation->email} has 7 more days to join."]);
 
@@ -60,6 +66,7 @@ final class OrganizationInvitationController
     {
         $this->organization($request, $invitation);
         $invitation->delete();
+        Audit::event('invite.cancelled')->on($invitation)->log();
 
         Inertia::flash('toast', ['title' => 'Invite cancelled', 'description' => "The link sent to {$invitation->email} no longer works."]);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Transfer;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Gate;
@@ -28,7 +29,9 @@ final readonly class ExtendTransfer
                     throw ValidationException::withMessages(['expected_expires_at' => 'This transfer cannot be extended. Extensions are available in the final 7 days and for 30 days after expiry, while the files are retained.']);
                 }
 
+                $before = $transfer->expires_at;
                 $transfer->update(['expires_at' => now()->max($transfer->expires_at)->addDays(7)]);
+                Audit::event('transfer.extended')->on($transfer)->changes(['Expires' => [$before, $transfer->expires_at]])->log();
 
                 return $transfer;
             });

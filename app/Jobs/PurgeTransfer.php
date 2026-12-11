@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\Transfer;
 use App\Models\TransferArchive;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -100,6 +101,10 @@ final class PurgeTransfer implements ShouldBeUnique, ShouldQueue
             // Rows first: once purged_at is set, a retry returns early and would leave them behind.
             $transfer->archives()->delete();
             $transfer->forceFill(['purged_at' => now(), 'archive_path' => null, 'archive_status' => null, 'archive_progress' => 0])->save();
+            if ($expired && $transfer->revoked_at === null) {
+                Audit::event($transfer->drop_id === null ? 'transfer.purged' : 'drop.uploads_removed')->on($transfer)
+                    ->details($transfer->drop_id === null ? 'Kept 30 days after it expired' : 'Its keep period ended')->log();
+            }
         } finally {
             $lock->release();
         }

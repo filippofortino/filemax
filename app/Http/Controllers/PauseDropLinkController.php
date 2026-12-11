@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -13,7 +14,9 @@ final class PauseDropLinkController
 {
     public function store(Request $request): RedirectResponse
     {
-        $request->user()?->dropLink?->forceFill(['paused_at' => now()])->save() ?? abort(404);
+        $link = $request->user()->dropLink ?? abort(404);
+        $link->forceFill(['paused_at' => now()])->save();
+        Audit::event('droplink.paused')->on($link)->log();
 
         Inertia::flash('toast', ['title' => 'Drop link paused', 'description' => 'People who open it see that it isn’t accepting files.']);
 
@@ -24,6 +27,7 @@ final class PauseDropLinkController
     {
         $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
         $link->forceFill(['paused_at' => null])->save();
+        Audit::event('droplink.resumed')->on($link)->log();
 
         Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => Config::string('filemax.drop_domain')."/{$link->handle} accepts files."]);
 

@@ -9,8 +9,12 @@ use App\Models\PersonalAccessToken;
 use App\Models\Secret;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Services\Audit;
 use App\Services\Network;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +25,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passkeys\Events\PasskeyDeleted;
+use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Sanctum\Sanctum;
 
 final class AppServiceProvider extends ServiceProvider
@@ -33,9 +39,12 @@ final class AppServiceProvider extends ServiceProvider
 
         Event::listen(Verified::class, function (Verified $event): void {
             if ($event->user instanceof User) {
+                Audit::event('account.email_verified')->on($event->user, $event->user->email)->in(null)->by($event->user)->log();
                 $event->user->joinOrganizationsByDomain();
             }
         });
+
+        $this->recordAccountEvents();
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         // A token stops working once its owner leaves its organization.
@@ -90,5 +99,44 @@ final class AppServiceProvider extends ServiceProvider
             // The SDK's automatic checksum pass rewinds nonseekable HTTP streams.
             Config::set($disk.'.response_checksum_validation', 'when_required');
         }
+    }
+
+    /** Account events go in Settings › Activity only: organization admins don't see their members' sign-ins. */
+    private function recordAccountEvents(): void
+    {
+        Event::listen(Registered::class, function (Registered $event): void {
+            if ($event->user instanceof User) {
+                Audit::event('account.created')->on($event->user, $event->user->email)->in(null)->by($event->user)->log();
+            }
+        });
+
+        Event::listen(Login::class, function (Login $event): void {
+            $method = match (request()->route()?->getName()) {
+                'login.store' => 'your password',
+                'passkey.login' => 'a passkey',
+                default => null, // Signing in right after creating the account, or from a remembered session.
+            };
+            if ($method !== null && $event->user instanceof User) {
+                Audit::event('account.signed_in')->on($event->user)->in(null)->by($event->user)->with(['method' => $method])->log();
+            }
+        });
+
+        Event::listen(Failed::class, function (Failed $event): void {
+            if ($event->user instanceof User) {
+                Audit::event('account.sign_in_failed')->on($event->user)->in(null)->byAnonymous()->details('Wrong password')->log();
+            }
+        });
+
+        Event::listen(PasskeyRegistered::class, function (PasskeyRegistered $event): void {
+            if ($event->user instanceof User) {
+                Audit::event('account.passkey_added')->on($event->user, $event->passkey->name)->in(null)->by($event->user)->log();
+            }
+        });
+
+        Event::listen(PasskeyDeleted::class, function (PasskeyDeleted $event): void {
+            if ($event->user instanceof User) {
+                Audit::event('account.passkey_removed')->on($event->user, $event->passkey->name)->in(null)->by($event->user)->log();
+            }
+        });
     }
 }

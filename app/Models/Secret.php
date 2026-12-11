@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\SecretFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
@@ -122,8 +123,8 @@ final class Secret extends Model
     /** Stops the link working and drops the ciphertext. Does nothing once the secret can no longer be opened. */
     public function revoke(): void
     {
-        if ($this->isAvailable()) {
-            self::query()->whereKey($this->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]);
+        if ($this->isAvailable() && self::query()->whereKey($this->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]) > 0) {
+            Audit::event('secret.deleted')->on($this)->details('The link stopped working')->log();
         }
     }
 

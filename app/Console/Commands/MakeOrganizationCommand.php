@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -27,6 +28,9 @@ final class MakeOrganizationCommand extends Command
 
         $organization = Organization::query()->create(['name' => $this->argument('name')]);
         $organization->users()->attach($user, ['role' => 'admin']);
+        Audit::event('organization.joined')->on($organization)->owner($user)->by($user)->via('system')
+            ->details('Added from the command line', 'as Admin')
+            ->log();
         $this->info("Created {$organization->name} with {$user->email} as admin.");
 
         return self::SUCCESS;

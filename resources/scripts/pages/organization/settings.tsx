@@ -7,6 +7,7 @@ import {
     PaintbrushIcon,
     QrCodeIcon,
     Settings01Icon,
+    Task01Icon,
     Tick02Icon,
     UserGroupIcon,
     UserIcon,
@@ -14,6 +15,11 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+    OrganizationAuditLog,
+    type AuditEvents,
+    type OrganizationAudit,
+} from '@/components/audit-log';
 import { Avatar } from '@/components/avatar';
 import {
     Brand,
@@ -47,6 +53,7 @@ import type {
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
+    audit as auditSettings,
     branding as brandingSettings,
     domains as domainSettings,
     members as memberSettings,
@@ -130,6 +137,12 @@ const sections = [
         icon: PaintbrushIcon,
         href: brandingSettings,
     },
+    {
+        id: 'audit',
+        label: 'Audit log',
+        icon: Task01Icon,
+        href: auditSettings,
+    },
 ] as const;
 
 export default function OrganizationSettings({
@@ -140,6 +153,8 @@ export default function OrganizationSettings({
     domains,
     branding,
     storage,
+    audit,
+    events,
 }: {
     section: (typeof sections)[number]['id'];
     organization: OrganizationDetails;
@@ -148,6 +163,8 @@ export default function OrganizationSettings({
     domains: Domain[];
     branding: BrandingSettings | null;
     storage: OrganizationStorageUsage | null;
+    audit: OrganizationAudit | null;
+    events: AuditEvents | null;
 }) {
     const { auth } = usePage<SharedProps>().props;
     const nav = useRef<HTMLElement>(null);
@@ -234,6 +251,13 @@ export default function OrganizationSettings({
                                         user={auth.user}
                                     />
                                 )}
+                            {section === 'audit' && audit && events && (
+                                <OrganizationAuditLog
+                                    name={organization.name}
+                                    audit={audit}
+                                    events={events}
+                                />
+                            )}
                             {section === 'domains' && (
                                 <Domains
                                     organization={organization}

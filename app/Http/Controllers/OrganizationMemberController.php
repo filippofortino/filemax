@@ -6,9 +6,11 @@ namespace App\Http\Controllers;
 
 use App\Actions\TurnOffDropLink;
 use App\Http\Requests\UpdateOrganizationMemberRequest;
+use App\Models\Drop;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,15 @@ final class OrganizationMemberController
     public function update(UpdateOrganizationMemberRequest $request, User $user): RedirectResponse
     {
         $organization = $this->organization($request, $user);
-        $organization->users()->updateExistingPivot($user->id, ['role' => $request->string('role')->toString()]);
+        $before = $organization->users()->whereKey($user->id)->value('role');
+        $role = $request->string('role')->toString();
+        $organization->users()->updateExistingPivot($user->id, ['role' => $role]);
+
+        $audit = Audit::event('member.role_changed')->on($user)->in($organization)
+            ->changes(['Role' => [is_string($before) ? ucfirst($before) : null, ucfirst($role)]]);
+        if ($audit->changed() > 0) {
+            $audit->log();
+        }
 
         Inertia::flash('toast', ['title' => 'Role updated']);
 
@@ -34,20 +44,31 @@ final class OrganizationMemberController
         DB::transaction(function () use ($organization, $user, $turnOff): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $organization->users()->detach($user->id);
+            $tokens = $user->tokens()->where('organization_id', $organization->id)->count();
             $user->tokens()->where('organization_id', $organization->id)->delete();
             if ($user->current_organization_id === $organization->id) {
                 $user->forceFill(['current_organization_id' => null])->save();
             }
 
-            $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->update(['closed_at' => now()]);
+            $reason = 'Its owner was removed from the organization';
+            $drops = $user->drops()->whereBelongsTo($organization)->whereNull('closed_at')->where('closes_at', '>', now())->get();
+            $drops->each(fn (Drop $drop) => $drop->close($reason));
             // A locking read: under REPEATABLE READ a plain read could miss a link turned on while this waited for the user row.
             $link = $user->dropLink()->lockForUpdate()->first();
-            if ($link?->organization_id === $organization->id) {
-                $turnOff->handle($link);
+            $linkTurnedOff = $link?->organization_id === $organization->id;
+            if ($linkTurnedOff) {
+                $turnOff->handle($link, reason: $reason);
             }
 
-            Transfer::query()->whereBelongsTo($user)->whereBelongsTo($organization)->whereNotNull('drop_id')
+            $uploads = Transfer::query()->whereBelongsTo($user)->whereBelongsTo($organization)->whereNotNull('drop_id')
                 ->where('status', 'uploading')->whereNull('revoked_at')->update(['revoked_at' => now()]);
+
+            Audit::event('member.removed')->on($user)->in($organization)->details(
+                $drops->isEmpty() ? null : Audit::count($drops->count(), 'Drop').' closed',
+                $linkTurnedOff ? 'Drop link turned off' : null,
+                $tokens > 0 ? Audit::count($tokens, 'token').' revoked' : null,
+                $uploads > 0 ? Audit::count($uploads, 'upload').' stopped' : null,
+            )->log();
         });
 
         Inertia::flash('toast', ['title' => 'Member removed', 'description' => "{$user->name} can no longer send as {$organization->name} or open its members-only links."]);

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AccountSettingsController;
+use App\Http\Controllers\ActivityExportController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\CliAuthorizationController;
 use App\Http\Controllers\CliStatusController;
@@ -21,6 +22,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->defaults('section', 'storage')->name('account.settings.storage');
     Route::get('account/settings/security', [AccountSettingsController::class, 'show'])
         ->defaults('section', 'security')->middleware('password.confirm')->name('account.settings.security');
+    Route::get('account/settings/activity', [AccountSettingsController::class, 'show'])
+        ->defaults('section', 'activity')->name('account.settings.activity');
+    Route::get('account/activity/export', ActivityExportController::class)->middleware('throttle:10,1')->name('account.activity.export');
     Route::put('account/settings', [AccountSettingsController::class, 'update'])->name('account.settings.update');
 
     Route::get('account/settings/tokens', [AccountSettingsController::class, 'show'])

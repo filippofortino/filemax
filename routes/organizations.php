@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AcceptInvitationController;
+use App\Http\Controllers\OrganizationAuditExportController;
 use App\Http\Controllers\OrganizationBrandingController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationDomainController;
@@ -25,6 +26,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('/storage', [OrganizationController::class, 'show'])->defaults('section', 'storage')->name('storage');
         Route::get('/domains', [OrganizationController::class, 'show'])->defaults('section', 'domains')->name('domains');
         Route::get('/branding', [OrganizationController::class, 'show'])->defaults('section', 'branding')->name('branding');
+        Route::get('/audit', [OrganizationController::class, 'show'])->defaults('section', 'audit')->name('audit');
+        Route::get('/audit/export', OrganizationAuditExportController::class)->middleware('throttle:10,1')->name('audit.export');
         Route::post('/', [OrganizationController::class, 'update'])->middleware(EnsureCurrentOrganization::class)->name('update');
         Route::post('/branding', [OrganizationBrandingController::class, 'update'])->middleware(EnsureCurrentOrganization::class)->name('branding.update');
         Route::patch('/members/{user}', [OrganizationMemberController::class, 'update'])->middleware(EnsureCurrentOrganization::class)->name('members.update');

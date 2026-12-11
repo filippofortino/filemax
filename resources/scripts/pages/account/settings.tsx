@@ -13,6 +13,7 @@ import {
     Key01Icon,
     LockKeyIcon,
     Notification01Icon,
+    Task01Icon,
     Tick02Icon,
     UserIcon,
 } from '@hugeicons/core-free-icons';
@@ -22,6 +23,11 @@ import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useEffect, useRef, useState } from 'react';
 import { update as updateSettings } from '@/actions/App/Http/Controllers/AccountSettingsController';
 import { ChristmasSettings } from '@/christmas';
+import {
+    ActivityLog,
+    type Activity,
+    type AuditEvents,
+} from '@/components/audit-log';
 import { Avatar } from '@/components/avatar';
 import {
     CopyLink,
@@ -50,6 +56,7 @@ import type { SharedProps, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { settings as profileSettings } from '@/routes/account';
 import {
+    activity as activitySettings,
     notifications as notificationSettings,
     security as securitySettings,
     storage as storageSettings,
@@ -119,6 +126,12 @@ const sections = [
         icon: CodeXmlIcon,
         href: tokenSettings,
     },
+    {
+        id: 'activity',
+        label: 'Activity',
+        icon: Task01Icon,
+        href: activitySettings,
+    },
 ] as const;
 
 export default function Settings(
@@ -126,7 +139,8 @@ export default function Settings(
         | { section: 'profile' | 'notifications'; settings: AccountSettings }
         | { section: 'storage'; storage: MemberStorageUsage }
         | { section: 'security'; passkeys: Passkey[] }
-        | { section: 'tokens'; tokens: ApiToken[] },
+        | { section: 'tokens'; tokens: ApiToken[] }
+        | { section: 'activity'; activity: Activity; events: AuditEvents },
 ) {
     const { auth } = usePage<SharedProps>().props;
     const nav = useRef<HTMLElement>(null);
@@ -208,6 +222,12 @@ export default function Settings(
                                     <Password />
                                     <Passkeys passkeys={props.passkeys} />
                                 </>
+                            )}
+                            {props.section === 'activity' && (
+                                <ActivityLog
+                                    activity={props.activity}
+                                    events={props.events}
+                                />
                             )}
                             {props.section === 'tokens' && (
                                 <>

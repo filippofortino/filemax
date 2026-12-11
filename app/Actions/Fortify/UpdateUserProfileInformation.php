@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
@@ -51,6 +52,7 @@ final class UpdateUserProfileInformation implements UpdatesUserProfileInformatio
             $oldPath = DB::transaction(function () use ($user, $validated, $path): ?string {
                 $profile = User::query()->lockForUpdate()->findOrFail($user->id);
                 $oldPath = $profile->avatar_path;
+                $oldName = $profile->name;
                 $profile->forceFill(['name' => $validated['name']]);
 
                 if ($path !== null || ($validated['remove_avatar'] ?? false)) {
@@ -58,6 +60,14 @@ final class UpdateUserProfileInformation implements UpdatesUserProfileInformatio
                 }
 
                 $profile->save();
+
+                $audit = Audit::event('account.profile_updated')->on($profile)->in(null)->by($profile)->changes(['Name' => [$oldName, $profile->name]]);
+                if ($oldPath !== $profile->avatar_path) {
+                    $audit->changes(['Photo' => [$oldPath === null ? null : 'Uploaded', $profile->avatar_path === null ? null : ($oldPath === null ? 'Uploaded' : 'Replaced')]]);
+                }
+                if ($audit->changed() > 0) {
+                    $audit->log();
+                }
 
                 return $oldPath !== $profile->avatar_path ? $oldPath : null;
             });
