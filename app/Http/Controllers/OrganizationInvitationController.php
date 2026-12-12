@@ -12,6 +12,7 @@ use App\Services\Audit;
 use App\Services\Expirations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
@@ -58,10 +59,12 @@ final class OrganizationInvitationController
     public function update(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
-        $expirations->catchUp($invitation);
-        $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
+        DB::transaction(function () use ($invitation, $expirations): void {
+            $expirations->catchUp($invitation);
+            $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
+            Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
+        });
         Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation));
-        Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
 
         Inertia::flash('toast', ['title' => 'Invite sent again', 'description' => "{$invitation->email} has 7 more days to join."]);
 
@@ -71,9 +74,11 @@ final class OrganizationInvitationController
     public function destroy(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
-        $expirations->catchUp($invitation);
-        $invitation->delete();
-        Audit::event('invite.cancelled')->on($invitation)->log();
+        DB::transaction(function () use ($invitation, $expirations): void {
+            $expirations->catchUp($invitation);
+            $invitation->delete();
+            Audit::event('invite.cancelled')->on($invitation)->log();
+        });
 
         Inertia::flash('toast', ['title' => 'Invite cancelled', 'description' => "The link sent to {$invitation->email} no longer works."]);
 

@@ -21,7 +21,9 @@ return new class extends Migration
             $table->string('subject_type')->nullable();
             $table->string('subject_id', 36)->nullable();
             $table->string('subject_label')->nullable();
-            $table->foreignUuid('owner_id')->nullable()->constrained('users')->nullOnDelete();
+            // No foreign key: its check would lock the owner's row from inside other locks (a Drop, a transfer) and can
+            // deadlock with code that locks the user first. An id left by a deleted account matches no one.
+            $table->uuid('owner_id')->nullable();
             $table->string('causer_type')->nullable();
             $table->string('causer_id', 36)->nullable();
             $table->string('actor_type', 16);
