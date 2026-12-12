@@ -321,8 +321,11 @@ test('pausing or resuming a Drop link that is already so records nothing', funct
     Drop::factory()->personal()->for($owner)->create();
     $this->actingAs($owner);
 
+    $this->get(route('drops.link.edit'))->assertInertia(fn (Assert $page): Assert => $page->where('link.paused_at', null));
     $this->post(route('drops.link.pause'))->assertRedirect();
     $this->post(route('drops.link.pause'))->assertRedirect();
+    // The same signed-in user, as in browser tests, sees the change on the settings page.
+    $this->get(route('drops.link.edit'))->assertInertia(fn (Assert $page): Assert => $page->whereNot('link.paused_at', null));
     $this->delete(route('drops.link.resume'))->assertRedirect();
     $this->delete(route('drops.link.resume'))->assertRedirect();
 

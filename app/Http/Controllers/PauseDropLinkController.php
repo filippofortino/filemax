@@ -39,6 +39,8 @@ final class PauseDropLinkController
 
         return DB::transaction(function () use ($user, $paused): Drop {
             $link = $user->dropLink()->lockForUpdate()->first() ?? abort(404);
+            // The other Drop link actions change the user's loaded link in place; keep it in step the same way.
+            $user->setRelation('dropLink', $link);
             if (($link->paused_at !== null) !== $paused) {
                 $link->forceFill(['paused_at' => $paused ? now() : null])->save();
                 Audit::event($paused ? 'droplink.paused' : 'droplink.resumed')->on($link)->log();
