@@ -28,7 +28,7 @@ final class Expirations
     {
         return $this->each(Transfer::query()->whereNull('drop_id')->where('status', 'ready')
             // Deleting a transfer that had already run out still leaves its expiry to record.
-            ->where(fn (Builder $query): Builder => $query->whereNull('revoked_at')->orWhereColumn('revoked_at', '>', 'expires_at')),
+            ->where(fn (Builder $query): Builder => $query->whereNull('revoked_at')->orWhereColumn('revoked_at', '>=', 'expires_at')),
             'expires_at', $since, $only, 'transfer.expired',
             fn (Transfer $transfer): string => 'Can be extended until '.Audit::date($transfer->expires_at?->copy()->addDays(30)))
             + $this->each(Secret::query()->whereNull('revoked_at')->whereColumn('view_count', '<', 'max_views'), 'expires_at', $since, $only, 'secret.expired',

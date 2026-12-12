@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\AuditEvent;
 use App\Models\Organization;
 use App\Models\Transfer;
 use App\Models\TransferActivity;
@@ -155,7 +156,9 @@ it('counts one open for a recipient who signs in as the member with their addres
 
     $this->flushSession()->actingAs($marco)->withSession(['transfer_recipients.'.$transfer->id => $recipient->id])
         ->get(route('shared.show', $transfer->token))->assertOk();
-    expect(TransferActivity::query()->where('kind', 'opened')->count())->toBe(2);
+    expect(TransferActivity::query()->where('kind', 'opened')->count())->toBe(2)
+        ->and(AuditEvent::query()->where('event', 'transfer.opened')->where('causer_id', $marco->id)->sole()->properties?->get('details'))
+        ->toBe(['Through the link emailed to elena@mediamax.it']);
 });
 
 it('ignores a recipient id that is unknown, belongs to another transfer, or is opened by the owner', function (): void {

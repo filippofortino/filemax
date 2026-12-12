@@ -18,7 +18,7 @@ use Inertia\Inertia;
 
 final class OrganizationInvitationController
 {
-    public function store(StoreOrganizationInvitationsRequest $request): RedirectResponse
+    public function store(StoreOrganizationInvitationsRequest $request, Expirations $expirations): RedirectResponse
     {
         $user = $request->user() ?? abort(403);
         $organization = $user->currentOrganization();
@@ -29,7 +29,11 @@ final class OrganizationInvitationController
         $emails = array_values(array_diff($data['emails'], $members));
 
         foreach ($emails as $email) {
-            // Inviting someone again replaces their pending invite and restarts its 7 days.
+            // Inviting someone again replaces their pending invite and restarts its 7 days: record the old deadline first.
+            $pending = $organization->invitations()->firstWhere('email', $email);
+            if ($pending !== null) {
+                $expirations->catchUp($pending);
+            }
             $invitation = $organization->invitations()->updateOrCreate(['email' => $email], [
                 'role' => $data['role'],
                 'invited_by' => $user->id,

@@ -270,9 +270,14 @@ final class Transfer extends Model
             return;
         }
 
-        $audit = Audit::event($event)->on($this)->details(...$details);
-        $recipientId = $user === null && $request->hasSession() ? $request->session()->get('transfer_recipients.'.$this->id) : null;
+        $recipientId = $request->hasSession() ? $request->session()->get('transfer_recipients.'.$this->id) : null;
         $recipient = is_string($recipientId) ? $this->recipients()->find($recipientId) : null;
+        // A member who came through someone else's emailed link says whose, so it reads apart from their direct visits.
+        if ($user instanceof User && $recipient instanceof TransferRecipient && $recipient->email !== $user->email) {
+            $details[] = 'Through the link emailed to '.$recipient->email;
+        }
+
+        $audit = Audit::event($event)->on($this)->details(...$details);
         match (true) {
             $user instanceof User => $audit,
             $recipient instanceof TransferRecipient => $audit->byGuest($recipient->email)->via('email'),

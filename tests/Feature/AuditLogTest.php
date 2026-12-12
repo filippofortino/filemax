@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\AuditEvent;
 use App\Models\Drop;
 use App\Models\Organization;
+use App\Models\OrganizationInvitation;
 use App\Models\PersonalAccessToken;
 use App\Models\Secret;
 use App\Models\Transfer;
@@ -12,6 +13,7 @@ use App\Models\TransferFile;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\AuditLog;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -296,18 +298,22 @@ test('names are written as they are, even when they look like placeholders, and 
     }
 });
 
-test('a deadline that passed is still recorded when the transfer is extended or deleted before the next run', function (): void {
-    $owner = User::factory()->create();
+test('a deadline that passed is still recorded when it is extended, deleted or invited again before the next run', function (): void {
+    Notification::fake();
+    [$owner, $organization] = auditedOrganization();
     $this->travelTo(now()->subDay(), fn (): ?AuditEvent => Audit::event('organization.renamed')->bySystem()->label('Start')->log());
     $extended = Transfer::factory()->for($owner)->create(['title' => 'Extended', 'expires_at' => now()->subMinutes(10)]);
     $deleted = Transfer::factory()->for($owner)->create(['title' => 'Deleted', 'expires_at' => now()->subMinutes(10)]);
+    $invitation = OrganizationInvitation::factory()->for($organization)->create(['email' => 'anna@example.test', 'expires_at' => now()->subMinutes(10)]);
 
     $this->actingAs($owner)->postJson(route('transfers.extend', $extended), ['expected_expires_at' => $extended->expires_at?->toIso8601String()])->assertOk();
     $deleted->revoke();
+    $this->post(route('organization.invitations.store'), ['organization_id' => $organization->id, 'emails' => ['anna@example.test'], 'role' => 'member'])->assertRedirect();
     $this->artisan('filemax:record-expirations')->assertSuccessful();
 
     expect(AuditEvent::query()->where('subject_id', $extended->id)->orderBy('id')->pluck('event')->all())->toBe(['transfer.expired', 'transfer.extended'])
-        ->and(AuditEvent::query()->where('subject_id', $deleted->id)->orderBy('id')->pluck('event')->all())->toBe(['transfer.expired', 'transfer.deleted']);
+        ->and(AuditEvent::query()->where('subject_id', $deleted->id)->orderBy('id')->pluck('event')->all())->toBe(['transfer.expired', 'transfer.deleted'])
+        ->and(AuditEvent::query()->where('subject_id', $invitation->id)->orderBy('id')->pluck('event')->all())->toBe(['invite.expired', 'invite.sent']);
 });
 
 test('pausing or resuming a Drop link that is already so records nothing', function (): void {
