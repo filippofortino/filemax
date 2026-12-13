@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateAccountSettingsRequest;
+use App\Models\AuditEvent;
+use App\Models\Organization;
 use App\Models\PersonalAccessToken;
+use App\Services\Audit;
+use App\Services\AuditLog;
 use App\Services\StorageUsage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,6 +20,14 @@ use Laravel\Passkeys\Passkey;
 
 final class AccountSettingsController
 {
+    /** Each setting's name in the audit log, as Settings shows it. */
+    private const array SETTINGS = [
+        'show_name_on_transfers' => 'Show my name and photo',
+        'notify_transfer_expiring' => 'Email: transfer about to expire',
+        'notify_transfer_downloaded' => 'Email: transfer downloaded',
+        'notify_drop_received' => 'Email: files received through a Drop',
+    ];
+
     public function show(Request $request, string $section = 'profile'): Response
     {
         $user = $request->user() ?? abort(403);
@@ -29,6 +42,24 @@ final class AccountSettingsController
                         'created_at' => $passkey->created_at?->toIso8601String(),
                         'last_used_at' => $passkey->last_used_at?->toIso8601String(),
                     ]),
+            ]);
+        }
+
+        if ($section === 'activity') {
+            $filters = AuditLog::filters($request);
+            $events = fn (): Builder => AuditLog::apply(AuditEvent::visibleTo($user, $filters['mode']), $filters);
+
+            return Inertia::render('account/settings', [
+                'section' => $section,
+                'activity' => fn (): array => [
+                    'filters' => $filters,
+                    'organizations' => $user->organizations()->orderBy('personal', 'desc')->orderBy('name')->get(['organizations.id', 'organizations.name', 'organizations.personal'])
+                        ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->personal ? 'Personal' : $organization->name]),
+                    'periods' => AuditLog::PERIODS,
+                    'period_label' => AuditLog::periodLabel($filters),
+                    'total' => $events()->count(),
+                ],
+                'events' => AuditLog::scroll($events(), fn (AuditEvent $event): array => AuditLog::present($event, $user)),
             ]);
         }
 
@@ -64,7 +95,16 @@ final class AccountSettingsController
     public function update(UpdateAccountSettingsRequest $request): RedirectResponse
     {
         $user = $request->user() ?? abort(403);
+        $before = $user->settings;
         $user->setRelation('settings', $user->settings()->updateOrCreate([], $request->validated()));
+
+        $audit = Audit::event('account.settings_changed')->on($user)->in(null);
+        foreach (self::SETTINGS as $field => $label) {
+            $audit->changes([$label => [$before->getAttribute($field), $user->settings->getAttribute($field)]]);
+        }
+        if ($audit->changed() > 0) {
+            $audit->log();
+        }
 
         return back();
     }

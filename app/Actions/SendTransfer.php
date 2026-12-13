@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\TransferShared;
+use App\Services\Audit;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -36,5 +37,7 @@ final class SendTransfer
             $recipient = $transfer->recipients()->updateOrCreate(['email' => $email], ['sent_at' => now()]);
             Notification::route('mail', $email)->notify(new TransferShared($recipient->setRelation('transfer', $transfer)));
         }
+
+        Audit::event('transfer.emailed')->on($transfer)->by($sender)->details('To '.implode(', ', $emails))->log();
     }
 }

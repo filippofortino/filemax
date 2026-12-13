@@ -10,3 +10,6 @@ Schedule::command('filemax:send-expiry-reminders')->everyThreeHours()->withoutOv
 Schedule::command('filemax:purge-secrets')->daily()->withoutOverlapping();
 Schedule::command('sanctum:prune-expired --hours=168')->daily()->withoutOverlapping();
 Schedule::command('filemax:send-drop-link-summaries')->dailyAt('18:00')->timezone(Config::string('filemax.timezone'))->withoutOverlapping();
+Schedule::command('filemax:record-expirations')->hourly()->withoutOverlapping();
+Schedule::command('activitylog:clean --force')->daily()->withoutOverlapping();
+Schedule::command('filemax:forget-audit-network-details')->daily()->withoutOverlapping();

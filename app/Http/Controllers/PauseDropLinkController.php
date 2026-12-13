@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Drop;
+use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 final class PauseDropLinkController
 {
     public function store(Request $request): RedirectResponse
     {
-        $request->user()?->dropLink?->forceFill(['paused_at' => now()])->save() ?? abort(404);
+        $this->setPaused($request, true);
 
         Inertia::flash('toast', ['title' => 'Drop link paused', 'description' => 'People who open it see that it isn’t accepting files.']);
 
@@ -22,11 +25,28 @@ final class PauseDropLinkController
 
     public function destroy(Request $request): RedirectResponse
     {
-        $link = ($request->user() ?? abort(403))->dropLink ?? abort(404);
-        $link->forceFill(['paused_at' => null])->save();
+        $link = $this->setPaused($request, false);
 
         Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => Config::string('filemax.drop_domain')."/{$link->handle} accepts files."]);
 
         return back();
+    }
+
+    /** Reads and writes under one lock, so two clicks at once record the change only once. */
+    private function setPaused(Request $request, bool $paused): Drop
+    {
+        $user = $request->user() ?? abort(403);
+
+        return DB::transaction(function () use ($user, $paused): Drop {
+            $link = $user->dropLink()->lockForUpdate()->first() ?? abort(404);
+            // The other Drop link actions change the user's loaded link in place; keep it in step the same way.
+            $user->setRelation('dropLink', $link);
+            if (($link->paused_at !== null) !== $paused) {
+                $link->forceFill(['paused_at' => $paused ? now() : null])->save();
+                Audit::event($paused ? 'droplink.paused' : 'droplink.resumed')->on($link)->log();
+            }
+
+            return $link;
+        });
     }
 }

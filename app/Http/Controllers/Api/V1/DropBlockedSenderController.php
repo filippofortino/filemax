@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\BlockDropSender;
 use App\Http\Resources\ReceivedTransferResource;
 use App\Models\Transfer;
+use App\Services\Audit;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -37,7 +38,10 @@ final class DropBlockedSenderController
     /** Unblock a sender. */
     public function destroy(Request $request, string $blockedSender): Response
     {
-        (($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404))->blockedSenders()->findOrFail($blockedSender)->delete();
+        $link = ($request->user() ?? abort(403))->dropLinkInCurrentOrganization() ?? abort(404);
+        $blocked = $link->blockedSenders()->findOrFail($blockedSender);
+        $blocked->delete();
+        Audit::event('drop.sender_unblocked')->on($blocked)->in($link->organization_id)->owner($link->user_id)->log();
 
         return response()->noContent();
     }

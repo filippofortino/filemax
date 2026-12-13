@@ -296,7 +296,7 @@ it('queues new previews for video and audio sent before ffmpeg read them', funct
 
 it('makes previews of files sent before previews existed once every migration has run', function (): void {
     $file = storedFile(Transfer::factory()->create(), 'Stand_001.jpg', jpeg(800, 600));
-    $this->artisan('migrate:rollback', ['--step' => 10])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => 12])->assertSuccessful();
 
     $this->artisan('migrate')->assertSuccessful();
 

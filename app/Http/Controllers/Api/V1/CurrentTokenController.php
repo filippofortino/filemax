@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\PersonalAccessToken;
+use App\Services\Audit;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,6 +23,7 @@ final class CurrentTokenController
         /** @var PersonalAccessToken $token */
         $token = ($request->user() ?? abort(401))->currentAccessToken();
         $token->delete();
+        Audit::event('token.revoked')->on($token)->details($token->cli ? 'Signed out of the CLI' : 'Revoked through the API')->log();
 
         return response()->noContent();
     }

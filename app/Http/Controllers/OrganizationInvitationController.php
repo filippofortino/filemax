@@ -8,15 +8,18 @@ use App\Http\Requests\StoreOrganizationInvitationsRequest;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Notifications\OrganizationInvite;
+use App\Services\Audit;
+use App\Services\Expirations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 final class OrganizationInvitationController
 {
-    public function store(StoreOrganizationInvitationsRequest $request): RedirectResponse
+    public function store(StoreOrganizationInvitationsRequest $request, Expirations $expirations): RedirectResponse
     {
         $user = $request->user() ?? abort(403);
         $organization = $user->currentOrganization();
@@ -27,13 +30,21 @@ final class OrganizationInvitationController
         $emails = array_values(array_diff($data['emails'], $members));
 
         foreach ($emails as $email) {
-            // Inviting someone again replaces their pending invite and restarts its 7 days.
+            // Inviting someone again replaces their pending invite and restarts its 7 days: record the old deadline first.
+            $pending = $organization->invitations()->firstWhere('email', $email);
+            if ($pending !== null) {
+                $expirations->catchUp($pending);
+            }
             $invitation = $organization->invitations()->updateOrCreate(['email' => $email], [
                 'role' => $data['role'],
                 'invited_by' => $user->id,
                 'expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS),
             ]);
             Notification::route('mail', $email)->notify(new OrganizationInvite($invitation));
+            Audit::event('invite.sent')->on($invitation)->in($organization)
+                ->with(['role' => $data['role'] === 'admin' ? 'an Admin' : 'a Member'])
+                ->details('The invite works until '.Audit::date($invitation->expires_at))
+                ->log();
         }
 
         $sent = count($emails);
@@ -45,10 +56,14 @@ final class OrganizationInvitationController
     }
 
     /** Resends the email and restarts the invite's 7 days. */
-    public function update(Request $request, OrganizationInvitation $invitation): RedirectResponse
+    public function update(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
-        $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
+        DB::transaction(function () use ($invitation, $expirations): void {
+            $expirations->catchUp($invitation);
+            $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
+            Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
+        });
         Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation));
 
         Inertia::flash('toast', ['title' => 'Invite sent again', 'description' => "{$invitation->email} has 7 more days to join."]);
@@ -56,10 +71,14 @@ final class OrganizationInvitationController
         return back();
     }
 
-    public function destroy(Request $request, OrganizationInvitation $invitation): RedirectResponse
+    public function destroy(Request $request, OrganizationInvitation $invitation, Expirations $expirations): RedirectResponse
     {
         $this->organization($request, $invitation);
-        $invitation->delete();
+        DB::transaction(function () use ($invitation, $expirations): void {
+            $expirations->catchUp($invitation);
+            $invitation->delete();
+            Audit::event('invite.cancelled')->on($invitation)->log();
+        });
 
         Inertia::flash('toast', ['title' => 'Invite cancelled', 'description' => "The link sent to {$invitation->email} no longer works."]);
 

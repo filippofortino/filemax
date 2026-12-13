@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\SecretFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -122,9 +124,11 @@ final class Secret extends Model
     /** Stops the link working and drops the ciphertext. Does nothing once the secret can no longer be opened. */
     public function revoke(): void
     {
-        if ($this->isAvailable()) {
-            self::query()->whereKey($this->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]);
-        }
+        DB::transaction(function (): void {
+            if ($this->isAvailable() && self::query()->whereKey($this->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'payload' => null]) > 0) {
+                Audit::event('secret.deleted')->on($this)->details('The link stopped working')->log();
+            }
+        });
     }
 
     public function displayLabel(): string

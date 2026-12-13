@@ -8,6 +8,7 @@ use App\Http\Requests\IndexSecretsRequest;
 use App\Http\Requests\StoreSecretRequest;
 use App\Http\Resources\SecretResource;
 use App\Models\Secret;
+use App\Services\Audit;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -57,6 +58,10 @@ final class SecretController
             'max_views' => (int) $data['max_views'],
             'expires_at' => now()->addHours((int) $data['expires_in_hours']),
         ]));
+        Audit::event('secret.created')->on($secret)->details(
+            'Opens '.Audit::count($secret->max_views, 'time'),
+            'Expires '.Audit::date($secret->expires_at, time: true),
+        )->log();
 
         /** @status 201 */
         return new SecretResource($secret);

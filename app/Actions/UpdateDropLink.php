@@ -8,12 +8,39 @@ use App\Models\Drop;
 use App\Models\DropHandleHold;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class UpdateDropLink
 {
     public function __construct(private CheckDropHandle $check) {}
+
+    /**
+     * The link's settings as the audit log shows them, before and after a save.
+     *
+     * @return array<string, string|bool|null>
+     */
+    public static function settings(Drop $link): array
+    {
+        $types = [...($link->file_types ?? []), ...array_map(fn (string $extension): string => '.'.$extension, $link->extensions ?? [])];
+
+        return [
+            'Address' => $link->handle === null ? null : Str::after((string) $link->linkUrl(), '://'),
+            'Uploads go to' => Organization::query()->find($link->organization_id)?->name,
+            'Title' => $link->title,
+            'Instructions' => $link->instructions,
+            'Keep uploads for' => Audit::count($link->keep_days, 'day'),
+            'Largest file' => $link->max_file_size === null ? 'No limit' : Audit::bytes($link->max_file_size),
+            'Largest upload' => $link->max_submission_size === null ? 'No limit' : Audit::bytes($link->max_submission_size),
+            'File types' => $types === [] ? 'Any' : implode(', ', $types),
+            'Ask senders for an email code' => $link->require_email_code,
+            'Uploads a day, from everyone' => (string) $link->daily_limit,
+            'Uploads a day, from each sender' => (string) $link->sender_daily_limit,
+            'Email me about each upload' => $link->notify_each_upload,
+        ];
+    }
 
     /** @param array{handle: string, organization_id: string, title: string, instructions?: ?string, keep_days: int, max_file_size?: ?int, max_submission_size?: ?int, file_types?: list<string>, extensions?: list<string>, require_email_code: bool, daily_limit: int, sender_daily_limit: int, notify_each_upload: bool} $data */
     public function handle(Drop $link, array $data, ?Organization $organization = null): Drop
@@ -58,6 +85,7 @@ final readonly class UpdateDropLink
             );
         }
 
+        $before = self::settings($link);
         $link->update([
             'organization_id' => $data['organization_id'],
             'handle' => $data['handle'],
@@ -73,6 +101,16 @@ final readonly class UpdateDropLink
             'sender_daily_limit' => $data['sender_daily_limit'],
             'notify_each_upload' => $data['notify_each_upload'],
         ]);
+
+        $changes = [];
+        foreach (self::settings($link) as $name => $after) {
+            $changes[$name] = [$before[$name], $after];
+        }
+
+        $audit = Audit::event('droplink.updated')->on($link)->changes($changes);
+        if ($audit->changed() > 0) {
+            $audit->with(['settings' => Audit::count($audit->changed(), 'setting')])->log();
+        }
 
         return $link;
     }

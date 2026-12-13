@@ -25,6 +25,7 @@ final class TransferArchiveController
             Gate::forUser($request->user())->authorize('download', $transfer);
             $transfer->recordDownload($request->user());
             $transfer->recordActivity($request, 'downloaded', folder: $folder);
+            $transfer->audit($request, 'transfer.downloaded', $folder === null ? 'All files as a ZIP' : "The folder {$folder} as a ZIP");
             // The transfer's row lock keeps two requests for the same folder from creating two archives.
             $archive = $folder === null ? $transfer : $transfer->archives()->firstOrNew(['folder' => $folder]);
 

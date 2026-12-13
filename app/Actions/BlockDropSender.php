@@ -8,6 +8,7 @@ use App\Jobs\PurgeTransfer;
 use App\Models\Drop;
 use App\Models\Organization;
 use App\Models\Transfer;
+use App\Services\Audit;
 use App\Services\TransferStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,11 @@ final readonly class BlockDropSender
         // Finalize holds a shared lock on the Drop while it checks blocks and marks an upload received, so the two can't interleave.
         DB::transaction(function () use ($drop, $email): void {
             Drop::query()->lockForUpdate()->findOrFail($drop->id, ['id']);
-            $drop->blockedSenders()->firstOrCreate(['email' => $email]);
+            $blocked = $drop->blockedSenders()->firstOrCreate(['email' => $email]);
+            if ($blocked->wasRecentlyCreated) {
+                Audit::event('drop.sender_blocked')->on($blocked)->in($drop->organization_id)->owner($drop->user_id)
+                    ->details('On the Drop link '.$drop->title)->log();
+            }
         });
 
         // Uploads still in progress stop now; ones the owner already received stay.

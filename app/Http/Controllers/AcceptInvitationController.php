@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\RegisterWithInvitationRequest;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Services\Audit;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,7 @@ final class AcceptInvitationController
         $user = DB::transaction(function () use ($invitation, $data): User {
             $invite = $this->activeInvitation($invitation);
             $user = User::query()->create([...$data, 'email' => $invite->email]);
+            Audit::event('account.created')->on($user, $user->email)->in(null)->by($user)->details('From an invite to '.$invite->organization->name)->log();
             $this->join($user, $invite);
 
             return $user;
@@ -94,7 +96,11 @@ final class AcceptInvitationController
     private function join(User $user, OrganizationInvitation $invitation): void
     {
         $organization = $invitation->organization;
+        $inviter = $invitation->inviter?->name;
         $invitation->accept($user);
+        Audit::event('organization.joined')->on($organization)->owner($user)->by($user)
+            ->details($inviter === null ? 'Accepted an invite' : "Accepted {$inviter}’s invite", 'as '.ucfirst($invitation->role))
+            ->log();
 
         if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
             event(new Verified($user));

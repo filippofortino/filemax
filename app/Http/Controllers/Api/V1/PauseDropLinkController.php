@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Resources\DropLinkResource;
 use App\Models\Drop;
+use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
@@ -42,7 +43,11 @@ final class PauseDropLinkController
         // the response uses this instance, never a reload that might see the link after a move.
         return DB::transaction(function () use ($user, $pausedAt): Drop {
             $link = $user->dropLink()->whereBelongsTo($user->currentOrganization())->with('organization')->lockForUpdate()->first() ?? abort(404);
+            $wasPaused = $link->paused_at !== null;
             $link->forceFill(['paused_at' => $pausedAt])->save();
+            if ($wasPaused !== ($pausedAt instanceof CarbonInterface)) {
+                Audit::event($pausedAt instanceof CarbonInterface ? 'droplink.paused' : 'droplink.resumed')->on($link)->log();
+            }
 
             return $link;
         });
