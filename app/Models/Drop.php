@@ -76,7 +76,7 @@ final class Drop extends Model
         'admin', 'api', 'app', 'filemax', 'help', 'support', 'www', 'drop', 'drops', 'mail', 'login', 'logout', 'register', 'signup',
         'settings', 'account', 'billing', 'about', 'terms', 'privacy', 'security', 'status', 'docs', 'blog', 'team', 'teams', 'received',
         'transfers', 'secrets', 'storage', 'build', 'assets', 'static', 'drop-uploads', 'up', 'null', 'undefined',
-        'forgot-password', 'reset-password', 'welcome', 'switch-account', 'organization',
+        'forgot-password', 'reset-password', 'welcome', 'switch-account', 'organization', 'locale',
     ];
 
     public const string HANDLE_PATTERN = '/^[a-z][a-z0-9-]{1,28}[a-z0-9]$/';

@@ -63,11 +63,11 @@ import { cn } from '@/lib/utils';
 import { home, logout } from '@/routes';
 import { settings } from '@/routes/account';
 import { create as newDrop, index as drops } from '@/routes/drops';
+import { update as updateLocale } from '@/routes/locale';
 import { members as organizationSettings } from '@/routes/organization';
 import { switchMethod as switchOrganization } from '@/routes/organizations';
 import { index as received } from '@/routes/received';
 import { create as newSecret, index as secrets } from '@/routes/secrets';
-import { update as updateLocale } from '@/routes/locale';
 import { index as transfers } from '@/routes/transfers';
 export function Brand({ large = false }: { large?: boolean }) {
     return (

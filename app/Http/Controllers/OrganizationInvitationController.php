@@ -41,7 +41,7 @@ final class OrganizationInvitationController
                 'invited_by' => $user->id,
                 'expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS),
             ]);
-            Notification::route('mail', $email)->notify(new OrganizationInvite($invitation)->locale(self::localeFor($email)));
+            Notification::route('mail', $email)->notify(new OrganizationInvite($invitation)->locale($this->localeFor($email)));
             Audit::event('invite.sent')->on($invitation)->in($organization)
                 ->with(['role' => $data['role'] === 'admin' ? 'an Admin' : 'a Member'])
                 ->details('The invite works until '.Audit::date($invitation->expires_at))
@@ -65,7 +65,7 @@ final class OrganizationInvitationController
             $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
             Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
         });
-        Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation)->locale(self::localeFor($invitation->email)));
+        Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation)->locale($this->localeFor($invitation->email)));
 
         Inertia::flash('toast', ['title' => __('Invite sent again'), 'description' => __(':email has 7 more days to join.', ['email' => $invitation->email])]);
 
@@ -87,7 +87,7 @@ final class OrganizationInvitationController
     }
 
     /** Someone who already has an account reads the invite in their language; anyone else in the inviter's. */
-    private static function localeFor(string $email): string
+    private function localeFor(string $email): string
     {
         $locale = User::query()->where('email', $email)->value('locale');
 

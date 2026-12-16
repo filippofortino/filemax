@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use Illuminate\Http\Request;
+use stdClass;
 
 /** The languages Filemax speaks. English is the source: its strings are the translation keys. */
 enum Locale: string
@@ -36,7 +37,7 @@ enum Locale: string
     }
 
     /** The strings the React pages need: lang/it.json for Italian, none for English, which uses its keys as they are. */
-    public function messages(): object
+    public function messages(): stdClass
     {
         $path = lang_path($this->value.'.json');
 

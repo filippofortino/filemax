@@ -561,7 +561,6 @@ function Profile({ user }: { user: User }) {
     );
 }
 
-
 function Language() {
     const { locale } = usePage<SharedProps>().props;
     // A fixed moment, built in local time, so the sample reads the same on the server and in the browser.

@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
         $middleware->prependToPriorityList(SubstituteBindings::class, HandleInertiaRequests::class);
+        // The shared props speak the request's language, so it is chosen first.
+        $middleware->prependToPriorityList(HandleInertiaRequests::class, SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->map(

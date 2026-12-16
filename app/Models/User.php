@@ -60,7 +60,7 @@ final class User extends Authenticatable implements HasLocalePreference, MustVer
     use PasskeyAuthenticatable;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['is_admin' => false, 'avatar_path' => null, 'current_organization_id' => null];
+    protected $attributes = ['is_admin' => false, 'avatar_path' => null, 'current_organization_id' => null, 'locale' => null];
 
     public static function booted(): void
     {

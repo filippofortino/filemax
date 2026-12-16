@@ -98,8 +98,9 @@ final class AccountSettingsController
         $user = $request->user() ?? abort(403);
         $before = $user->settings;
         $locale = $user->locale;
-        $user->update($request->safe()->only('locale'));
-        $user->setRelation('settings', $user->settings()->updateOrCreate([], $request->safe()->except('locale')));
+        $validated = $request->validated();
+        $user->update(array_intersect_key($validated, ['locale' => true]));
+        $user->setRelation('settings', $user->settings()->updateOrCreate([], array_diff_key($validated, ['locale' => true])));
 
         $audit = Audit::event('account.settings_changed')->on($user)->in(null);
         foreach (self::SETTINGS as $field => $label) {

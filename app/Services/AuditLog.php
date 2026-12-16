@@ -357,7 +357,7 @@ final class AuditLog
 
         $sentence = (string) preg_replace_callback('/\{(\w+)\}/', fn (array $match): string => $match[1] === 'item'
             ? ($label === null || $label === '' ? '' : '{item}')
-            : self::placeholder($event->properties?->get($match[1])), __($template));
+            : self::placeholder($event->properties?->get($match[1])), is_string($translated = __($template)) ? $translated : $template);
         $parts = explode('{item}', mb_trim((string) preg_replace('/\s{2,}/', ' ', $sentence)), 2);
 
         return [$parts[0], isset($parts[1]) ? $label : null, $parts[1] ?? ''];
@@ -370,11 +370,13 @@ final class AuditLog
             return '';
         }
 
-        return match (preg_match('/^(\d+) (file|setting)s?$/', (string) $value, $count) === 1 ? $count[2] : null) {
-            'file' => trans_choice(':count file|:count files', (int) $count[1]),
-            'setting' => trans_choice(':count setting|:count settings', (int) $count[1]),
-            default => __((string) $value),
-        };
+        if (preg_match('/^(\d+) (file|setting)s?$/', (string) $value, $count) !== 1) {
+            return __((string) $value);
+        }
+
+        return $count[2] === 'file'
+            ? trans_choice(':count file|:count files', (int) $count[1])
+            : trans_choice(':count setting|:count settings', (int) $count[1]);
     }
 
     /** A change's value: Filemax's own words are translated; names, titles and dates are shown as they were. */
