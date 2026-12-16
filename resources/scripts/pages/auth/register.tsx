@@ -5,15 +5,14 @@ import { useState } from 'react';
 import { AuthLayout, Brand, ErrorMessage } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
 import { passwordHint } from '@/lib/format';
+import { t, tx } from '@/lib/i18n';
 import type { SharedProps } from '@/lib/types';
 import { login } from '@/routes';
 import { check, store } from '@/routes/register';
-
-const signIn = (
-    <>
-        Already have an account? <Link href={login()}>Sign in</Link>
-    </>
-);
+const signIn = () =>
+    tx('Already have an account? :link', {
+        link: <Link href={login()}>{t('Sign in')}</Link>,
+    });
 
 export default function Register({ signupOpen }: { signupOpen: boolean }) {
     const { passwordRequirements } = usePage<SharedProps>().props;
@@ -23,7 +22,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
     if (!signupOpen && workEmail === null)
         return (
             <main className="flex min-h-svh flex-col items-center justify-center gap-8 bg-muted px-5 py-8">
-                <Head title="Sign-up is by invitation" />
+                <Head title={t('Sign-up is by invitation')} />
                 <Brand large />
                 <section className="flex w-full max-w-sm flex-col gap-6 rounded-xl border bg-background p-7 md:p-9">
                     <div className="flex flex-col gap-4">
@@ -36,12 +35,12 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                         </span>
                         <div className="flex flex-col gap-1.5">
                             <h1 className="text-2xl">
-                                Sign-up is by invitation for now
+                                {t('Sign-up is by invitation for now')}
                             </h1>
                             <p className="text-muted-foreground">
-                                Invited? Open the link in your invite email. If
-                                your organization already uses Filemax, enter
-                                your work email to join it.
+                                {t(
+                                    'Invited? Open the link in your invite email. If your organization already uses Filemax, enter your work email to join it.',
+                                )}
                             </p>
                         </div>
                     </div>
@@ -65,7 +64,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                         className="text-sm font-semibold"
                                         htmlFor="work-email"
                                     >
-                                        Work email
+                                        {t('Work email')}
                                     </label>
                                     <input
                                         id="work-email"
@@ -87,29 +86,31 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                     size="lg"
                                     disabled={processing}
                                 >
-                                    Continue
+                                    {t('Continue')}
                                 </Button>
                             </>
                         )}
                     </Form>
                 </section>
                 <p className="max-w-sm text-center text-sm text-muted-foreground">
-                    {signIn}
+                    {signIn()}
                 </p>
             </main>
         );
 
     return (
         <AuthLayout
-            title="Create your account"
+            title={t('Create your account')}
             description={
                 signupOpen
-                    ? 'Use your email to get started with Filemax.'
-                    : 'Your email belongs to an organization on Filemax. Create your account to join it.'
+                    ? t('Use your email to get started with Filemax.')
+                    : t(
+                          'Your email belongs to an organization on Filemax. Create your account to join it.',
+                      )
             }
-            footer={signIn}
+            footer={signIn()}
         >
-            <Head title="Create account" />
+            <Head title={t('Create account')} />
             <Form
                 action={store()}
                 className="flex flex-col gap-5"
@@ -122,7 +123,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                 className="text-sm font-semibold"
                                 htmlFor="name"
                             >
-                                Full name
+                                {t('Full name')}
                             </label>
                             <input
                                 id="name"
@@ -139,7 +140,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                 className="text-sm font-semibold"
                                 htmlFor="email"
                             >
-                                {signupOpen ? 'Email' : 'Work email'}
+                                {signupOpen ? t('Email') : t('Work email')}
                             </label>
                             <input
                                 id="email"
@@ -147,7 +148,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                 type="email"
                                 autoComplete="email"
                                 defaultValue={workEmail ?? undefined}
-                                placeholder="you@example.com"
+                                placeholder={t('you@example.com')}
                                 required
                                 maxLength={255}
                                 aria-invalid={!!errors.email}
@@ -159,7 +160,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                 className="text-sm font-semibold"
                                 htmlFor="password"
                             >
-                                Password
+                                {t('Password')}
                             </label>
                             <input
                                 id="password"
@@ -184,7 +185,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                                 className="text-sm font-semibold"
                                 htmlFor="password_confirmation"
                             >
-                                Confirm password
+                                {t('Confirm password')}
                             </label>
                             <input
                                 id="password_confirmation"
@@ -202,8 +203,8 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                             disabled={processing}
                         >
                             {processing
-                                ? 'Creating account…'
-                                : 'Create account'}
+                                ? t('Creating account…')
+                                : t('Create account')}
                         </Button>
                     </>
                 )}

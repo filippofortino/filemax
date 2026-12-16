@@ -25,11 +25,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { fileSizeLimit, rulesSummary, typesLabel } from '@/lib/drop';
 import { bytes, dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
+import { t, tChoice, tx } from '@/lib/i18n';
 import type { Drop, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { create, index, store } from '@/routes/drops';
 import { index as received } from '@/routes/received';
-
 const acceptOptions = [1, 7, 14, 30] as const;
 const keepOptions = [7, 14, 30] as const;
 const subscribeNothing = () => () => {};
@@ -131,7 +131,7 @@ export default function CreateDrop() {
     if (ready)
         return (
             <Shell active="new-drop">
-                <Head title="Your Drop is ready" />
+                <Head title={t('Your Drop is ready')} />
                 <main className="flex flex-1 items-center justify-center bg-muted px-5 py-6 md:p-10">
                     <section
                         key="ready"
@@ -150,11 +150,13 @@ export default function CreateDrop() {
                                 tabIndex={-1}
                                 className="text-4xl"
                             >
-                                Your Drop is ready
+                                {t('Your Drop is ready')}
                             </h1>
                             <p className="wrap-anywhere text-muted-foreground">
-                                {ready.title} · open until{' '}
-                                {dateTime(ready.closes_at)}
+                                {ready.title} ·{' '}
+                                {t('open until :date', {
+                                    date: dateTime(ready.closes_at),
+                                })}
                             </p>
                         </div>
                         <CopyLink url={ready.url} shareable />
@@ -165,33 +167,41 @@ export default function CreateDrop() {
                                     size={16}
                                     aria-hidden="true"
                                 />
-                                Upload only
+                                {t('Upload only')}
                             </strong>
                             <p className="text-sm">
-                                Anyone with this link can send you files until
-                                the deadline. They can’t see your transfers, or
-                                what anyone else sent.
+                                {t(
+                                    'Anyone with this link can send you files until the deadline. They can’t see your transfers, or what anyone else sent.',
+                                )}
                             </p>
                         </div>
                         <dl className="border-t text-sm">
                             {[
                                 [
-                                    'Accepts',
-                                    typesLabel(ready) ?? 'Any file type',
+                                    t('Accepts'),
+                                    typesLabel(ready) ?? t('Any file type'),
                                 ],
                                 [
-                                    'Size per file',
-                                    `Up to ${bytes(fileSizeLimit(ready))}`,
+                                    t('Size per file'),
+                                    t('Up to :size', {
+                                        size: bytes(fileSizeLimit(ready)),
+                                    }),
                                 ],
                                 [
-                                    'Size per submission',
+                                    t('Size per submission'),
                                     ready.max_submission_size
-                                        ? `Up to ${bytes(ready.max_submission_size)}`
-                                        : 'No limit',
+                                        ? t('Up to :size', {
+                                              size: bytes(
+                                                  ready.max_submission_size,
+                                              ),
+                                          })
+                                        : t('No limit'),
                                 ],
                                 [
-                                    'Received files kept',
-                                    `${ready.keep_days} days after each upload`,
+                                    t('Received files kept'),
+                                    t(':count days after each upload', {
+                                        count: ready.keep_days,
+                                    }),
                                 ],
                             ].map(([term, value]) => (
                                 <div
@@ -208,15 +218,23 @@ export default function CreateDrop() {
                             ))}
                         </dl>
                         <p className="text-sm text-muted-foreground">
-                            Each upload arrives in{' '}
-                            <Link href={received()} className="font-semibold">
-                                My transfers › Received
-                            </Link>
-                            , and you get an email.
+                            {tx(
+                                'Each upload arrives in :link, and you get an email.',
+                                {
+                                    link: (
+                                        <Link
+                                            href={received()}
+                                            className="font-semibold"
+                                        >
+                                            {t('My transfers › Received')}
+                                        </Link>
+                                    ),
+                                },
+                            )}
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <Link href={index()} className="font-semibold">
-                                View Drops
+                                {t('View Drops')}
                             </Link>
                             <Link
                                 href={create()}
@@ -224,7 +242,7 @@ export default function CreateDrop() {
                                     buttonVariants({ variant: 'outline' }),
                                 )}
                             >
-                                Create another
+                                {t('Create another')}
                             </Link>
                         </div>
                     </section>
@@ -234,7 +252,7 @@ export default function CreateDrop() {
 
     return (
         <Shell active="new-drop">
-            <Head title="New Drop" />
+            <Head title={t('New Drop')} />
             <main className="flex flex-1 justify-center bg-muted px-5 py-6 md:p-10">
                 <div className="flex w-full max-w-2xl min-w-0 flex-col gap-6">
                     <Link
@@ -246,7 +264,7 @@ export default function CreateDrop() {
                             size={16}
                             aria-hidden="true"
                         />
-                        Drops
+                        {t('Drops')}
                     </Link>
                     <form
                         noValidate
@@ -254,11 +272,11 @@ export default function CreateDrop() {
                         onSubmit={submit}
                     >
                         <div className="flex flex-col gap-2">
-                            <h1>New Drop</h1>
+                            <h1>{t('New Drop')}</h1>
                             <p className="text-base text-muted-foreground">
-                                Ask anyone for files, no account needed. The
-                                link only lets them upload: they never see your
-                                transfers or what anyone else sent.
+                                {t(
+                                    'Ask anyone for files, no account needed. The link only lets them upload: they never see your transfers or what anyone else sent.',
+                                )}
                             </p>
                         </div>
                         <div className="flex flex-col gap-2">
@@ -266,14 +284,14 @@ export default function CreateDrop() {
                                 className="text-sm font-semibold"
                                 htmlFor="drop-title"
                             >
-                                Title
+                                {t('Title')}
                             </label>
                             <input
                                 ref={titleInput}
                                 id="drop-title"
                                 required
                                 maxLength={255}
-                                placeholder="What do you need?"
+                                placeholder={t('What do you need?')}
                                 aria-invalid={titleMissing}
                                 aria-describedby="title-note"
                                 value={title}
@@ -284,14 +302,16 @@ export default function CreateDrop() {
                             />
                             {titleMissing ? (
                                 <ErrorMessage id="title-note">
-                                    Add a title so people know what to send.
+                                    {t(
+                                        'Add a title so people know what to send.',
+                                    )}
                                 </ErrorMessage>
                             ) : (
                                 <p
                                     id="title-note"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    The heading of the upload page.
+                                    {t('The heading of the upload page.')}
                                 </p>
                             )}
                         </div>
@@ -300,16 +320,18 @@ export default function CreateDrop() {
                                 className="text-sm font-semibold"
                                 htmlFor="drop-instructions"
                             >
-                                Instructions{' '}
+                                {t('Instructions')}{' '}
                                 <span className="font-normal text-muted-foreground">
-                                    (optional)
+                                    {t('(optional)')}
                                 </span>
                             </label>
                             <textarea
                                 id="drop-instructions"
                                 rows={3}
                                 maxLength={2000}
-                                placeholder="What to send, and how to name it"
+                                placeholder={t(
+                                    'What to send, and how to name it',
+                                )}
                                 aria-describedby="instructions-note"
                                 value={instructions}
                                 onChange={(event) =>
@@ -321,12 +343,12 @@ export default function CreateDrop() {
                                 id="instructions-note"
                                 className="text-sm text-muted-foreground"
                             >
-                                Shown above the upload area.
+                                {t('Shown above the upload area.')}
                             </p>
                         </div>
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
-                                Accept uploads for
+                                {t('Accept uploads for')}
                             </legend>
                             <div className="flex flex-wrap gap-2">
                                 {acceptOptions.map((days) => (
@@ -337,7 +359,10 @@ export default function CreateDrop() {
                                         onChange={() => setAcceptDays(days)}
                                         disabled={busy}
                                     >
-                                        {days} {days === 1 ? 'day' : 'days'}
+                                        {tChoice(
+                                            ':count day|:count days',
+                                            days,
+                                        )}
                                     </RadioPill>
                                 ))}
                             </div>
@@ -346,13 +371,20 @@ export default function CreateDrop() {
                                 role="status"
                             >
                                 {mounted &&
-                                    `Until ${dateTime(new Date(openedAt + acceptDays * 86_400_000).toISOString())}. `}
-                                You can close it sooner from Drops.
+                                    `${t('Until :date.', {
+                                        date: dateTime(
+                                            new Date(
+                                                openedAt +
+                                                    acceptDays * 86_400_000,
+                                            ).toISOString(),
+                                        ),
+                                    })} `}
+                                {t('You can close it sooner from Drops.')}
                             </p>
                         </fieldset>
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
-                                Keep received files for
+                                {t('Keep received files for')}
                             </legend>
                             <div className="flex flex-wrap gap-2">
                                 {keepOptions.map((days) => (
@@ -363,14 +395,14 @@ export default function CreateDrop() {
                                         onChange={() => setKeepDays(days)}
                                         disabled={busy}
                                     >
-                                        {days} days
+                                        {t(':count days', { count: days })}
                                     </RadioPill>
                                 ))}
                             </div>
                             <p className="mt-2.5 text-sm text-muted-foreground">
-                                Counted from each upload. Closing the Drop, or
-                                reaching its deadline, never deletes what you’ve
-                                received.
+                                {t(
+                                    'Counted from each upload. Closing the Drop, or reaching its deadline, never deletes what you’ve received.',
+                                )}
                             </p>
                         </fieldset>
                         <section className="rounded-lg border">
@@ -385,9 +417,9 @@ export default function CreateDrop() {
                             >
                                 <span className="flex min-w-0 flex-col gap-0.5">
                                     <span className="text-sm font-semibold">
-                                        Upload restrictions{' '}
+                                        {t('Upload restrictions')}{' '}
                                         <span className="font-normal text-muted-foreground">
-                                            (optional)
+                                            {t('(optional)')}
                                         </span>
                                     </span>
                                     <span className="text-sm wrap-anywhere text-muted-foreground">
@@ -413,8 +445,8 @@ export default function CreateDrop() {
                                     <SizeField
                                         ref={maxFileInput}
                                         id="max-file"
-                                        label="Max size per file"
-                                        note="Up to 100 GB per file."
+                                        label={t('Max size per file')}
+                                        note={t('Up to 100 GB per file.')}
                                         value={maxFile}
                                         onValueChange={setMaxFile}
                                         unit={maxFileUnit}
@@ -425,8 +457,10 @@ export default function CreateDrop() {
                                     <SizeField
                                         ref={maxTotalInput}
                                         id="max-total"
-                                        label="Max total per submission"
-                                        note="Everything someone sends at once, so many files can’t add up past your limit."
+                                        label={t('Max total per submission')}
+                                        note={t(
+                                            'Everything someone sends at once, so many files can’t add up past your limit.',
+                                        )}
                                         value={maxTotal}
                                         onValueChange={setMaxTotal}
                                         unit={maxTotalUnit}
@@ -458,14 +492,15 @@ export default function CreateDrop() {
                                 disabled={!mounted || busy}
                                 aria-describedby="submit-hint"
                             >
-                                {busy ? 'Creating…' : 'Create Drop'}
+                                {busy ? t('Creating…') : t('Create Drop')}
                             </Button>
                             <p
                                 id="submit-hint"
                                 className="text-center text-sm text-muted-foreground"
                             >
-                                You’ll copy the link on the next screen. Uploads
-                                arrive in My transfers › Received.
+                                {t(
+                                    'You’ll copy the link on the next screen. Uploads arrive in My transfers › Received.',
+                                )}
                             </p>
                         </div>
                     </form>

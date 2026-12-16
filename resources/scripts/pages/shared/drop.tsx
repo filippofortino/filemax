@@ -40,6 +40,7 @@ import {
 } from '@/lib/folders';
 import { bytes, date, dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
+import { intlLocale, t, tChoice, tx } from '@/lib/i18n';
 import type { Branding, DropRules, TransferFile } from '@/lib/types';
 import { uploadEntries, type UploadEntry } from '@/lib/upload';
 import { cn } from '@/lib/utils';
@@ -52,7 +53,6 @@ import {
     remove,
     sign,
 } from '@/routes/shared/drops/uploads';
-
 type SharedDrop = DropRules & {
     token: string;
     title: string;
@@ -103,13 +103,15 @@ type Sent = {
 };
 type Finalized = { open: boolean; closes_at: string | null };
 
-const START_AGAIN = 'This upload can’t continue. Start again.';
-const SOME_FAILED =
-    'Some files could not be uploaded. Completed files are safe — retry sends only what’s missing, or remove the failed files to send the rest.';
+const START_AGAIN = () => t('This upload can’t continue. Start again.');
+const SOME_FAILED = () =>
+    t(
+        'Some files could not be uploaded. Completed files are safe — retry sends only what’s missing, or remove the failed files to send the rest.',
+    );
 
 /** The time of day, as "today, 11:02" shows it. */
 function clockTime(): string {
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(intlLocale(), {
         hour: '2-digit',
         minute: '2-digit',
     }).format(new Date());
@@ -146,8 +148,8 @@ export default function SharedDropPage({
         wasOpen.current = drop?.open;
     }, [drop?.open]);
     return (
-        <Shell recipient footer="Requested with" branding={branding}>
-            <Head title={drop?.title ?? 'Drop unavailable'}>
+        <Shell recipient footer={t('Requested with')} branding={branding}>
+            <Head title={drop?.title ?? t('Drop unavailable')}>
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
             {drop?.open ? (
@@ -166,25 +168,39 @@ export default function SharedDropPage({
                         {drop ? (
                             <>
                                 <h1 ref={closedHeading} tabIndex={-1}>
-                                    This Drop is closed
+                                    {t('This Drop is closed')}
                                 </h1>
                                 <p className="max-w-sm text-base text-muted-foreground">
                                     {first
-                                        ? `It reached the deadline ${first} set, or ${first} closed it early. Ask ${first} for a new link if you still need to send files.`
-                                        : 'It reached its deadline, or it was closed early. Ask whoever sent you this link for a new one if you still need to send files.'}
+                                        ? t(
+                                              'It reached the deadline :name set, or :name closed it early. Ask :name for a new link if you still need to send files.',
+                                              { name: first },
+                                          )
+                                        : t(
+                                              'It reached its deadline, or it was closed early. Ask whoever sent you this link for a new one if you still need to send files.',
+                                          )}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     {drop.owner
-                                        ? `Requested by ${drop.owner.name} · closed ${date(drop.closed_at)}`
-                                        : `Closed ${date(drop.closed_at)}`}
+                                        ? t(
+                                              'Requested by :name · closed :date',
+                                              {
+                                                  name: drop.owner.name,
+                                                  date: date(drop.closed_at),
+                                              },
+                                          )
+                                        : t('Closed :date', {
+                                              date: date(drop.closed_at),
+                                          })}
                                 </p>
                             </>
                         ) : (
                             <>
-                                <h1>This link isn’t working</h1>
+                                <h1>{t('This link isn’t working')}</h1>
                                 <p className="max-w-sm text-base text-muted-foreground">
-                                    Check it, or ask whoever sent it for a new
-                                    one.
+                                    {t(
+                                        'Check it, or ask whoever sent it for a new one.',
+                                    )}
                                 </p>
                             </>
                         )}
@@ -225,7 +241,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     const [allFiles, setAllFiles] = useState(false);
     const owner = drop.owner;
     // With the owner's name hidden, the copy talks about "the recipient" instead.
-    const recipient = owner?.name.split(' ')[0] ?? 'the recipient';
+    const recipient = owner?.name.split(' ')[0] ?? t('the recipient');
     const personal = drop.personal === true;
     const asksEmail = personal && drop.require_email_code === true;
     const emailInput = useRef<HTMLInputElement>(null);
@@ -248,7 +264,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         drop.limit_reached === 'link'
             ? {
                   kind: 'link',
-                  message: `${recipient} has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.`,
+                  message: t(
+                      ':name has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.',
+                      { name: recipient },
+                  ),
               }
             : null,
     );
@@ -408,7 +427,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             // The confirmed email is gone from the session, so ask for it again.
             setVerifiedEmail(null);
             backToForm(message);
-        } else if (status === 403 || status === 419) backToForm(START_AGAIN);
+        } else if (status === 403 || status === 419) backToForm(START_AGAIN());
         else if (submission.current) setError((cause as Error).message);
         else backToForm((cause as Error).message);
     }
@@ -481,7 +500,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         event.preventDefault();
         if (operating.current) return;
         if (code.length < 6) {
-            setCodeError('Enter the 6-digit code from the email.');
+            setCodeError(t('Enter the 6-digit code from the email.'));
             codeInput.current?.focus();
             return;
         }
@@ -499,11 +518,16 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             focusCode.current = true;
             setCodeError(
                 body?.reason === 'wrong'
-                    ? `That code isn’t right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`
+                    ? tChoice(
+                          'That code isn’t right. :count try left.|That code isn’t right. :count tries left.',
+                          triesLeft,
+                      )
                     : body?.reason === 'expired'
-                      ? 'That code has expired. Send a new one.'
+                      ? t('That code has expired. Send a new one.')
                       : body?.reason === 'too_many_tries'
-                        ? 'Too many wrong codes. Wait 15 minutes, then send a new code.'
+                        ? t(
+                              'Too many wrong codes. Wait 15 minutes, then send a new code.',
+                          )
                         : message,
             );
             operating.current = false;
@@ -636,7 +660,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             });
             if (controller.signal.aborted) return;
             if (!result) {
-                setError(SOME_FAILED);
+                setError(SOME_FAILED());
                 return;
             }
             showSent(result);
@@ -671,7 +695,9 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         if (cancelling.current || removing) return;
         if (
             !window.confirm(
-                'Cancel this upload? Nothing will be sent, and the files uploaded so far will be discarded.',
+                t(
+                    'Cancel this upload? Nothing will be sent, and the files uploaded so far will be discarded.',
+                ),
             )
         )
             return;
@@ -757,8 +783,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
     const chooseFiles = (
         <>
             <HugeiconsIcon icon={Files01Icon} size={18} aria-hidden="true" />
-            <span className="md:hidden">Choose files</span>
-            <span className="hidden md:inline">Browse files</span>
+            <span className="md:hidden">{t('Choose files')}</span>
+            <span className="hidden md:inline">{t('Browse files')}</span>
         </>
     );
     // Phones can't pick a folder.
@@ -769,7 +795,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             onClick={() => folderPicker.current?.click()}
         >
             <HugeiconsIcon icon={Folder01Icon} size={18} aria-hidden="true" />
-            Browse folder
+            {t('Browse folder')}
         </Button>
     );
     const formTree = folderTree(
@@ -807,7 +833,9 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Remove ${entry.file.name}`}
+                        aria-label={t('Remove :name', {
+                            name: entry.file.name,
+                        })}
                         onClick={() => void removeFiles([entry], row)}
                     >
                         <HugeiconsIcon
@@ -835,16 +863,23 @@ function Uploader({ drop }: { drop: SharedDrop }) {
             <>
                 {misfits > 0 && (
                     <span className="text-sm text-destructive">
-                        {misfits === 1
-                            ? '1 doesn’t fit'
-                            : `${misfits} don’t fit`}
+                        {tChoice(
+                            ':count doesn’t fit|:count don’t fit',
+                            misfits,
+                        )}
                     </span>
                 )}
                 {!folder.path.includes('/') && (
                     <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Remove the folder ${folder.name} and its ${plural(inside.length)}`}
+                        aria-label={t(
+                            'Remove the folder :name and its :files',
+                            {
+                                name: folder.name,
+                                files: plural(inside.length),
+                            },
+                        )}
                         onClick={() => void removeFiles(inside, row)}
                     >
                         <HugeiconsIcon
@@ -872,10 +907,12 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 size={16}
                                 aria-hidden="true"
                             />
-                            Done
+                            {t('Done')}
                         </span>
                     ) : entry.status === 'failed' ? (
-                        <span className="text-sm text-destructive">Failed</span>
+                        <span className="text-sm text-destructive">
+                            {t('Failed')}
+                        </span>
                     ) : entry.status === 'uploading' ? (
                         <span className="text-sm text-primary">
                             {entry.file.size
@@ -891,14 +928,16 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         </span>
                     ) : (
                         <span className="text-sm text-muted-foreground">
-                            Waiting
+                            {t('Waiting')}
                         </span>
                     )}
                     {!busy && entry.status === 'failed' && (
                         <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Remove ${entry.file.name}`}
+                            aria-label={t('Remove :name', {
+                                name: entry.file.name,
+                            })}
                             disabled={removing}
                             onClick={() => void removeFiles([entry], row)}
                         >
@@ -918,7 +957,9 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                 {entry.status === 'uploading' && (
                     <progress
                         className="h-1"
-                        aria-label={`Uploading ${entry.file.name}`}
+                        aria-label={t('Uploading :name', {
+                            name: entry.file.name,
+                        })}
                         value={entry.loaded}
                         max={Math.max(entry.file.size, 1)}
                     />
@@ -936,10 +977,12 @@ function Uploader({ drop }: { drop: SharedDrop }) {
         return done === inside.length ? (
             <span className="flex items-center gap-1 text-sm font-semibold text-emerald-700">
                 <HugeiconsIcon icon={Tick02Icon} size={16} aria-hidden="true" />
-                Done
+                {t('Done')}
             </span>
         ) : failed ? (
-            <span className="text-sm text-destructive">{failed} failed</span>
+            <span className="text-sm text-destructive">
+                {t(':count failed', { count: failed })}
+            </span>
         ) : (
             <span className="text-sm text-primary tabular-nums">
                 {folder.size
@@ -997,28 +1040,32 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             tabIndex={-1}
                             className="text-4xl"
                         >
-                            Files sent
+                            {t('Files sent')}
                         </h1>
                         <p className="text-base text-muted-foreground">
-                            {owner?.name ?? 'The recipient'} can download them
-                            now.
+                            {t(':name can download them now.', {
+                                name: owner?.name ?? t('The recipient'),
+                            })}
                         </p>
                     </div>
                     <div>
                         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
                             <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                You sent
+                                {t('You sent')}
                             </h2>
                             <span className="text-sm text-muted-foreground">
-                                {sent.files.length}{' '}
-                                {sent.files.length === 1 ? 'file' : 'files'} ·{' '}
+                                {tChoice(
+                                    ':count file|:count files',
+                                    sent.files.length,
+                                )}{' '}
+                                ·{' '}
                                 {bytes(
                                     sent.files.reduce(
                                         (sum, entry) => sum + entry.file.size,
                                         0,
                                     ),
                                 )}{' '}
-                                · today, {sent.time}
+                                · {t('today, :time', { time: sent.time })}
                             </span>
                         </div>
                         <ul className="border-y border-border">
@@ -1048,25 +1095,31 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 onClick={() => setAllFiles(!allFiles)}
                             >
                                 {allFiles
-                                    ? 'Show fewer files'
-                                    : `Show all ${sentTree.files.length} files`}
+                                    ? t('Show fewer files')
+                                    : t('Show all :count files', {
+                                          count: sentTree.files.length,
+                                      })}
                             </Button>
                         )}
                     </div>
                     <p className="rounded-lg bg-muted px-4 py-3 text-sm text-slate-700">
-                        This link can’t open these files, not even for you. Only{' '}
-                        {recipient} can.
+                        {t(
+                            'This link can’t open these files, not even for you. Only :name can.',
+                            { name: recipient },
+                        )}
                     </p>
                     {sent.open && (
                         <div className="flex flex-col items-center gap-3 text-center">
                             {sent.closesAt && (
                                 <p className="text-sm text-muted-foreground">
-                                    Forgot something? The same link takes more
-                                    files until {dateTime(sent.closesAt)}.
+                                    {t(
+                                        'Forgot something? The same link takes more files until :date.',
+                                        { date: dateTime(sent.closesAt) },
+                                    )}
                                 </p>
                             )}
                             <Button variant="outline" onClick={sendMore}>
-                                Send more files
+                                {t('Send more files')}
                             </Button>
                         </div>
                     )}
@@ -1083,8 +1136,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     </span>
                     <h1 ref={screenHeading} tabIndex={-1}>
                         {limit.kind === 'link'
-                            ? 'Try again tomorrow'
-                            : 'You’ve sent a lot today'}
+                            ? t('Try again tomorrow')
+                            : t('You’ve sent a lot today')}
                     </h1>
                     <p className="max-w-sm text-base text-muted-foreground">
                         {limit.message}
@@ -1106,18 +1159,24 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         />
                     </span>
                     <h1 ref={screenHeading} tabIndex={-1}>
-                        Check your email
+                        {t('Check your email')}
                     </h1>
                     <p
                         id="code-sent"
                         className="max-w-sm text-base text-muted-foreground"
                     >
-                        We sent a 6-digit code to{' '}
-                        <strong className="font-semibold wrap-anywhere text-foreground">
-                            {codeSentTo}
-                        </strong>
-                        . Enter it to send your {plural(accepted.length)} to{' '}
-                        {recipient}.
+                        {tx(
+                            'We sent a 6-digit code to :email. Enter it to send your :files to :name.',
+                            {
+                                email: (
+                                    <strong className="font-semibold wrap-anywhere text-foreground">
+                                        {codeSentTo}
+                                    </strong>
+                                ),
+                                files: plural(accepted.length),
+                                name: recipient,
+                            },
+                        )}
                     </p>
                     <form
                         noValidate
@@ -1128,7 +1187,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             className="text-sm font-semibold"
                             htmlFor="sender-code"
                         >
-                            Code
+                            {t('Code')}
                         </label>
                         <InputOTP
                             ref={codeInput}
@@ -1168,8 +1227,9 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 id="code-note"
                                 className="text-sm text-muted-foreground"
                             >
-                                It expires in 10 minutes. Check your spam folder
-                                if it isn’t there.
+                                {t(
+                                    'It expires in 10 minutes. Check your spam folder if it isn’t there.',
+                                )}
                             </p>
                         )}
                         <Button
@@ -1178,14 +1238,15 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             disabled={busy}
                             aria-busy={busy}
                         >
-                            Confirm and send
+                            {t('Confirm and send')}
                         </Button>
                     </form>
                     <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
                         {resendIn > 0 ? (
                             <span className="text-muted-foreground tabular-nums">
-                                Send a new code in {Math.floor(resendIn / 60)}:
-                                {String(resendIn % 60).padStart(2, '0')}
+                                {t('Send a new code in :time', {
+                                    time: `${Math.floor(resendIn / 60)}:${String(resendIn % 60).padStart(2, '0')}`,
+                                })}
                             </span>
                         ) : (
                             <Button
@@ -1194,7 +1255,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 disabled={busy}
                                 onClick={() => void requestCode()}
                             >
-                                Send a new code
+                                {t('Send a new code')}
                             </Button>
                         )}
                         <Button
@@ -1202,7 +1263,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             className="h-auto min-h-0 p-0 text-sm font-semibold text-foreground hover:text-foreground/80"
                             onClick={changeEmail}
                         >
-                            Change email
+                            {t('Change email')}
                         </Button>
                     </div>
                 </section>
@@ -1232,34 +1293,41 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 className="text-3xl"
                             >
                                 {busy
-                                    ? 'Uploading…'
+                                    ? t('Uploading…')
                                     : sending.some(
                                             (entry) =>
                                                 entry.status === 'failed',
                                         )
-                                      ? 'Upload incomplete'
-                                      : 'Ready to send'}
+                                      ? t('Upload incomplete')
+                                      : t('Ready to send')}
                             </h1>
                             <strong className="font-heading text-3xl text-primary">
                                 {percentage}%
                             </strong>
                         </div>
                         <progress
-                            aria-label="Overall upload progress"
+                            aria-label={t('Overall upload progress')}
                             value={percentage}
                             max={100}
                         />
                         <div className="flex justify-between gap-2 text-sm text-muted-foreground">
                             <span>
-                                {bytes(loaded)} of {bytes(totalSize)}
+                                {t(':loaded of :total', {
+                                    loaded: bytes(loaded),
+                                    total: bytes(totalSize),
+                                })}
                             </span>
                             {remaining !== null && (
                                 <span>
-                                    About{' '}
                                     {remaining < 60
-                                        ? `${remaining} ${remaining === 1 ? 'second' : 'seconds'}`
-                                        : `${Math.ceil(remaining / 60)} ${Math.ceil(remaining / 60) === 1 ? 'minute' : 'minutes'}`}{' '}
-                                    left
+                                        ? tChoice(
+                                              'About :count second left|About :count seconds left',
+                                              remaining,
+                                          )
+                                        : tChoice(
+                                              'About :count minute left|About :count minutes left',
+                                              Math.ceil(remaining / 60),
+                                          )}
                                 </span>
                             )}
                         </div>
@@ -1300,8 +1368,11 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         ))}
                     </ul>
                     <p className="text-sm wrap-anywhere text-muted-foreground">
-                        Sending as {name.trim()}
-                        {message.trim() && ', with your message'}.
+                        {message.trim()
+                            ? t('Sending as :name, with your message.', {
+                                  name: name.trim(),
+                              })
+                            : t('Sending as :name.', { name: name.trim() })}
                     </p>
                     <div className="flex flex-col gap-3">
                         <ErrorMessage>{error}</ErrorMessage>
@@ -1315,7 +1386,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     start(event.timeStamp);
                                 }}
                             >
-                                Retry and send
+                                {t('Retry and send')}
                             </Button>
                         )}
                         <Button
@@ -1324,17 +1395,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             disabled={removing}
                             onClick={() => void cancelUpload()}
                         >
-                            Cancel upload
+                            {t('Cancel upload')}
                         </Button>
                         {busy && (
                             <p className="text-center text-sm text-muted-foreground">
                                 <span className="md:hidden">
-                                    Keep this page open and your screen on until
-                                    the upload finishes.
+                                    {t(
+                                        'Keep this page open and your screen on until the upload finishes.',
+                                    )}
                                 </span>
                                 <span className="hidden md:inline">
-                                    Keep this tab open until the upload
-                                    finishes.
+                                    {t(
+                                        'Keep this tab open until the upload finishes.',
+                                    )}
                                 </span>
                             </p>
                         )}
@@ -1355,8 +1428,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                         {owner.name}
                                     </strong>{' '}
                                     {personal
-                                        ? 'is accepting files'
-                                        : 'is asking for files'}
+                                        ? t('is accepting files')
+                                        : t('is asking for files')}
                                     {drop.organization && (
                                         <span className="block">
                                             {drop.organization}
@@ -1381,8 +1454,8 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                     <ul
                         aria-label={
                             personal
-                                ? 'What this link accepts'
-                                : 'What this Drop accepts'
+                                ? t('What this link accepts')
+                                : t('What this Drop accepts')
                         }
                         className="flex flex-col gap-2.5 rounded-lg bg-muted px-4 py-3 text-sm text-slate-700"
                     >
@@ -1395,8 +1468,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             />
                             <span>
                                 {personal
-                                    ? 'Open any time'
-                                    : `Open until ${dateTime(drop.closes_at)}`}
+                                    ? t('Open any time')
+                                    : t('Open until :date', {
+                                          date: dateTime(drop.closes_at),
+                                      })}
                             </span>
                         </li>
                         {!types && personal && (
@@ -1407,7 +1482,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     className="mt-0.5 shrink-0"
                                     aria-hidden="true"
                                 />
-                                <span>Any file type</span>
+                                <span>{t('Any file type')}</span>
                             </li>
                         )}
                         {types && (
@@ -1425,7 +1500,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     aria-hidden="true"
                                 />
                                 <span>
-                                    {types} only
+                                    {t(':types only', { types })}
                                     <span className="block text-xs text-muted-foreground">
                                         {acceptedList(drop).join(', ')}
                                     </span>
@@ -1440,9 +1515,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 aria-hidden="true"
                             />
                             <span>
-                                Up to {bytes(drop.max_file_size)} per file
-                                {drop.max_submission_size !== null &&
-                                    `, ${bytes(drop.max_submission_size)} in total`}
+                                {drop.max_submission_size !== null
+                                    ? t(
+                                          'Up to :size per file, :total in total',
+                                          {
+                                              size: bytes(drop.max_file_size),
+                                              total: bytes(
+                                                  drop.max_submission_size,
+                                              ),
+                                          },
+                                      )
+                                    : t('Up to :size per file', {
+                                          size: bytes(drop.max_file_size),
+                                      })}
                             </span>
                         </li>
                     </ul>
@@ -1480,10 +1565,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             </span>
                             <h2 className="text-xl">
                                 <span className="md:hidden">
-                                    Choose the files to send
+                                    {t('Choose the files to send')}
                                 </span>
                                 <span className="hidden md:inline">
-                                    Drop files or folders here
+                                    {t('Drop files or folders here')}
                                 </span>
                             </h2>
                             <div className="flex flex-wrap justify-center gap-2">
@@ -1510,10 +1595,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 </span>
                                 <span className="min-w-35 flex-1 text-sm text-muted-foreground">
                                     <span className="md:hidden">
-                                        Add more files
+                                        {t('Add more files')}
                                     </span>
                                     <span className="hidden md:inline">
-                                        Drop more files or folders here
+                                        {t('Drop more files or folders here')}
                                     </span>
                                 </span>
                                 <div className="flex flex-wrap gap-2">
@@ -1529,14 +1614,22 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             </div>
                             <div className="flex flex-wrap items-baseline justify-between gap-3">
                                 <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                    Files
+                                    {t('Files')}
                                 </h2>
                                 <span className="text-sm text-muted-foreground tabular-nums">
-                                    {accepted.length}{' '}
-                                    {accepted.length === 1 ? 'file' : 'files'} ·{' '}
-                                    {bytes(acceptedSize)}
-                                    {drop.max_submission_size !== null &&
-                                        ` of ${bytes(drop.max_submission_size)}`}
+                                    {tChoice(
+                                        ':count file|:count files',
+                                        accepted.length,
+                                    )}{' '}
+                                    ·{' '}
+                                    {drop.max_submission_size !== null
+                                        ? t(':loaded of :total', {
+                                              loaded: bytes(acceptedSize),
+                                              total: bytes(
+                                                  drop.max_submission_size,
+                                              ),
+                                          })
+                                        : bytes(acceptedSize)}
                                 </span>
                             </div>
                             <ul ref={fileList} className="flex flex-col gap-2">
@@ -1593,16 +1686,18 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             </ul>
                             {skipped > 0 && (
                                 <p className="text-sm text-muted-foreground">
-                                    Left out {plural(skipped, 'item')}: system
-                                    files like .DS_Store and empty folders,
-                                    which can’t be sent.
+                                    {t(
+                                        'Left out :items: system files like .DS_Store and empty folders, which can’t be sent.',
+                                        { items: plural(skipped, 'item') },
+                                    )}
                                 </p>
                             )}
                             {rejected > 0 && (
                                 <ErrorMessage>
-                                    {rejected === 1
-                                        ? '1 file won’t be sent because it doesn’t fit this Drop’s rules.'
-                                        : `${rejected} files won’t be sent because they don’t fit this Drop’s rules.`}
+                                    {tChoice(
+                                        ':count file won’t be sent because it doesn’t fit this Drop’s rules.|:count files won’t be sent because they don’t fit this Drop’s rules.',
+                                        rejected,
+                                    )}
                                 </ErrorMessage>
                             )}
                         </div>
@@ -1612,7 +1707,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             className="text-sm font-semibold"
                             htmlFor="uploader-name"
                         >
-                            Your name
+                            {t('Your name')}
                         </label>
                         <input
                             ref={nameInput}
@@ -1627,15 +1722,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         />
                         {nameError ? (
                             <ErrorMessage id="name-note">
-                                Enter your name so {recipient} knows who sent
-                                the files.
+                                {t(
+                                    'Enter your name so :name knows who sent the files.',
+                                    { name: recipient },
+                                )}
                             </ErrorMessage>
                         ) : (
                             <p
                                 id="name-note"
                                 className="text-sm text-muted-foreground"
                             >
-                                So {recipient} knows who sent the files.
+                                {t('So :name knows who sent the files.', {
+                                    name: recipient,
+                                })}
                             </p>
                         )}
                     </div>
@@ -1645,7 +1744,7 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                 className="text-sm font-semibold"
                                 htmlFor="sender-email"
                             >
-                                Your email
+                                {t('Your email')}
                             </label>
                             <input
                                 ref={emailInput}
@@ -1665,16 +1764,19 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             />
                             {emailError ? (
                                 <ErrorMessage id="email-note">
-                                    Enter your email so we can send you the
-                                    code.
+                                    {t(
+                                        'Enter your email so we can send you the code.',
+                                    )}
                                 </ErrorMessage>
                             ) : (
                                 <p
                                     id="email-note"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    We’ll send you a 6-digit code to confirm
-                                    it’s you. {recipient} sees this address.
+                                    {t(
+                                        'We’ll send you a 6-digit code to confirm it’s you. :name sees this address.',
+                                        { name: recipient },
+                                    )}
                                 </p>
                             )}
                         </div>
@@ -1683,17 +1785,20 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                         verifiedEmail && (
                             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                                 <p className="min-w-0 wrap-anywhere text-muted-foreground">
-                                    Sending as{' '}
-                                    <strong className="font-semibold text-foreground">
-                                        {verifiedEmail}
-                                    </strong>
+                                    {tx('Sending as :email', {
+                                        email: (
+                                            <strong className="font-semibold text-foreground">
+                                                {verifiedEmail}
+                                            </strong>
+                                        ),
+                                    })}
                                 </p>
                                 <Button
                                     variant="link"
                                     className="h-auto min-h-0 p-0 text-sm font-semibold"
                                     onClick={changeEmail}
                                 >
-                                    Change email
+                                    {t('Change email')}
                                 </Button>
                             </div>
                         )
@@ -1703,16 +1808,18 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             className="text-sm font-semibold"
                             htmlFor="uploader-message"
                         >
-                            Message{' '}
+                            {t('Message')}{' '}
                             <span className="font-normal text-muted-foreground">
-                                (optional)
+                                {t('(optional)')}
                             </span>
                         </label>
                         <textarea
                             id="uploader-message"
                             rows={3}
                             maxLength={2000}
-                            placeholder={`Anything ${recipient} should know`}
+                            placeholder={t('Anything :name should know', {
+                                name: recipient,
+                            })}
                             value={message}
                             onChange={(event) => setMessage(event.target.value)}
                         />
@@ -1727,10 +1834,10 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                             }
                         >
                             {needsCode
-                                ? 'Continue'
+                                ? t('Continue')
                                 : accepted.length
-                                  ? `Send ${accepted.length} ${accepted.length === 1 ? 'file' : 'files'} · ${bytes(acceptedSize)}`
-                                  : 'Send files'}
+                                  ? `${tChoice('Send :count file|Send :count files', accepted.length)} · ${bytes(acceptedSize)}`
+                                  : t('Send files')}
                         </Button>
                         {!accepted.length && (
                             <p
@@ -1740,19 +1847,21 @@ function Uploader({ drop }: { drop: SharedDrop }) {
                                     tried && 'text-destructive',
                                 )}
                             >
-                                Add at least one file to continue
+                                {t('Add at least one file to continue')}
                             </p>
                         )}
                         <p className="text-center text-sm text-muted-foreground">
-                            Only {owner?.name ?? 'the recipient'} sees what you
-                            send. This link can’t open or list any files.
+                            {t(
+                                'Only :name sees what you send. This link can’t open or list any files.',
+                                { name: owner?.name ?? t('the recipient') },
+                            )}
                         </p>
                     </div>
                 </form>
             )}
             {dragging && screen === 'form' && (
                 <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-accent/95 p-6 text-center font-heading text-4xl transition-opacity duration-150 ease-out starting:opacity-0">
-                    Drop to add your files
+                    {t('Drop to add your files')}
                 </div>
             )}
         </main>

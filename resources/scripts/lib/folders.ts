@@ -1,4 +1,4 @@
-/** A chosen file and the folder it sat in, relative to what was dropped ("Shoot/Photos"). */
+import { tChoice } from '@/lib/i18n'; /** A chosen file and the folder it sat in, relative to what was dropped ("Shoot/Photos"). */
 export type PickedFile = { file: File; folder?: string };
 
 export type Picked = {
@@ -141,6 +141,13 @@ export function folderAt<T>(root: FolderNode<T>, path: string): FolderNode<T> {
     return node;
 }
 
-export function plural(count: number, noun = 'file') {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
+export function plural(
+    count: number,
+    noun: 'file' | 'folder' | 'item' = 'file',
+): string {
+    return {
+        file: () => tChoice(':count file|:count files', count),
+        folder: () => tChoice(':count folder|:count folders', count),
+        item: () => tChoice(':count item|:count items', count),
+    }[noun]();
 }

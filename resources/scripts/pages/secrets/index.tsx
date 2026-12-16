@@ -13,16 +13,16 @@ import { Pagination, Shell } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { date, dateTime } from '@/lib/format';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import type { Secret } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { create, index, show } from '@/routes/secrets';
-
 type Status = 'all' | 'active' | 'soon' | 'expired';
-const statuses: { value: Status; label: string; dot?: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'active', label: 'Active', dot: 'bg-emerald-600' },
-    { value: 'soon', label: 'Expiring soon', dot: 'bg-amber-600' },
-    { value: 'expired', label: 'Expired', dot: 'bg-slate-400' },
+const statuses = (): { value: Status; label: string; dot?: string }[] => [
+    { value: 'all', label: t('All') },
+    { value: 'active', label: t('Active'), dot: 'bg-emerald-600' },
+    { value: 'soon', label: t('Expiring soon'), dot: 'bg-amber-600' },
+    { value: 'expired', label: t('Expired'), dot: 'bg-slate-400' },
 ];
 
 function SecretExpiry({
@@ -36,7 +36,7 @@ function SecretExpiry({
 }) {
     const when = (value: string) =>
         compact
-            ? new Intl.DateTimeFormat('en-GB', {
+            ? new Intl.DateTimeFormat(intlLocale(), {
                   day: 'numeric',
                   month: 'short',
               }).format(new Date(value))
@@ -51,7 +51,7 @@ function SecretExpiry({
             )}
             title={
                 secret.available
-                    ? `Expires ${dateTime(secret.expires_at)}`
+                    ? t('Expires :date', { date: dateTime(secret.expires_at) })
                     : undefined
             }
         >
@@ -64,16 +64,28 @@ function SecretExpiry({
                 />
             )}
             {secret.reason === 'opened'
-                ? `Deleted after ${secret.max_views === 1 ? 'its view' : `${secret.max_views} views`}`
+                ? secret.max_views === 1
+                    ? t('Deleted after its view')
+                    : t('Deleted after :count views', {
+                          count: secret.max_views,
+                      })
                 : secret.reason === 'deleted'
-                  ? 'Deleted'
+                  ? t('Deleted')
                   : secret.reason === 'expired'
-                    ? `Expired ${when(secret.expires_at)}`
+                    ? t('Expired :date', { date: when(secret.expires_at) })
                     : secret.expiring_soon
-                      ? `Expires in ${secret.expires_in}`
+                      ? t('Expires in :time', {
+                            time: secret.expires_in ?? '',
+                        })
                       : secret.max_views === 1
-                        ? `Opens once · until ${compact ? when(secret.expires_at) : date(secret.expires_at)}`
-                        : `Expires ${when(secret.expires_at)}`}
+                        ? t('Opens once · until :date', {
+                              date: compact
+                                  ? when(secret.expires_at)
+                                  : date(secret.expires_at),
+                          })
+                        : t('Expires :date', {
+                              date: when(secret.expires_at),
+                          })}
         </span>
     );
 }
@@ -179,22 +191,24 @@ export default function Index({
 
     return (
         <Shell active="secrets">
-            <Head title="Secrets" />
+            <Head title={t('Secrets')} />
             <main className="mx-auto w-full max-w-6xl px-5 py-7 md:p-10">
                 <div className="mb-2 flex flex-col gap-1 md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-5">
-                    <h1>Secrets</h1>
+                    <h1>{t('Secrets')}</h1>
                     {totals.total > 0 && (
                         <p className="text-muted-foreground">
-                            {totals.total}{' '}
-                            {totals.total === 1 ? 'secret' : 'secrets'} ·{' '}
-                            {totals.active} active
+                            {tChoice(
+                                ':count secret|:count secrets',
+                                totals.total,
+                            )}{' '}
+                            · {t(':count active', { count: totals.active })}
                         </p>
                     )}
                 </div>
                 <p className="mb-6 max-w-2xl text-base text-muted-foreground">
-                    Passwords and notes, encrypted in your browser before
-                    they’re sent. Filemax never has the key, so here you see
-                    only whether each one was opened.
+                    {t(
+                        'Passwords and notes, encrypted in your browser before they’re sent. Filemax never has the key, so here you see only whether each one was opened.',
+                    )}
                 </p>
                 {totals.total > 0 && (
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -207,7 +221,7 @@ export default function Index({
                             }}
                         >
                             <label htmlFor="secret-search" className="sr-only">
-                                Search secrets
+                                {t('Search secrets')}
                             </label>
                             <HugeiconsIcon
                                 icon={Search01Icon}
@@ -218,7 +232,7 @@ export default function Index({
                             <input
                                 id="secret-search"
                                 type="search"
-                                placeholder="Search secrets by label"
+                                placeholder={t('Search secrets by label')}
                                 autoComplete="off"
                                 maxLength={255}
                                 className="pl-10"
@@ -235,7 +249,7 @@ export default function Index({
                             />
                         </form>
                         <ToggleGroup
-                            aria-label="Filter by status"
+                            aria-label={t('Filter by status')}
                             value={[status]}
                             variant="status"
                             size="lg"
@@ -250,7 +264,7 @@ export default function Index({
                                 }
                             }}
                         >
-                            {statuses.map((option) => (
+                            {statuses().map((option) => (
                                 <ToggleGroupItem
                                     key={option.value}
                                     value={option.value}
@@ -269,7 +283,7 @@ export default function Index({
                                     {option.value === 'soon' ? (
                                         <>
                                             <span className="md:hidden">
-                                                Soon
+                                                {t('Soon')}
                                             </span>
                                             <span className="hidden md:inline">
                                                 {option.label}
@@ -289,8 +303,11 @@ export default function Index({
                 <div aria-busy={pending}>
                     <p role="status" className="sr-only">
                         {pending
-                            ? 'Updating secrets'
-                            : `${secrets.meta.total} matching secrets`}
+                            ? t('Updating secrets')
+                            : tChoice(
+                                  ':count matching secret|:count matching secrets',
+                                  secrets.meta.total,
+                              )}
                     </p>
                     {!secrets.data.length ? (
                         <div className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-input px-6 py-16 text-center">
@@ -303,13 +320,17 @@ export default function Index({
                             </span>
                             <h2>
                                 {totals.total === 0
-                                    ? 'No secrets yet'
-                                    : 'No secrets here'}
+                                    ? t('No secrets yet')
+                                    : t('No secrets here')}
                             </h2>
                             <p className="max-w-sm text-base text-muted-foreground">
                                 {totals.total === 0
-                                    ? 'Share a password or a note that only the person with the link can read.'
-                                    : 'Try a different search or filter, or create a new secret.'}
+                                    ? t(
+                                          'Share a password or a note that only the person with the link can read.',
+                                      )
+                                    : t(
+                                          'Try a different search or filter, or create a new secret.',
+                                      )}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
                                 {totals.total > 0 && (
@@ -320,12 +341,12 @@ export default function Index({
                                             visitFilters('', 'all');
                                         }}
                                     >
-                                        Clear filters
+                                        {t('Clear filters')}
                                     </Button>
                                 )}
                                 <Link
                                     href={create()}
-                                    aria-label="Create a secret"
+                                    aria-label={t('Create a secret')}
                                     className={cn(buttonVariants())}
                                 >
                                     <HugeiconsIcon
@@ -333,7 +354,7 @@ export default function Index({
                                         size={16}
                                         aria-hidden="true"
                                     />
-                                    New secret
+                                    {t('New secret')}
                                 </Link>
                             </div>
                         </div>
@@ -377,8 +398,11 @@ export default function Index({
                                             </h2>
                                             <p className="text-muted-foreground">
                                                 <span className="hidden md:inline">
-                                                    Created{' '}
-                                                    {date(secret.created_at)}
+                                                    {t('Created :date', {
+                                                        date: date(
+                                                            secret.created_at,
+                                                        ),
+                                                    })}
                                                 </span>
                                                 <SecretExpiry
                                                     secret={secret}
@@ -389,7 +413,9 @@ export default function Index({
                                         </div>
                                         <span
                                             className="flex items-center gap-1.5 text-sm md:col-span-1 lg:col-span-2"
-                                            title="Times the secret was opened"
+                                            title={t(
+                                                'Times the secret was opened',
+                                            )}
                                         >
                                             {secret.view_count ? (
                                                 <>
@@ -400,12 +426,22 @@ export default function Index({
                                                         className="shrink-0"
                                                     />
                                                     {secret.max_views === 1
-                                                        ? `Opened ${date(secret.last_opened_at)}`
-                                                        : `${secret.view_count} of ${secret.max_views} views`}
+                                                        ? t('Opened :date', {
+                                                              date: date(
+                                                                  secret.last_opened_at,
+                                                              ),
+                                                          })
+                                                        : t(
+                                                              ':count of :max views',
+                                                              {
+                                                                  count: secret.view_count,
+                                                                  max: secret.max_views,
+                                                              },
+                                                          )}
                                                 </>
                                             ) : (
                                                 <span className="text-muted-foreground">
-                                                    Not opened
+                                                    {t('Not opened')}
                                                 </span>
                                             )}
                                         </span>

@@ -8,6 +8,7 @@ use App\Services\Audit;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +30,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read string $id
  * @property-read string $name
  * @property-read string $email
+ * @property-read string|null $locale
  * @property-read string|null $avatar_path
  * @property-read bool $is_admin
  * @property-read string|null $current_organization_id
@@ -45,8 +47,8 @@ use Laravel\Sanctum\HasApiTokens;
     'remember_token',
     'avatar_path',
 ])]
-#[Fillable(['name', 'email', 'password'])]
-final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
+#[Fillable(['name', 'email', 'locale', 'password'])]
+final class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, PasskeyUser
 {
     use HasApiTokens;
 
@@ -140,6 +142,12 @@ final class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function settings(): HasOne
     {
         return $this->hasOne(UserSettings::class)->withDefault();
+    }
+
+    /** Emails to this person go out in their language. */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
     }
 
     public function avatarUrl(): ?string

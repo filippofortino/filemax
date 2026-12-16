@@ -2,9 +2,9 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { AuthLayout, ErrorMessage } from '@/components/filemax';
 import { PasskeyButton } from '@/components/passkey-button';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 import { home } from '@/routes';
 import { store } from '@/routes/password/confirm';
-
 export default function ConfirmPassword({
     hasPasskeys,
 }: {
@@ -12,11 +12,13 @@ export default function ConfirmPassword({
 }) {
     return (
         <AuthLayout
-            title="Confirm it’s you"
-            description="Confirm your identity to manage your password and passkeys."
-            footer={<Link href={home()}>Back to Filemax</Link>}
+            title={t('Confirm it’s you')}
+            description={t(
+                'Confirm your identity to manage your password and passkeys.',
+            )}
+            footer={<Link href={home()}>{t('Back to Filemax')}</Link>}
         >
-            <Head title="Confirm your identity" />
+            <Head title={t('Confirm your identity')} />
             <Form
                 action={store()}
                 className="flex flex-col gap-5"
@@ -29,7 +31,7 @@ export default function ConfirmPassword({
                                 className="text-sm font-semibold"
                                 htmlFor="password"
                             >
-                                Password
+                                {t('Password')}
                             </label>
                             <input
                                 id="password"
@@ -43,7 +45,9 @@ export default function ConfirmPassword({
                             <ErrorMessage>{errors.password}</ErrorMessage>
                         </div>
                         <Button type="submit" size="lg" disabled={processing}>
-                            {processing ? 'Confirming…' : 'Confirm password'}
+                            {processing
+                                ? t('Confirming…')
+                                : t('Confirm password')}
                         </Button>
                     </>
                 )}

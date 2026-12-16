@@ -30,10 +30,17 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { plural } from '@/lib/folders';
-import { bytes, date, dateTime, initials, relativeDay } from '@/lib/format';
+import {
+    bytes,
+    date,
+    dateTime,
+    daysFromToday,
+    initials,
+    relativeDay,
+} from '@/lib/format';
+import { intlLocale, t, tChoice, tx } from '@/lib/i18n';
 import type { Transfer, TransferFile, TransferPerson } from '@/lib/types';
 import { store as sendByEmail } from '@/routes/transfers/recipients';
-
 /** The addresses as the server will read them, to count them on the button. */
 function addresses(text: string): string[] {
     return [
@@ -74,14 +81,15 @@ export function SendByEmail({
                     size={18}
                     aria-hidden="true"
                 />
-                Send by email
+                {t('Send by email')}
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Send by email</DialogTitle>
+                    <DialogTitle>{t('Send by email')}</DialogTitle>
                     <DialogDescription>
-                        Each person gets an email with their own link. You’ll
-                        see who opens it and what they download.
+                        {t(
+                            'Each person gets an email with their own link. You’ll see who opens it and what they download.',
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <Form
@@ -98,13 +106,15 @@ export function SendByEmail({
                                     className="text-sm font-semibold"
                                     htmlFor="send-emails"
                                 >
-                                    Email addresses
+                                    {t('Email addresses')}
                                 </label>
                                 <textarea
                                     id="send-emails"
                                     name="emails"
                                     rows={3}
-                                    placeholder="name@example.com, one per line or separated by commas"
+                                    placeholder={t(
+                                        'name@example.com, one per line or separated by commas',
+                                    )}
                                     value={text}
                                     onChange={(event) =>
                                         setText(event.target.value)
@@ -119,7 +129,7 @@ export function SendByEmail({
                                     id="send-emails-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    Up to 10 at a time.
+                                    {t('Up to 10 at a time.')}
                                 </p>
                                 <ErrorMessage>
                                     {[...new Set(Object.values(errors))].join(
@@ -129,19 +139,23 @@ export function SendByEmail({
                             </div>
                             <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
                                 <span className="text-sm text-muted-foreground">
-                                    They’ll get
+                                    {t('They’ll get')}
                                 </span>
                                 <strong className="wrap-anywhere">
                                     {transfer.title}
                                 </strong>
                                 <span className="text-sm text-muted-foreground">
                                     {plural(transfer.files_count)} ·{' '}
-                                    {bytes(transfer.total_size)} · expires{' '}
-                                    {dateTime(transfer.expires_at)}
+                                    {bytes(transfer.total_size)} ·{' '}
+                                    {t('expires :date', {
+                                        date: dateTime(transfer.expires_at),
+                                    })}
                                 </span>
                                 {transfer.message && (
                                     <p className="mt-1 line-clamp-3 text-sm wrap-anywhere">
-                                        Your message: “{transfer.message}”
+                                        {t('Your message: “:message”', {
+                                            message: transfer.message,
+                                        })}
                                     </p>
                                 )}
                             </div>
@@ -149,8 +163,9 @@ export function SendByEmail({
                                 <div className="flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
                                     <PasswordBadge />
                                     <p className="text-sm">
-                                        The password isn’t in the email. Send it
-                                        to them another way.
+                                        {t(
+                                            'The password isn’t in the email. Send it to them another way.',
+                                        )}
                                     </p>
                                 </div>
                             )}
@@ -163,10 +178,13 @@ export function SendByEmail({
                                         aria-hidden="true"
                                     />
                                     <p className="text-sm">
-                                        Only members of {transfer.organization}{' '}
-                                        can open it. Anyone else is asked to
-                                        sign in, and turned away if they aren’t
-                                        a member.
+                                        {t(
+                                            'Only members of :organization can open it. Anyone else is asked to sign in, and turned away if they aren’t a member.',
+                                            {
+                                                organization:
+                                                    transfer.organization ?? '',
+                                            },
+                                        )}
                                     </p>
                                 </div>
                             )}
@@ -176,7 +194,7 @@ export function SendByEmail({
                                     type="button"
                                     onClick={() => setOpen(false)}
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                                 <Button
                                     type="submit"
@@ -184,8 +202,10 @@ export function SendByEmail({
                                     aria-busy={processing}
                                 >
                                     {count > 1
-                                        ? `Send to ${count} people`
-                                        : 'Send'}
+                                        ? t('Send to :count people', {
+                                              count,
+                                          })
+                                        : t('Send')}
                                 </Button>
                             </DialogFooter>
                         </>
@@ -198,9 +218,9 @@ export function SendByEmail({
 
 /** "today, 11:05" for the last two days, the date and time before that. */
 function when(value: string): string {
-    const day = relativeDay(value);
-    return day === 'today' || day === 'yesterday'
-        ? `${day}, ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))}`
+    const days = daysFromToday(value);
+    return days === 0 || days === -1
+        ? `${relativeDay(value)}, ${new Intl.DateTimeFormat(intlLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(value))}`
         : dateTime(value);
 }
 
@@ -209,19 +229,29 @@ function summary(person: TransferPerson): string {
     const previews = person.activity.filter((a) => a.kind === 'previewed');
     const parts = [];
     if (downloads.some((a) => !a.file_id && !a.folder)) {
-        parts.push('Downloaded all files');
+        parts.push(t('Downloaded all files'));
     } else if (downloads.length) {
         const files = downloads.filter((a) => a.file_id).length;
         const folders = downloads.length - files;
         parts.push(
-            `Downloaded ${[files && plural(files), folders && plural(folders, 'folder')].filter(Boolean).join(' and ')}`,
+            t('Downloaded :what', {
+                what: new Intl.ListFormat(intlLocale(), {
+                    type: 'conjunction',
+                }).format(
+                    [
+                        files ? plural(files) : '',
+                        folders ? plural(folders, 'folder') : '',
+                    ].filter(Boolean),
+                ),
+            }),
         );
     }
-    if (previews.length) parts.push(`Previewed ${plural(previews.length)}`);
+    if (previews.length)
+        parts.push(t('Previewed :what', { what: plural(previews.length) }));
     if (parts.length) return parts.join(' · ');
     return person.activity.length
-        ? 'Opened the link · nothing downloaded yet'
-        : `Sent ${date(person.sent_at)} · not opened yet`;
+        ? t('Opened the link · nothing downloaded yet')
+        : t('Sent :date · not opened yet', { date: date(person.sent_at) });
 }
 
 /** Who opened, previewed and downloaded the transfer: people it was emailed to, and signed-in members. */
@@ -239,16 +269,22 @@ export function People({
 }) {
     const names = new Map(files.map((file) => [file.id, file.original_name]));
     const label = (activity: TransferPerson['activity'][number]) => {
-        const times = activity.times > 1 ? ` · ${activity.times} times` : '';
+        const times =
+            activity.times > 1
+                ? ` · ${tChoice(':count time|:count times', activity.times)}`
+                : '';
         const file = activity.file_id
-            ? (names.get(activity.file_id) ?? 'a file')
+            ? (names.get(activity.file_id) ?? t('a file'))
             : null;
-        if (activity.kind === 'opened') return 'Opened the link';
-        if (activity.kind === 'previewed') return `Previewed ${file}${times}`;
-        if (file) return `Downloaded ${file}${times}`;
+        if (activity.kind === 'opened') return t('Opened the link');
+        if (activity.kind === 'previewed')
+            return t('Previewed :what', { what: file ?? '' }) + times;
+        if (file) return t('Downloaded :what', { what: file }) + times;
         return activity.folder
-            ? `Downloaded the folder ${activity.folder} as a zip${times}`
-            : `Downloaded all files as a zip${times}`;
+            ? t('Downloaded the folder :name as a zip', {
+                  name: activity.folder,
+              }) + times
+            : t('Downloaded all files as a zip') + times;
     };
     const icon = (activity: TransferPerson['activity'][number]) =>
         activity.kind === 'opened'
@@ -268,18 +304,22 @@ export function People({
                     id="people-title"
                     className="font-sans text-sm font-semibold tracking-normal"
                 >
-                    People
+                    {t('People')}
                 </h2>
                 <span className="text-sm text-muted-foreground">
                     {transfer.organization
-                        ? `People you emailed and signed-in members of ${transfer.organization}`
-                        : 'People you emailed'}
+                        ? t(
+                              'People you emailed and signed-in members of :organization',
+                              { organization: transfer.organization },
+                          )
+                        : t('People you emailed')}
                 </span>
             </div>
             {people.length === 0 ? (
                 <p className="rounded-lg border border-dashed px-5 py-6 text-muted-foreground">
-                    No one yet. Send the link by email to see who opens it and
-                    what they download.
+                    {t(
+                        'No one yet. Send the link by email to see who opens it and what they download.',
+                    )}
                 </p>
             ) : (
                 <ul className="border-t">
@@ -319,7 +359,9 @@ export function People({
                                                     : 'secondary'
                                             }
                                         >
-                                            {person.name ? 'Member' : 'Email'}
+                                            {person.name
+                                                ? t('Member')
+                                                : t('Email')}
                                         </Badge>
                                     </span>
                                     <span className="text-sm text-muted-foreground">
@@ -374,8 +416,9 @@ export function People({
                                     ) : (
                                         <>
                                             <p className="text-sm text-muted-foreground">
-                                                Nothing yet: opening the email
-                                                alone doesn’t count.
+                                                {t(
+                                                    'Nothing yet: opening the email alone doesn’t count.',
+                                                )}
                                             </p>
                                             {canSend && (
                                                 <Form
@@ -407,9 +450,16 @@ export function People({
                                                                 disabled={
                                                                     processing
                                                                 }
-                                                                aria-label={`Send the email to ${person.email} again`}
+                                                                aria-label={t(
+                                                                    'Send the email to :email again',
+                                                                    {
+                                                                        email: person.email,
+                                                                    },
+                                                                )}
                                                             >
-                                                                Send again
+                                                                {t(
+                                                                    'Send again',
+                                                                )}
                                                             </Button>
                                                             <ErrorMessage>
                                                                 {Object.values(

@@ -45,7 +45,8 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { contrastWithWhite, isHexColor } from '@/lib/color';
-import { date } from '@/lib/format';
+import { bytes, date } from '@/lib/format';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import type {
     Branding as RecipientBranding,
     SharedProps,
@@ -75,7 +76,6 @@ import {
     destroy as removeMember,
     update as updateMember,
 } from '@/routes/organization/members';
-
 type Role = 'admin' | 'member';
 type OrganizationDetails = {
     id: string;
@@ -109,37 +109,37 @@ type BrandingSettings = {
 const sections = [
     {
         id: 'general',
-        label: 'General',
+        label: () => t('General'),
         icon: Settings01Icon,
         href: generalSettings,
     },
     {
         id: 'members',
-        label: 'Members',
+        label: () => t('Members'),
         icon: UserGroupIcon,
         href: memberSettings,
     },
     {
         id: 'storage',
-        label: 'Storage',
+        label: () => t('Storage'),
         icon: Database02Icon,
         href: storageSettings,
     },
     {
         id: 'domains',
-        label: 'Allowed domains',
+        label: () => t('Allowed domains'),
         icon: Globe02Icon,
         href: domainSettings,
     },
     {
         id: 'branding',
-        label: 'Branding',
+        label: () => t('Branding'),
         icon: PaintbrushIcon,
         href: brandingSettings,
     },
     {
         id: 'audit',
-        label: 'Audit log',
+        label: () => t('Audit log'),
         icon: Task01Icon,
         href: auditSettings,
     },
@@ -182,19 +182,21 @@ export default function OrganizationSettings({
 
     return (
         <Shell active="organization">
-            <Head title={`${current.label} · ${organization.name}`} />
+            <Head title={`${current.label()} · ${organization.name}`} />
             <main className="flex-1 bg-muted">
                 <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-12 sm:px-8">
                     <div className="flex flex-col gap-2">
                         <h1 className="wrap-anywhere">{organization.name}</h1>
                         <p className="text-muted-foreground">
-                            Organization settings. Only admins see this page.
+                            {t(
+                                'Organization settings. Only admins see this page.',
+                            )}
                         </p>
                     </div>
                     <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-10">
                         <nav
                             ref={nav}
-                            aria-label="Organization settings"
+                            aria-label={t('Organization settings')}
                             className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] md:w-48 md:shrink-0 md:flex-col md:gap-0 md:shadow-[inset_1px_0_0_var(--color-border)]"
                         >
                             {sections.map((item) => (
@@ -215,7 +217,7 @@ export default function OrganizationSettings({
                                         size={18}
                                         aria-hidden="true"
                                     />
-                                    {item.label}
+                                    {item.label()}
                                 </Link>
                             ))}
                         </nav>
@@ -302,11 +304,12 @@ function General({
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="org-name-title" className="text-xl">
-                    Name and logo
+                    {t('Name and logo')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Shown next to the sender on every transfer, secret and Drop
-                    sent from this organization.
+                    {t(
+                        'Shown next to the sender on every transfer, secret and Drop sent from this organization.',
+                    )}
                 </p>
             </div>
             <form
@@ -363,7 +366,7 @@ function General({
                                 aria-describedby="logo-requirements"
                                 onClick={() => logoInput.current?.click()}
                             >
-                                Upload logo
+                                {t('Upload logo')}
                             </Button>
                             <Button
                                 type="button"
@@ -387,15 +390,16 @@ function General({
                                         logoInput.current.value = '';
                                 }}
                             >
-                                Remove
+                                {t('Remove')}
                             </Button>
                         </div>
                         <p
                             id="logo-requirements"
                             className="text-sm text-muted-foreground"
                         >
-                            JPG or PNG, at least 200×200 px. Without one we use
-                            the first letter.
+                            {t(
+                                'JPG or PNG, at least 200×200 px. Without one we use the first letter.',
+                            )}
                         </p>
                         <ErrorMessage>{form.errors.logo}</ErrorMessage>
                         <ErrorMessage>{form.errors.remove_logo}</ErrorMessage>
@@ -403,7 +407,7 @@ function General({
                 </div>
                 <div className="flex flex-col gap-2">
                     <label className="text-sm font-semibold" htmlFor="org-name">
-                        Organization name
+                        {t('Organization name')}
                     </label>
                     <input
                         id="org-name"
@@ -425,7 +429,7 @@ function General({
                     />
                     <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-xs text-muted-foreground">
-                            What recipients see
+                            {t('What recipients see')}
                         </span>
                         <span className="text-sm wrap-anywhere">
                             <strong>{user.name}</strong> · {form.data.name}
@@ -437,7 +441,7 @@ function General({
                     className="self-start"
                     disabled={form.processing}
                 >
-                    {form.processing ? 'Saving…' : 'Save changes'}
+                    {form.processing ? t('Saving…') : t('Save changes')}
                 </Button>
             </form>
         </section>
@@ -445,16 +449,17 @@ function General({
 }
 
 /** All pass 4.5:1 on white, so white button text and colored links stay readable. Filemax blue saves as no color. */
-const brandPresets = [
-    { name: 'Filemax blue', value: '', hex: '#2140E0' },
-    { name: 'Violet', value: '#6D28D9', hex: '#6D28D9' },
-    { name: 'Magenta', value: '#BE185D', hex: '#BE185D' },
-    { name: 'Red', value: '#B91C1C', hex: '#B91C1C' },
-    { name: 'Orange', value: '#C2410C', hex: '#C2410C' },
-    { name: 'Green', value: '#15803D', hex: '#15803D' },
-    { name: 'Teal', value: '#0F766E', hex: '#0F766E' },
-    { name: 'Slate', value: '#0F172B', hex: '#0F172B' },
-] as const;
+const brandPresets = () =>
+    [
+        { name: t('Filemax blue'), value: '', hex: '#2140E0' },
+        { name: t('Violet'), value: '#6D28D9', hex: '#6D28D9' },
+        { name: t('Magenta'), value: '#BE185D', hex: '#BE185D' },
+        { name: t('Red'), value: '#B91C1C', hex: '#B91C1C' },
+        { name: t('Orange'), value: '#C2410C', hex: '#C2410C' },
+        { name: t('Green'), value: '#15803D', hex: '#15803D' },
+        { name: t('Teal'), value: '#0F766E', hex: '#0F766E' },
+        { name: t('Slate'), value: '#0F172B', hex: '#0F172B' },
+    ] as const;
 
 const swatchClass =
     'inline-flex size-8 items-center justify-center rounded-full text-white shadow-[inset_0_0_0_1px_rgb(15_23_43/0.12)] transition-shadow duration-160 ease-out group-hover:shadow-[inset_0_0_0_1px_rgb(15_23_43/0.12),0_0_0_2px_white,0_0_0_4px_var(--color-slate-300)] group-has-checked:shadow-[inset_0_0_0_1px_rgb(15_23_43/0.12),0_0_0_2px_white,0_0_0_4px_var(--color-slate-900)]';
@@ -470,7 +475,7 @@ function Branding({
     branding: BrandingSettings;
     user: User;
 }) {
-    const saved = brandPresets.find(
+    const saved = brandPresets().find(
         (preset) => preset.value === (branding.brand_color ?? ''),
     );
     const [choice, setChoice] = useState<string>(
@@ -495,7 +500,7 @@ function Branding({
     const custom = choice === 'custom';
     const hexValid = isHexColor(hex);
     const ratio = hexValid ? contrastWithWhite(hex) : 0;
-    const preset = brandPresets.find((item) => item.value === choice);
+    const preset = brandPresets().find((item) => item.value === choice);
     const color = custom ? (hexValid ? hex : null) : choice || null;
     const urlValid = /^https:\/\/[^\s/]+\.\S+$/i.test(footerUrl.trim());
     const wordmarkUrl =
@@ -527,10 +532,10 @@ function Branding({
                             id="preview-title"
                             className="font-sans text-base font-semibold tracking-normal"
                         >
-                            Preview
+                            {t('Preview')}
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                            What recipients see. Updates as you type.
+                            {t('What recipients see. Updates as you type.')}
                         </p>
                     </div>
                     <Button
@@ -541,7 +546,7 @@ function Branding({
                         aria-controls="branding-preview"
                         onClick={() => setPreviewOpen(!previewOpen)}
                     >
-                        {previewOpen ? 'Hide preview' : 'Show preview'}
+                        {previewOpen ? t('Hide preview') : t('Show preview')}
                     </Button>
                 </div>
                 <div
@@ -586,17 +591,18 @@ function Branding({
                         >
                             <div className="flex flex-col gap-1.5">
                                 <h2 id="look-title" className="text-xl">
-                                    Logo and color
+                                    {t('Logo and color')}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    Recipients see these on every page a{' '}
-                                    {organization.name} link opens: downloads,
-                                    passwords, Drops and secrets.
+                                    {t(
+                                        'Recipients see these on every page a :name link opens: downloads, passwords, Drops and secrets.',
+                                        { name: organization.name },
+                                    )}
                                 </p>
                             </div>
                             <div className="flex flex-col gap-2">
                                 <span className="text-sm font-semibold">
-                                    Full logo
+                                    {t('Full logo')}
                                 </span>
                                 <div className="flex flex-wrap items-center gap-4">
                                     <div
@@ -609,12 +615,14 @@ function Branding({
                                         {wordmarkUrl ? (
                                             <img
                                                 src={wordmarkUrl}
-                                                alt={`${organization.name} full logo`}
+                                                alt={t(':name full logo', {
+                                                    name: organization.name,
+                                                })}
                                                 className="h-6 w-auto max-w-full object-contain"
                                             />
                                         ) : (
                                             <span className="text-sm text-muted-foreground">
-                                                No full logo yet
+                                                {t('No full logo yet')}
                                             </span>
                                         )}
                                     </div>
@@ -646,8 +654,8 @@ function Branding({
                                             }
                                         >
                                             {wordmarkUrl
-                                                ? 'Replace'
-                                                : 'Upload full logo'}
+                                                ? t('Replace')
+                                                : t('Upload full logo')}
                                         </Button>
                                         <Button
                                             type="button"
@@ -661,7 +669,7 @@ function Branding({
                                                 setRemoveWordmark(true);
                                             }}
                                         >
-                                            Remove
+                                            {t('Remove')}
                                         </Button>
                                     </div>
                                 </div>
@@ -669,11 +677,9 @@ function Branding({
                                     id="wordmark-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    Your logo with the name in it, as a JPG or
-                                    PNG at least 600 px wide. A PNG with a
-                                    transparent background looks best. It
-                                    replaces the icon and name at the top of
-                                    recipient pages, up to 24 px tall.
+                                    {t(
+                                        'Your logo with the name in it, as a JPG or PNG at least 600 px wide. A PNG with a transparent background looks best. It replaces the icon and name at the top of recipient pages, up to 24 px tall.',
+                                    )}
                                 </p>
                                 <ErrorMessage>{errors.wordmark}</ErrorMessage>
                                 <ErrorMessage>
@@ -688,38 +694,43 @@ function Branding({
                                 />
                                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                                     <strong className="text-sm">
-                                        Icon and name
+                                        {t('Icon and name')}
                                     </strong>
                                     <span className="text-sm text-muted-foreground">
                                         {wordmarkUrl
-                                            ? 'Used in the app, and on recipient pages when there’s no full logo.'
-                                            : 'Shown top right on recipient pages, next to Filemax.'}
+                                            ? t(
+                                                  'Used in the app, and on recipient pages when there’s no full logo.',
+                                              )
+                                            : t(
+                                                  'Shown top right on recipient pages, next to Filemax.',
+                                              )}
                                     </span>
                                     <Link
                                         href={generalSettings()}
                                         className="-mb-2.5 inline-flex min-h-11 items-center text-sm font-semibold"
                                     >
-                                        Change in General
+                                        {t('Change in General')}
                                     </Link>
                                 </div>
                             </div>
                             <fieldset className="flex min-w-0 flex-col gap-2.5">
                                 <legend className="mb-1 text-sm font-semibold">
-                                    Brand color
+                                    {t('Brand color')}
                                 </legend>
                                 <p
                                     id="brand-color-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    Buttons, links and focus rings take this
-                                    color.
+                                    {t(
+                                        'Buttons, links and focus rings take this color.',
+                                    )}
                                 </p>
                                 <div
                                     role="radiogroup"
                                     aria-describedby="brand-color-hint"
                                     className="flex flex-wrap gap-1"
                                 >
-                                    {brandPresets.map((item) => (
+                                    {brandPresets().map((item) => (
                                         <label
                                             key={item.name}
                                             title={item.name}
@@ -752,7 +763,7 @@ function Branding({
                                         </label>
                                     ))}
                                     <label
-                                        title="Custom color"
+                                        title={t('Custom color')}
                                         className={swatchLabelClass}
                                     >
                                         <input
@@ -761,7 +772,7 @@ function Branding({
                                             value="custom"
                                             checked={custom}
                                             onChange={() => setChoice('custom')}
-                                            aria-label="Custom color"
+                                            aria-label={t('Custom color')}
                                             className="sr-only"
                                         />
                                         <span
@@ -797,13 +808,15 @@ function Branding({
                                 </div>
                                 <p className="text-sm">
                                     <span className="text-muted-foreground">
-                                        Selected:
+                                        {t('Selected:')}
                                     </span>{' '}
                                     <strong>
                                         {custom
                                             ? hexValid
-                                                ? `Custom, ${hex.toUpperCase()}`
-                                                : 'Custom'
+                                                ? t('Custom, :hex', {
+                                                      hex: hex.toUpperCase(),
+                                                  })
+                                                : t('Custom')
                                             : `${preset?.name}, ${preset?.hex}`}
                                     </strong>
                                 </p>
@@ -814,7 +827,7 @@ function Branding({
                                         htmlFor="brand-hex"
                                         className="text-sm font-semibold"
                                     >
-                                        Hex code
+                                        {t('Hex code')}
                                     </label>
                                     <div className="flex items-center gap-2.5">
                                         <span
@@ -827,7 +840,7 @@ function Branding({
                                         >
                                             <input
                                                 type="color"
-                                                aria-label="Pick a color"
+                                                aria-label={t('Pick a color')}
                                                 value={
                                                     hexValid
                                                         ? hex.toLowerCase()
@@ -857,7 +870,7 @@ function Branding({
                                             maxLength={7}
                                             autoComplete="off"
                                             spellCheck={false}
-                                            placeholder="#2140E0"
+                                            placeholder={t('#2140E0')}
                                             aria-invalid={
                                                 !hexValid || ratio < 4.5
                                             }
@@ -875,15 +888,38 @@ function Branding({
                                                 size={16}
                                                 aria-hidden="true"
                                             />
-                                            {ratio.toFixed(1)}:1 on white.
-                                            Buttons and links stay easy to read.
+                                            {t(
+                                                ':ratio:1 on white. Buttons and links stay easy to read.',
+                                                {
+                                                    ratio: ratio.toLocaleString(
+                                                        intlLocale(),
+                                                        {
+                                                            minimumFractionDigits: 1,
+                                                            maximumFractionDigits: 1,
+                                                        },
+                                                    ),
+                                                },
+                                            )}
                                         </p>
                                     )}
                                     <ErrorMessage id="brand-hex-hint">
                                         {hexValid && ratio < 4.5
-                                            ? `Too light: ${ratio.toFixed(1)}:1 on white. Links and button text need at least 4.5:1, so pick a darker shade.`
+                                            ? t(
+                                                  'Too light: :ratio:1 on white. Links and button text need at least 4.5:1, so pick a darker shade.',
+                                                  {
+                                                      ratio: ratio.toLocaleString(
+                                                          intlLocale(),
+                                                          {
+                                                              minimumFractionDigits: 1,
+                                                              maximumFractionDigits: 1,
+                                                          },
+                                                      ),
+                                                  },
+                                              )
                                             : !hexValid &&
-                                              'Enter six hex digits after the #, like #2140E0.'}
+                                              t(
+                                                  'Enter six hex digits after the #, like #2140E0.',
+                                              )}
                                     </ErrorMessage>
                                 </div>
                             )}
@@ -899,11 +935,12 @@ function Branding({
                         >
                             <div className="flex flex-col gap-1.5">
                                 <h2 id="words-title" className="text-xl">
-                                    Welcome note and footer
+                                    {t('Welcome note and footer')}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    Leave a field empty to keep the Filemax
-                                    default.
+                                    {t(
+                                        'Leave a field empty to keep the Filemax default.',
+                                    )}
                                 </p>
                             </div>
                             <div className="flex flex-col gap-2">
@@ -912,14 +949,16 @@ function Branding({
                                         htmlFor="welcome"
                                         className="text-sm font-semibold"
                                     >
-                                        Welcome note
+                                        {t('Welcome note')}
                                     </label>
                                     <span
                                         className="text-xs text-muted-foreground"
                                         aria-live="polite"
                                     >
-                                        {welcome.length.toLocaleString('en-GB')}{' '}
-                                        / 1,000
+                                        {welcome.length.toLocaleString(
+                                            intlLocale(),
+                                        )}{' '}
+                                        / {(1000).toLocaleString(intlLocale())}
                                     </span>
                                 </div>
                                 <textarea
@@ -927,7 +966,9 @@ function Branding({
                                     name="welcome_message"
                                     rows={4}
                                     maxLength={1000}
-                                    placeholder="e.g. Hi! Here are your files from our studio."
+                                    placeholder={t(
+                                        'e.g. Hi! Here are your files from our studio.',
+                                    )}
                                     value={welcome}
                                     onChange={(event) =>
                                         setWelcome(event.target.value)
@@ -939,8 +980,9 @@ function Branding({
                                     id="welcome-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    Shown on transfers sent without a message. A
-                                    sender’s own message always wins.
+                                    {t(
+                                        'Shown on transfers sent without a message. A sender’s own message always wins.',
+                                    )}
                                 </p>
                                 <ErrorMessage>
                                     {errors.welcome_message}
@@ -951,13 +993,15 @@ function Branding({
                                     htmlFor="footer-text"
                                     className="text-sm font-semibold"
                                 >
-                                    Footer line
+                                    {t('Footer line')}
                                 </label>
                                 <input
                                     id="footer-text"
                                     name="footer_text"
                                     maxLength={120}
-                                    placeholder={`e.g. ${organization.name}, Pisa`}
+                                    placeholder={t('e.g. :name, Pisa', {
+                                        name: organization.name,
+                                    })}
                                     value={footerText}
                                     onChange={(event) =>
                                         setFooterText(event.target.value)
@@ -969,8 +1013,9 @@ function Branding({
                                     id="footer-text-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    Up to 120 characters, above “Sent with
-                                    Filemax”.
+                                    {t(
+                                        'Up to 120 characters, above “Sent with Filemax”.',
+                                    )}
                                 </p>
                                 <ErrorMessage>
                                     {errors.footer_text}
@@ -981,7 +1026,7 @@ function Branding({
                                     htmlFor="footer-url"
                                     className="text-sm font-semibold"
                                 >
-                                    Website
+                                    {t('Website')}
                                 </label>
                                 <input
                                     id="footer-url"
@@ -991,7 +1036,7 @@ function Branding({
                                     maxLength={255}
                                     autoComplete="url"
                                     spellCheck={false}
-                                    placeholder="https://example.com"
+                                    placeholder={t('https://example.com')}
                                     value={footerUrl}
                                     onChange={(event) =>
                                         setFooterUrl(event.target.value)
@@ -1004,15 +1049,16 @@ function Branding({
                                 />
                                 {footerUrl.trim() !== '' && !urlValid ? (
                                     <ErrorMessage id="footer-url-hint">
-                                        Use a full address that starts with
-                                        https://, like https://example.com.
+                                        {t(
+                                            'Use a full address that starts with https://, like https://example.com.',
+                                        )}
                                     </ErrorMessage>
                                 ) : (
                                     <p
                                         id="footer-url-hint"
                                         className="text-sm text-muted-foreground"
                                     >
-                                        Shown as a link in the footer.
+                                        {t('Shown as a link in the footer.')}
                                     </p>
                                 )}
                                 <ErrorMessage>{errors.footer_url}</ErrorMessage>
@@ -1026,11 +1072,13 @@ function Branding({
                                     (custom && (!hexValid || ratio < 4.5))
                                 }
                             >
-                                {processing ? 'Saving…' : 'Save changes'}
+                                {processing ? t('Saving…') : t('Save changes')}
                             </Button>
                             <p className="text-sm text-muted-foreground">
-                                Applies to every {organization.name} link,
-                                including ones already sent.
+                                {t(
+                                    'Applies to every :name link, including ones already sent.',
+                                    { name: organization.name },
+                                )}
                             </p>
                         </div>
                     </>
@@ -1080,7 +1128,7 @@ function BrandingPreview({
                             </span>
                         </div>
                         <h3 className="text-3xl leading-tight">
-                            Final campaign files
+                            {t('Final campaign files')}
                         </h3>
                         {branding.welcome_message && (
                             <p className="text-base wrap-anywhere whitespace-pre-wrap text-muted-foreground">
@@ -1095,10 +1143,10 @@ function BrandingPreview({
                                 size={20}
                                 aria-hidden="true"
                             />
-                            Download all · 1.68 GB
+                            {t('Download all')} · {bytes(1_680_000_000)}
                         </Button>
                         <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-                            Need it on your phone?
+                            {t('Need it on your phone?')}
                             <Button variant="link" className="gap-1.5 px-1">
                                 <HugeiconsIcon
                                     icon={QrCodeIcon}
@@ -1106,7 +1154,7 @@ function BrandingPreview({
                                     strokeWidth={1.5}
                                     aria-hidden="true"
                                 />
-                                Show QR code
+                                {t('Show QR code')}
                             </Button>
                         </div>
                     </div>
@@ -1124,7 +1172,9 @@ function BrandingPreview({
                                     <Button
                                         variant="outline"
                                         size="icon"
-                                        aria-label={`Download ${file.name}`}
+                                        aria-label={t('Download :name', {
+                                            name: file.name,
+                                        })}
                                     >
                                         <HugeiconsIcon
                                             icon={Download01Icon}
@@ -1163,12 +1213,14 @@ function Members({
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col gap-1.5">
                     <h2 id="members-title" className="text-xl">
-                        Members
+                        {t('Members')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        {members.length}{' '}
-                        {members.length === 1 ? 'member' : 'members'}. They can
-                        open members-only links and send as {organization.name}.
+                        {tChoice(
+                            ':count member. They can open members-only links and send as :name.|:count members. They can open members-only links and send as :name.',
+                            members.length,
+                            { name: organization.name },
+                        )}
                     </p>
                 </div>
                 <InviteDialog organization={organization} />
@@ -1198,15 +1250,17 @@ function Members({
                             {member.id === user.id ? (
                                 <span className="text-sm text-muted-foreground">
                                     {member.role === 'admin'
-                                        ? 'Admin'
-                                        : 'Member'}{' '}
-                                    · you
+                                        ? t('Admin')
+                                        : t('Member')}{' '}
+                                    · {t('you')}
                                 </span>
                             ) : (
                                 <>
                                     <span className="relative inline-flex">
                                         <select
-                                            aria-label={`Role of ${member.name}`}
+                                            aria-label={t('Role of :name', {
+                                                name: member.name,
+                                            })}
                                             className="w-33 appearance-none pr-9"
                                             value={member.role}
                                             onChange={(event) =>
@@ -1223,9 +1277,11 @@ function Members({
                                             }
                                         >
                                             <option value="member">
-                                                Member
+                                                {t('Member')}
                                             </option>
-                                            <option value="admin">Admin</option>
+                                            <option value="admin">
+                                                {t('Admin')}
+                                            </option>
                                         </select>
                                         <HugeiconsIcon
                                             icon={ArrowDown01Icon}
@@ -1237,10 +1293,16 @@ function Members({
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        aria-label={`Remove ${member.name} from ${organization.name}`}
+                                        aria-label={t(
+                                            'Remove :member from :organization',
+                                            {
+                                                member: member.name,
+                                                organization: organization.name,
+                                            },
+                                        )}
                                         onClick={() => setRemoving(member)}
                                     >
-                                        Remove
+                                        {t('Remove')}
                                     </Button>
                                 </>
                             )}
@@ -1257,13 +1319,16 @@ function Members({
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            Remove {removing?.name} from {organization.name}?
+                            {t('Remove :member from :organization?', {
+                                member: removing?.name ?? '',
+                                organization: organization.name,
+                            })}
                         </DialogTitle>
                         <DialogDescription>
-                            They can no longer send as {organization.name} or
-                            open its members-only links. Their Drops in this
-                            organization close immediately, including uploads in
-                            progress. Transfers they already sent keep working.
+                            {t(
+                                'They can no longer send as :name or open its members-only links. Their Drops in this organization close immediately, including uploads in progress. Transfers they already sent keep working.',
+                                { name: organization.name },
+                            )}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -1272,7 +1337,7 @@ function Members({
                             type="button"
                             onClick={() => setRemoving(null)}
                         >
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button
                             variant="destructive"
@@ -1290,7 +1355,7 @@ function Members({
                                 });
                             }}
                         >
-                            Remove member
+                            {t('Remove member')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -1330,16 +1395,19 @@ function InviteDialog({ organization }: { organization: OrganizationDetails }) {
         >
             <DialogTrigger render={<Button />}>
                 <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-                Invite people
+                {t('Invite people')}
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
                     <DialogTitle>
-                        Invite people to {organization.name}
+                        {t('Invite people to :name', {
+                            name: organization.name,
+                        })}
                     </DialogTitle>
                     <DialogDescription>
-                        Each person gets an email with a link to join. It works
-                        for 7 days, even while sign-up is closed.
+                        {t(
+                            'Each person gets an email with a link to join. It works for 7 days, even while sign-up is closed.',
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <form
@@ -1358,12 +1426,14 @@ function InviteDialog({ organization }: { organization: OrganizationDetails }) {
                             className="text-sm font-semibold"
                             htmlFor="invite-emails"
                         >
-                            Email addresses
+                            {t('Email addresses')}
                         </label>
                         <textarea
                             id="invite-emails"
                             rows={3}
-                            placeholder="name@example.com, one per line or separated by commas"
+                            placeholder={t(
+                                'name@example.com, one per line or separated by commas',
+                            )}
                             value={text}
                             onChange={(event) => setText(event.target.value)}
                             required
@@ -1375,20 +1445,25 @@ function InviteDialog({ organization }: { organization: OrganizationDetails }) {
                     </div>
                     <fieldset>
                         <legend className="mb-2.5 text-sm font-semibold">
-                            Role
+                            {t('Role')}
                         </legend>
                         <div className="grid grid-cols-2 gap-3">
                             {(
                                 [
                                     {
                                         value: 'member',
-                                        label: 'Member',
-                                        text: `Sends as ${organization.name} and opens members-only links.`,
+                                        label: t('Member'),
+                                        text: t(
+                                            'Sends as :name and opens members-only links.',
+                                            { name: organization.name },
+                                        ),
                                     },
                                     {
                                         value: 'admin',
-                                        label: 'Admin',
-                                        text: 'Also manages members, domains and the name.',
+                                        label: t('Admin'),
+                                        text: t(
+                                            'Also manages members, domains and the name.',
+                                        ),
                                     },
                                 ] as const
                             ).map((option) => (
@@ -1428,15 +1503,17 @@ function InviteDialog({ organization }: { organization: OrganizationDetails }) {
                             type="button"
                             onClick={() => setOpen(false)}
                         >
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button
                             type="submit"
                             disabled={form.processing || !emails.length}
                         >
                             {emails.length > 1
-                                ? `Send ${emails.length} invites`
-                                : 'Send invite'}
+                                ? t('Send :count invites', {
+                                      count: emails.length,
+                                  })
+                                : t('Send invite')}
                         </Button>
                     </DialogFooter>
                 </form>
@@ -1453,11 +1530,12 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="invites-title" className="text-xl">
-                    Pending invites
+                    {t('Pending invites')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    An invite link works for 7 days and only for the email it
-                    was sent to.
+                    {t(
+                        'An invite link works for 7 days and only for the email it was sent to.',
+                    )}
                 </p>
             </div>
             {invitations.length ? (
@@ -1481,11 +1559,23 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                     <p className="text-sm text-muted-foreground">
                                         {[
                                             invitation.role === 'admin'
-                                                ? 'Admin'
-                                                : 'Member',
+                                                ? t('Admin')
+                                                : t('Member'),
                                             invitation.invited_by &&
-                                                `invited by ${invitation.invited_by}`,
-                                            `${invitation.expired ? 'expired' : 'expires'} ${date(invitation.expires_at)}`,
+                                                t('invited by :name', {
+                                                    name: invitation.invited_by,
+                                                }),
+                                            invitation.expired
+                                                ? t('expired :date', {
+                                                      date: date(
+                                                          invitation.expires_at,
+                                                      ),
+                                                  })
+                                                : t('expires :date', {
+                                                      date: date(
+                                                          invitation.expires_at,
+                                                      ),
+                                                  }),
                                         ]
                                             .filter(Boolean)
                                             .join(' · ')}
@@ -1496,7 +1586,9 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    aria-label={`Resend invite to ${invitation.email}`}
+                                    aria-label={t('Resend invite to :email', {
+                                        email: invitation.email,
+                                    })}
                                     onClick={() =>
                                         router.post(
                                             resendInvitation.url(invitation.id),
@@ -1505,12 +1597,14 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                         )
                                     }
                                 >
-                                    Resend
+                                    {t('Resend')}
                                 </Button>
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    aria-label={`Cancel invite to ${invitation.email}`}
+                                    aria-label={t('Cancel invite to :email', {
+                                        email: invitation.email,
+                                    })}
                                     onClick={() =>
                                         router.delete(
                                             cancelInvitation.url(invitation.id),
@@ -1518,7 +1612,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                         )
                                     }
                                 >
-                                    Cancel invite
+                                    {t('Cancel invite')}
                                 </Button>
                             </div>
                         </div>
@@ -1526,7 +1620,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                 </div>
             ) : (
                 <p className="rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
-                    No pending invites.
+                    {t('No pending invites.')}
                 </p>
             )}
         </section>
@@ -1549,12 +1643,13 @@ function Domains({
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="domains-title" className="text-xl">
-                    Allowed domains
+                    {t('Allowed domains')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Anyone who signs up and verifies an email on one of these
-                    domains joins {organization.name} as a member, with no
-                    invite.
+                    {t(
+                        'Anyone who signs up and verifies an email on one of these domains joins :name as a member, with no invite.',
+                        { name: organization.name },
+                    )}
                 </p>
             </div>
             <form
@@ -1569,12 +1664,12 @@ function Domains({
             >
                 <div className="flex flex-1 flex-col gap-2">
                     <label htmlFor="domain" className="text-sm font-semibold">
-                        Email domain
+                        {t('Email domain')}
                     </label>
                     <input
                         id="domain"
                         name="domain"
-                        placeholder="e.g. example.com"
+                        placeholder={t('e.g. example.com')}
                         maxLength={255}
                         autoComplete="off"
                         required
@@ -1587,7 +1682,7 @@ function Domains({
                     />
                 </div>
                 <Button type="submit" disabled={form.processing}>
-                    Add domain
+                    {t('Add domain')}
                 </Button>
             </form>
             <ErrorMessage id="domain-error">{form.errors.domain}</ErrorMessage>
@@ -1614,30 +1709,38 @@ function Domains({
                                     </strong>
                                     <p className="text-sm text-muted-foreground">
                                         {domain.members_count === 0
-                                            ? 'No member uses this domain yet'
-                                            : `${domain.members_count} ${domain.members_count === 1 ? 'member uses' : 'members use'} this domain`}
+                                            ? t(
+                                                  'No member uses this domain yet',
+                                              )
+                                            : tChoice(
+                                                  ':count member uses this domain|:count members use this domain',
+                                                  domain.members_count,
+                                              )}
                                     </p>
                                 </div>
                             </div>
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                aria-label={`Remove ${domain.domain}`}
+                                aria-label={t('Remove :name', {
+                                    name: domain.domain,
+                                })}
                                 onClick={() =>
                                     router.delete(removeDomain.url(domain.id), {
                                         preserveScroll: true,
                                     })
                                 }
                             >
-                                Remove
+                                {t('Remove')}
                             </Button>
                         </div>
                     ))}
                 </div>
             )}
             <p className="rounded-lg border border-blue-200 bg-accent px-4 py-3 text-sm text-slate-700">
-                Removing a domain stops new people joining with it. Members who
-                already joined stay until you remove them in Members.
+                {t(
+                    'Removing a domain stops new people joining with it. Members who already joined stay until you remove them in Members.',
+                )}
             </p>
         </section>
     );

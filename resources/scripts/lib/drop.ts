@@ -1,4 +1,5 @@
 import { bytes } from '@/lib/format';
+import { intlLocale, t } from '@/lib/i18n';
 import type { DropFileType, DropRules } from '@/lib/types';
 
 /** Filemax's own per-file limit; a Drop can lower it, never raise it. */
@@ -21,16 +22,27 @@ export const FILE_TYPE_LABELS: Record<DropFileType, string[]> = {
     videos: ['MP4', 'MOV', 'AVI', 'WebM', 'MKV'],
 };
 const FILE_TYPE_ORDER: DropFileType[] = ['documents', 'images', 'videos'];
-const FILE_TYPE_NOUNS: Record<DropFileType, string> = {
-    documents: 'document',
-    images: 'image',
-    videos: 'video',
-};
+
+function typeWord(type: DropFileType): string {
+    return {
+        documents: () => t('documents'),
+        images: () => t('images'),
+        videos: () => t('videos'),
+    }[type]();
+}
+
+function typeNoun(type: DropFileType): string {
+    return {
+        documents: () => t('a document'),
+        images: () => t('an image'),
+        videos: () => t('a video'),
+    }[type]();
+}
 
 function join(items: string[], word: 'and' | 'or'): string {
-    return items.length < 2
-        ? items.join('')
-        : `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`;
+    return new Intl.ListFormat(intlLocale(), {
+        type: word === 'and' ? 'conjunction' : 'disjunction',
+    }).format(items);
 }
 
 function pickedTypes(rules: DropRules): DropFileType[] {
@@ -40,7 +52,7 @@ function pickedTypes(rules: DropRules): DropFileType[] {
 /** "Images and videos", "Documents and .indd", or null when any type is accepted. */
 export function typesLabel(rules: DropRules): string | null {
     const words = [
-        ...pickedTypes(rules),
+        ...pickedTypes(rules).map(typeWord),
         ...rules.extensions.map((extension) => `.${extension}`),
     ];
     if (!words.length) return null;
@@ -63,10 +75,14 @@ export function fileSizeLimit(rules: DropRules): number {
 /** "Images and videos · up to 2 GB per file", the one-line summary of a Drop. */
 export function rulesSummary(rules: DropRules, withTotal = false): string {
     return [
-        typesLabel(rules) ?? 'Any file type',
-        `up to ${bytes(fileSizeLimit(rules))} per file`,
+        typesLabel(rules) ?? t('Any file type'),
+        t('up to :size per file', { size: bytes(fileSizeLimit(rules)) }),
         ...(withTotal && rules.max_submission_size
-            ? [`${bytes(rules.max_submission_size)} per submission`]
+            ? [
+                  t(':size per submission', {
+                      size: bytes(rules.max_submission_size),
+                  }),
+              ]
             : []),
     ].join(' · ');
 }
@@ -91,17 +107,18 @@ export function rejectReason(
     ) {
         const types = pickedTypes(rules);
         if (rules.extensions.length || !types.length)
-            return 'Not a file type this Drop accepts';
-        const nouns = types.map((type) => FILE_TYPE_NOUNS[type]);
-        return `Not ${/^[aeiou]/.test(nouns[0]) ? 'an' : 'a'} ${join(nouns, 'or')}`;
+            return t('Not a file type this Drop accepts');
+        return t('Not :types', { types: join(types.map(typeNoun), 'or') });
     }
     if (file.size > fileSizeLimit(rules))
-        return `Over ${bytes(fileSizeLimit(rules))}`;
+        return t('Over :size', { size: bytes(fileSizeLimit(rules)) });
     if (
         rules.max_submission_size !== null &&
         acceptedSoFar + file.size > rules.max_submission_size
     )
-        return `Over the ${bytes(rules.max_submission_size)} total`;
+        return t('Over the :size total', {
+            size: bytes(rules.max_submission_size),
+        });
     return '';
 }
 

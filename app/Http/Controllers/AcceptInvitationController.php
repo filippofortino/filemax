@@ -72,7 +72,7 @@ final class AcceptInvitationController
         $data = $request->validated();
         $user = DB::transaction(function () use ($invitation, $data): User {
             $invite = $this->activeInvitation($invitation);
-            $user = User::query()->create([...$data, 'email' => $invite->email]);
+            $user = User::query()->create([...$data, 'email' => $invite->email, 'locale' => app()->getLocale()]);
             Audit::event('account.created')->on($user, $user->email)->in(null)->by($user)->details('From an invite to '.$invite->organization->name)->log();
             $this->join($user, $invite);
 

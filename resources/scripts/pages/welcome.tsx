@@ -22,42 +22,47 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Brand, FileRow } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { t, tChoice, tx } from '@/lib/i18n';
 import type { SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
-
-const steps = [
+const steps = () => [
     {
-        title: 'Welcome to Filemax',
-        description:
+        title: t('Welcome to Filemax'),
+        description: t(
             'Send large files, share a secret or ask for files, each with one link. Here’s a quick look at what you can do.',
+        ),
         points: [
             {
                 icon: Upload01Icon,
-                text: 'Upload large files and get one link to share',
+                text: t('Upload large files and get one link to share'),
             },
             {
                 icon: UserGroupIcon,
-                text: 'Share publicly, or only with your organization',
+                text: t('Share publicly, or only with your organization'),
             },
             {
                 icon: Clock01Icon,
-                text: 'Choose how long a link lasts, and extend it',
+                text: t('Choose how long a link lasts, and extend it'),
             },
             {
                 icon: Download01Icon,
-                text: 'See how often your files are downloaded',
+                text: t('See how often your files are downloaded'),
             },
             {
                 icon: EncryptIcon,
-                text: 'Share a password or a note as a secret that opens once',
+                text: t(
+                    'Share a password or a note as a secret that opens once',
+                ),
             },
             {
                 icon: PackageReceiveIcon,
-                text: 'Ask anyone for files with a Drop, no account needed',
+                text: t('Ask anyone for files with a Drop, no account needed'),
             },
         ],
-        label: 'The link-ready card: a share link and the two files it holds.',
+        label: t(
+            'The link-ready card: a share link and the two files it holds.',
+        ),
         figure: (
             <div className="flex flex-col gap-5 rounded-xl border bg-background p-6">
                 <div className="flex flex-col items-center gap-3 text-center">
@@ -70,19 +75,19 @@ const steps = [
                         />
                     </span>
                     <span className="font-heading text-2xl font-bold tracking-tight">
-                        Your link is ready
+                        {t('Your link is ready')}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                        2 files · 1.68 GB · expires in 7 days
+                        {t('2 files · 1.68 GB · expires in 7 days')}
                     </span>
                 </div>
                 <div className="flex flex-col gap-2">
                     <span className="text-sm font-semibold">
-                        Share this link
+                        {t('Share this link')}
                     </span>
                     <div className="flex flex-wrap gap-2">
                         <span className="flex h-11 min-w-0 grow basis-48 items-center overflow-hidden rounded-md border border-input px-3 text-base whitespace-nowrap">
-                            https://filemax.dev/t/8kq2vx
+                            {'https://filemax.dev/t/8kq2vx'}
                         </span>
                         <span className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold whitespace-nowrap text-primary-foreground">
                             <HugeiconsIcon
@@ -90,7 +95,7 @@ const steps = [
                                 size={16}
                                 aria-hidden="true"
                             />
-                            Copy link
+                            {t('Copy link')}
                         </span>
                     </div>
                 </div>
@@ -105,24 +110,31 @@ const steps = [
         ),
     },
     {
-        title: 'Drop files, get one link',
-        description:
+        title: t('Drop files, get one link'),
+        description: t(
             'Drag files anywhere onto New transfer, or browse for them. Add a title and a message so whoever opens the link knows what it is.',
+        ),
         points: [
             {
                 icon: LockKeyIcon,
-                text: 'Your files stay private until your link is ready.',
+                text: t('Your files stay private until your link is ready.'),
             },
             {
                 icon: Tick02Icon,
-                text: 'If the connection drops, completed files are safe. A retry sends only what’s missing.',
+                text: t(
+                    'If the connection drops, completed files are safe. A retry sends only what’s missing.',
+                ),
             },
             {
                 icon: Copy01Icon,
-                text: 'When the upload finishes, copy the link and send it however you like.',
+                text: t(
+                    'When the upload finishes, copy the link and send it however you like.',
+                ),
             },
         ],
-        label: 'Files dropped on New transfer, uploading with overall and per-file progress.',
+        label: t(
+            'Files dropped on New transfer, uploading with overall and per-file progress.',
+        ),
         figure: (
             <>
                 <div className="flex items-center gap-4 rounded-xl border-2 border-dashed border-slate-300 bg-background p-5">
@@ -136,17 +148,17 @@ const steps = [
                     </span>
                     <span className="flex flex-col gap-1">
                         <span className="font-heading text-xl font-bold tracking-tight">
-                            Drop files here
+                            {t('Drop files here')}
                         </span>
                         <span className="text-sm text-muted-foreground">
-                            Anywhere on this page works.
+                            {t('Anywhere on this page works.')}
                         </span>
                     </span>
                 </div>
                 <div className="flex flex-col gap-3 rounded-xl border bg-background p-5">
                     <div className="flex items-baseline justify-between gap-3">
                         <span className="font-heading text-2xl font-bold tracking-tight">
-                            Uploading…
+                            {t('Uploading…')}
                         </span>
                         <strong className="font-heading text-2xl text-primary">
                             62%
@@ -154,8 +166,8 @@ const steps = [
                     </div>
                     <progress value={62} max={100} />
                     <div className="flex justify-between gap-2 text-sm text-muted-foreground">
-                        <span>1.04 GB of 1.68 GB</span>
-                        <span>About 40 seconds left</span>
+                        <span>{t('1.04 GB of 1.68 GB')}</span>
+                        <span>{t('About 40 seconds left')}</span>
                     </div>
                 </div>
                 <div className="flex flex-col gap-2">
@@ -171,7 +183,7 @@ const steps = [
                                     size={16}
                                     aria-hidden="true"
                                 />
-                                Done
+                                {t('Done')}
                             </span>
                         </FileRow>
                     </div>
@@ -194,16 +206,19 @@ const steps = [
         ),
     },
     {
-        title: 'Choose who can download',
-        description:
+        title: t('Choose who can download'),
+        description: t(
             'Send a public link anyone can open, or keep a transfer inside your organization.',
+        ),
         points: [
             {
                 icon: Globe02Icon,
                 text: (
                     <>
-                        <strong>Public link:</strong> anyone with the link can
-                        download, no account needed.
+                        <strong>{t('Public link:')}</strong>{' '}
+                        {t(
+                            'anyone with the link can download, no account needed.',
+                        )}
                     </>
                 ),
             },
@@ -211,8 +226,10 @@ const steps = [
                 icon: LockKeyIcon,
                 text: (
                     <>
-                        <strong>Password:</strong> add one to a public link, so
-                        the link alone isn’t enough.
+                        <strong>{t('Password:')}</strong>{' '}
+                        {t(
+                            'add one to a public link, so the link alone isn’t enough.',
+                        )}
                     </>
                 ),
             },
@@ -220,23 +237,28 @@ const steps = [
                 icon: UserGroupIcon,
                 text: (
                     <>
-                        <strong>Members only:</strong> members of your
-                        organization sign in to download. Anyone else is turned
-                        away.
+                        <strong>{t('Members only:')}</strong>{' '}
+                        {t(
+                            'members of your organization sign in to download. Anyone else is turned away.',
+                        )}
                     </>
                 ),
             },
             {
                 icon: ArrowRight01Icon,
-                text: 'Switch organization in the header. Links sent from Personal carry only your name.',
+                text: t(
+                    'Switch organization in the header. Links sent from Personal carry only your name.',
+                ),
             },
         ],
-        label: 'Who can download: Members only is selected, sharing with members of Mediamax.',
+        label: t(
+            'Who can download: Members only is selected, sharing with members of Mediamax.',
+        ),
         figure: (
             <div className="flex flex-col gap-5 rounded-xl border bg-background p-6">
                 <div className="flex flex-col gap-2.5">
                     <span className="text-sm font-semibold">
-                        Who can download
+                        {t('Who can download')}
                     </span>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <span className="flex flex-col gap-2 rounded-lg border border-input p-4">
@@ -250,10 +272,12 @@ const steps = [
                             </span>
                             <span className="flex flex-col">
                                 <strong className="text-base">
-                                    Public link
+                                    {t('Public link')}
                                 </strong>
                                 <span className="text-sm text-muted-foreground">
-                                    Anyone with the link. No account needed.
+                                    {t(
+                                        'Anyone with the link. No account needed.',
+                                    )}
                                 </span>
                             </span>
                         </span>
@@ -268,51 +292,70 @@ const steps = [
                             </span>
                             <span className="flex flex-col">
                                 <strong className="text-base text-primary">
-                                    Members only
+                                    {t('Members only')}
                                 </strong>
                                 <span className="text-sm text-muted-foreground">
-                                    Signed-in members of Mediamax.
+                                    {t('Signed-in members of :organization.', {
+                                        organization: 'Mediamax',
+                                    })}
                                 </span>
                             </span>
                         </span>
                     </div>
                 </div>
                 <div className="flex flex-col gap-2.5">
-                    <span className="text-sm font-semibold">Shared with</span>
+                    <span className="text-sm font-semibold">
+                        {t('Shared with')}
+                    </span>
                     <div className="flex flex-wrap gap-2">
                         <span className="inline-flex flex-wrap items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-sm">
-                            <strong>Members of Mediamax</strong>
+                            <strong>
+                                {t('Members of :organization', {
+                                    organization: 'Mediamax',
+                                })}
+                            </strong>
                             <span className="text-xs text-muted-foreground">
-                                12 members
+                                {tChoice(':count member|:count members', 12)}
                             </span>
                         </span>
                     </div>
                 </div>
                 <span className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-slate-700">
-                    Members sign in to download. The link alone is not enough.
+                    {t(
+                        'Members sign in to download. The link alone is not enough.',
+                    )}
                 </span>
             </div>
         ),
     },
     {
-        title: 'Pick how long it lasts',
-        description:
+        title: t('Pick how long it lasts'),
+        description: t(
             'A link lasts 1, 7, 14 or 30 days. Need more time? Extend the transfer from its page.',
+        ),
         points: [
             {
                 icon: Clock01Icon,
-                text: 'After a link expires, recipients can no longer download.',
+                text: t(
+                    'After a link expires, recipients can no longer download.',
+                ),
             },
             {
                 icon: Add01Icon,
-                text: 'Extending adds 7 days and keeps the same link, so there’s nothing to resend.',
+                text: t(
+                    'Extending adds 7 days and keeps the same link, so there’s nothing to resend.',
+                ),
             },
         ],
-        label: 'Link expires set to 14 days, then a transfer that expires in 2 days with an Extend by 7 days button.',
+        label: t(
+            'Link expires set to 14 days, then a transfer that expires in 2 days with an Extend by 7 days button.',
+        ),
         figure: (
             <>
                 <div className="flex flex-col gap-2.5 rounded-xl border bg-background p-6">
-                    <span className="text-sm font-semibold">Link expires</span>
+                    <span className="text-sm font-semibold">
+                        {t('Link expires')}
+                    </span>
                     <div className="flex flex-wrap gap-2">
                         {[1, 7, 14, 30].map((days) => (
                             <span
@@ -323,21 +366,21 @@ const steps = [
                                         'border-primary bg-primary/5 font-semibold text-primary ring-1 ring-primary',
                                 )}
                             >
-                                {days} {days === 1 ? 'day' : 'days'}
+                                {tChoice(':count day|:count days', days)}
                             </span>
                         ))}
                     </div>
                     <span className="text-sm text-muted-foreground">
-                        Available for 14 days.
+                        {t('Available for 14 days.')}
                     </span>
                 </div>
                 <div className="flex flex-col gap-4 rounded-xl border bg-background p-6">
                     <div className="flex flex-col gap-1.5">
                         <span className="font-heading text-xl font-bold tracking-tight">
-                            Master spot + visual approvato
+                            {'Master spot + visual approvato'}
                         </span>
                         <span className="text-sm text-muted-foreground">
-                            Expires in 2 days · 2 files · 1.68 GB
+                            {t('Expires in 2 days · 2 files · 1.68 GB')}
                         </span>
                     </div>
                     <span className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-input bg-background px-5 text-sm font-semibold whitespace-nowrap">
@@ -346,39 +389,50 @@ const steps = [
                             size={18}
                             aria-hidden="true"
                         />
-                        Extend by 7 days
+                        {t('Extend by 7 days')}
                     </span>
                     <span className="text-center text-xs text-muted-foreground">
-                        Extending keeps the same link.
+                        {t('Extending keeps the same link.')}
                     </span>
                 </div>
             </>
         ),
     },
     {
-        title: 'Share a secret that opens once',
-        description:
+        title: t('Share a secret that opens once'),
+        description: t(
             'Send a password, an API key or a private note from Secrets. It’s encrypted in your browser before it leaves the page, and deleted once it has been viewed.',
+        ),
         points: [
             {
                 icon: LockedIcon,
-                text: 'Filemax stores only scrambled text and never sees the key.',
+                text: t(
+                    'Filemax stores only scrambled text and never sees the key.',
+                ),
             },
             {
                 icon: ViewIcon,
-                text: 'Let it open once or up to 5 times, and expire in 1 hour, 1 day or 7 days.',
+                text: t(
+                    'Let it open once or up to 5 times, and expire in 1 hour, 1 day or 7 days.',
+                ),
             },
             {
                 icon: Copy01Icon,
-                text: 'Copy the link when it’s ready, or send the key separately. Filemax can’t show either again later.',
+                text: t(
+                    'Copy the link when it’s ready, or send the key separately. Filemax can’t show either again later.',
+                ),
             },
         ],
-        label: 'New secret: a token in the Secret field, set to open once and expire in 1 day, then the sealed box its recipient sees.',
+        label: t(
+            'New secret: a token in the Secret field, set to open once and expire in 1 day, then the sealed box its recipient sees.',
+        ),
         figure: (
             <>
                 <div className="flex flex-col gap-4 rounded-xl border bg-background p-6">
                     <div className="flex flex-col gap-2">
-                        <span className="text-sm font-semibold">Secret</span>
+                        <span className="text-sm font-semibold">
+                            {t('Secret')}
+                        </span>
                         <span className="block rounded-md border border-input px-3.5 py-3 font-mono text-sm leading-relaxed wrap-anywhere">
                             Token sviluppatore Google Ads:
                             <br />
@@ -390,14 +444,17 @@ const steps = [
                                 size={16}
                                 aria-hidden="true"
                             />
-                            Encrypted in your browser
+                            {t('Encrypted in your browser')}
                         </span>
                     </div>
-                    <Pills label="Opens" options={['Once', 'Up to 5 times']} />
                     <Pills
-                        label="Expires in"
-                        options={['1 hour', '1 day', '7 days']}
-                        selected="1 day"
+                        label={t('Opens')}
+                        options={[t('Once'), t('Up to 5 times')]}
+                    />
+                    <Pills
+                        label={t('Expires in')}
+                        options={[t('1 hour'), t('1 day'), t('7 days')]}
+                        selected={t('1 day')}
                     />
                 </div>
                 <div className="flex items-center gap-3 rounded-xl border bg-background p-4">
@@ -410,10 +467,10 @@ const steps = [
                     </span>
                     <span className="flex flex-col">
                         <strong className="text-sm">
-                            Filippo sent you a secret
+                            {t('Filippo sent you a secret')}
                         </strong>
                         <span className="text-sm text-muted-foreground">
-                            Encrypted. Only your browser can unlock it.
+                            {t('Encrypted. Only your browser can unlock it.')}
                         </span>
                     </span>
                 </div>
@@ -421,53 +478,65 @@ const steps = [
         ),
     },
     {
-        title: 'Ask for files with a Drop',
-        description:
+        title: t('Ask for files with a Drop'),
+        description: t(
             'A Drop is a link that lets anyone send you files, no account needed. Share it with a client and what they upload comes straight to you.',
+        ),
         points: [
             {
                 icon: Upload01Icon,
-                text: 'A Drop only uploads. Whoever uses it can’t see your transfers or anyone else’s files.',
+                text: t(
+                    'A Drop only uploads. Whoever uses it can’t see your transfers or anyone else’s files.',
+                ),
             },
             {
                 icon: Clock01Icon,
-                text: 'Choose how long it accepts uploads, and limit file types and sizes if you need to.',
+                text: t(
+                    'Choose how long it accepts uploads, and limit file types and sizes if you need to.',
+                ),
             },
             {
                 icon: PackageReceiveIcon,
-                text: 'What arrives lands in My transfers, under Received, and you get an email.',
+                text: t(
+                    'What arrives lands in My transfers, under Received, and you get an email.',
+                ),
             },
         ],
-        label: 'A Drop’s upload page asking for photos and videos with its rules, then the files Giulia Neri sent, listed under Received.',
+        label: t(
+            'A Drop’s upload page asking for photos and videos with its rules, then the files Giulia Neri sent, listed under Received.',
+        ),
         figure: (
             <>
                 <div className="flex flex-col gap-4 rounded-xl border bg-background p-5">
                     <div className="flex flex-col gap-3">
                         <div className="flex items-center gap-2.5 text-sm leading-snug text-muted-foreground">
                             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground">
-                                FF
+                                {'FF'}
                             </span>
                             <span>
-                                <strong className="text-foreground">
-                                    Filippo Fortino
-                                </strong>{' '}
-                                is asking for files
+                                {tx(':name is asking for files', {
+                                    name: (
+                                        <strong className="text-foreground">
+                                            Filippo Fortino
+                                        </strong>
+                                    ),
+                                })}
                             </span>
                         </div>
                         <span className="font-heading text-xl font-bold tracking-tight">
-                            Foto e video — Fiera Rimini
+                            {'Foto e video — Fiera Rimini'}
                         </span>
                     </div>
                     <div className="flex flex-col gap-2.5 rounded-lg bg-muted px-4 py-3 text-sm text-slate-700">
                         {[
-                            { icon: Clock01Icon, text: 'Open for 14 days' },
+                            { icon: Clock01Icon, text: t('Open for 14 days') },
                             {
                                 icon: Image01Icon,
-                                text: 'Images and videos only',
+                                text: t('Images and videos only'),
                             },
                             {
                                 icon: Upload01Icon,
-                                text: 'Up to 2 GB per file, 10 GB in total',
+                                text: t('Up to 2 GB per file, 10 GB in total'),
                             },
                         ].map((rule) => (
                             <span
@@ -493,25 +562,27 @@ const steps = [
                             />
                         </span>
                         <span className="font-heading text-lg font-bold tracking-tight">
-                            Drop files here
+                            {t('Drop files here')}
                         </span>
                     </div>
                 </div>
                 <div className="flex flex-col gap-3 rounded-xl border bg-background p-5">
                     <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-semibold">Received</span>
+                        <span className="text-sm font-semibold">
+                            {t('Received')}
+                        </span>
                         <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-primary">
-                            1 new
+                            {t('1 new')}
                         </span>
                     </div>
                     <div className="flex items-center gap-3 border-t pt-3">
                         <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
-                            GN
+                            {'GN'}
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col">
-                            <strong className="text-sm">Giulia Neri</strong>
+                            <strong className="text-sm">{'Giulia Neri'}</strong>
                             <span className="text-sm text-muted-foreground">
-                                3 files · 514 MB
+                                {t('3 files · 514 MB')}
                             </span>
                         </span>
                         <span className="hidden max-w-42.5 min-w-0 items-center gap-1.5 rounded-full border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-700 sm:inline-flex">
@@ -522,7 +593,7 @@ const steps = [
                                 aria-hidden="true"
                             />
                             <span className="truncate">
-                                Foto e video — Fiera Rimini
+                                {'Foto e video — Fiera Rimini'}
                             </span>
                         </span>
                     </div>
@@ -568,15 +639,16 @@ export default function Welcome() {
         usePage<SharedProps>().props.auth.user?.name.split(' ')[0];
     const [step, setStep] = useState(0);
     const heading = useRef<HTMLHeadingElement>(null);
-    const current = steps[step];
-    const isLast = step === steps.length - 1;
+    const all = steps();
+    const current = all[step];
+    const isLast = step === all.length - 1;
     function go(next: number) {
         flushSync(() => setStep(next));
         heading.current?.focus();
     }
     return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-8 bg-muted px-5 py-8">
-            <Head title="Welcome" />
+            <Head title={t('Welcome')} />
             <Brand large />
             <section
                 aria-labelledby="step-title"
@@ -593,14 +665,17 @@ export default function Welcome() {
                 <div className="flex min-w-0 flex-col gap-6 px-3 py-5 sm:px-6 lg:px-10 lg:py-8">
                     <div className="flex items-center justify-between gap-3">
                         <p className="text-sm text-muted-foreground">
-                            Step {step + 1} of {steps.length}
+                            {t('Step :step of :steps', {
+                                step: step + 1,
+                                steps: all.length,
+                            })}
                         </p>
                         {!isLast && (
                             <Link
                                 href={home()}
                                 className="-my-3 py-3 text-sm font-semibold text-muted-foreground hover:text-foreground"
                             >
-                                Skip intro
+                                {t('Skip intro')}
                             </Link>
                         )}
                     </div>
@@ -639,7 +714,7 @@ export default function Welcome() {
                             aria-hidden="true"
                             className="flex items-center gap-1.5"
                         >
-                            {steps.map((item, index) => (
+                            {all.map((item, index) => (
                                 <span
                                     key={item.title}
                                     className={cn(
@@ -656,7 +731,7 @@ export default function Welcome() {
                                     className="grow sm:grow-0"
                                     onClick={() => go(step - 1)}
                                 >
-                                    Back
+                                    {t('Back')}
                                 </Button>
                             )}
                             {isLast ? (
@@ -672,14 +747,14 @@ export default function Welcome() {
                                         size={16}
                                         aria-hidden="true"
                                     />
-                                    Create your first transfer
+                                    {t('Create your first transfer')}
                                 </Link>
                             ) : (
                                 <Button
                                     className="grow sm:grow-0"
                                     onClick={() => go(step + 1)}
                                 >
-                                    Next
+                                    {t('Next')}
                                 </Button>
                             )}
                         </div>

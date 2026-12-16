@@ -10,9 +10,9 @@ import {
 } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { passwordHint } from '@/lib/format';
+import { t, tx } from '@/lib/i18n';
 import type { SharedProps } from '@/lib/types';
 import { home, login } from '@/routes';
-
 type Invitation = {
     return_path: string;
     accept_url: string;
@@ -34,18 +34,22 @@ export default function AcceptInvitation({
     if (!invitation)
         return (
             <AuthLayout
-                title="This invite no longer works"
-                description="It expired, was cancelled or was already used. Ask an admin of the organization to send a new one."
-                footer={<Link href={home()}>Go to Filemax</Link>}
+                title={t('This invite no longer works')}
+                description={t(
+                    'It expired, was cancelled or was already used. Ask an admin of the organization to send a new one.',
+                )}
+                footer={<Link href={home()}>{t('Go to Filemax')}</Link>}
             >
-                <Head title="Invite unavailable" />
+                <Head title={t('Invite unavailable')} />
             </AuthLayout>
         );
 
     const { organization } = invitation;
-    const invitedBy = invitation.inviter
-        ? `${invitation.inviter} invited you`
-        : 'You’ve been invited';
+    const inviter = { name: invitation.inviter ?? '' };
+    const signedInAs = {
+        email: <span className="break-all">{invitation.email}</span>,
+        name: inviter.name,
+    };
     const switchLink = (label: string) => (
         <Link
             href={switchAccount()}
@@ -60,7 +64,7 @@ export default function AcceptInvitation({
 
     return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-8 bg-muted px-5 py-8">
-            <Head title={`Join ${organization.name}`}>
+            <Head title={t('Join :name', { name: organization.name })}>
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
             <Brand large />
@@ -73,35 +77,45 @@ export default function AcceptInvitation({
                     />
                     <div className="flex flex-col gap-1.5">
                         <h1 className="text-2xl wrap-anywhere">
-                            Join {organization.name}
-                            {invitation.state === 'join' && '?'}
+                            {invitation.state === 'join'
+                                ? t('Join :name?', { name: organization.name })
+                                : t('Join :name', { name: organization.name })}
                         </h1>
                         <p className="text-muted-foreground">
                             {invitation.state === 'register' &&
-                                `${invitedBy}. Create your account to join.`}
-                            {invitation.state === 'join' && (
-                                <>
-                                    {invitedBy} as{' '}
-                                    {invitation.role === 'admin'
-                                        ? 'an admin'
-                                        : 'a member'}
-                                    . You’re signed in as{' '}
-                                    <span className="break-all">
-                                        {invitation.email}
-                                    </span>
-                                    .
-                                </>
-                            )}
-                            {invitation.state === 'wrong_account' && (
-                                <>
-                                    This invite is for{' '}
-                                    <span className="break-all">
-                                        {invitation.email}
-                                    </span>
-                                    , which isn’t the account you’re signed in
-                                    with.
-                                </>
-                            )}
+                                (invitation.inviter
+                                    ? t(
+                                          ':name invited you. Create your account to join.',
+                                          inviter,
+                                      )
+                                    : t(
+                                          'You’ve been invited. Create your account to join.',
+                                      ))}
+                            {invitation.state === 'join' &&
+                                (invitation.inviter
+                                    ? invitation.role === 'admin'
+                                        ? tx(
+                                              ':name invited you as an admin. You’re signed in as :email.',
+                                              signedInAs,
+                                          )
+                                        : tx(
+                                              ':name invited you as a member. You’re signed in as :email.',
+                                              signedInAs,
+                                          )
+                                    : invitation.role === 'admin'
+                                      ? tx(
+                                            'You’ve been invited as an admin. You’re signed in as :email.',
+                                            signedInAs,
+                                        )
+                                      : tx(
+                                            'You’ve been invited as a member. You’re signed in as :email.',
+                                            signedInAs,
+                                        ))}
+                            {invitation.state === 'wrong_account' &&
+                                tx(
+                                    'This invite is for :email, which isn’t the account you’re signed in with.',
+                                    signedInAs,
+                                )}
                         </p>
                     </div>
                 </div>
@@ -120,7 +134,7 @@ export default function AcceptInvitation({
                                             className="text-sm font-semibold"
                                             htmlFor="name"
                                         >
-                                            Full name
+                                            {t('Full name')}
                                         </label>
                                         <input
                                             id="name"
@@ -139,9 +153,9 @@ export default function AcceptInvitation({
                                             className="text-sm font-semibold"
                                             htmlFor="email"
                                         >
-                                            Email{' '}
+                                            {t('Email')}{' '}
                                             <span className="font-normal text-muted-foreground">
-                                                (from your invite)
+                                                {t('(from your invite)')}
                                             </span>
                                         </label>
                                         <input
@@ -157,7 +171,7 @@ export default function AcceptInvitation({
                                             className="text-sm font-semibold"
                                             htmlFor="password"
                                         >
-                                            Password
+                                            {t('Password')}
                                         </label>
                                         <input
                                             id="password"
@@ -184,7 +198,7 @@ export default function AcceptInvitation({
                                             className="text-sm font-semibold"
                                             htmlFor="password_confirmation"
                                         >
-                                            Confirm password
+                                            {t('Confirm password')}
                                         </label>
                                         <input
                                             id="password_confirmation"
@@ -203,8 +217,8 @@ export default function AcceptInvitation({
                                     disabled={processing}
                                 >
                                     {processing
-                                        ? 'Creating account…'
-                                        : 'Create account and join'}
+                                        ? t('Creating account…')
+                                        : t('Create account and join')}
                                 </Button>
                             </>
                         )}
@@ -222,8 +236,10 @@ export default function AcceptInvitation({
                                     />
                                 </span>
                                 <span>
-                                    Send as {organization.name} and open its
-                                    members-only links.
+                                    {t(
+                                        'Send as :name and open its members-only links.',
+                                        { name: organization.name },
+                                    )}
                                 </span>
                             </li>
                             <li className="flex items-center gap-3 text-sm">
@@ -235,8 +251,9 @@ export default function AcceptInvitation({
                                     />
                                 </span>
                                 <span>
-                                    Personal stays yours. Switch between the two
-                                    in the header.
+                                    {t(
+                                        'Personal stays yours. Switch between the two in the header.',
+                                    )}
                                 </span>
                             </li>
                         </ul>
@@ -250,7 +267,7 @@ export default function AcceptInvitation({
                                     className: 'w-full',
                                 })}
                             >
-                                Join {organization.name}
+                                {t('Join :name', { name: organization.name })}
                             </Link>
                             <Link
                                 href={home()}
@@ -259,7 +276,7 @@ export default function AcceptInvitation({
                                     className: 'w-full',
                                 })}
                             >
-                                Not now
+                                {t('Not now')}
                             </Link>
                         </div>
                     </>
@@ -275,21 +292,23 @@ export default function AcceptInvitation({
                             className: 'w-full',
                         })}
                     >
-                        Switch account
+                        {t('Switch account')}
                     </Link>
                 )}
             </section>
             <p className="max-w-sm text-center text-sm text-muted-foreground">
                 {invitation.state === 'register' && (
                     <>
-                        Already have an account with this email?{' '}
-                        <Link href={login()}>Sign in</Link>
+                        {tx('Already have an account with this email? :link', {
+                            link: <Link href={login()}>{t('Sign in')}</Link>,
+                        })}
                     </>
                 )}
                 {invitation.state === 'join' && (
                     <>
-                        Invited on a different email?{' '}
-                        {switchLink('Switch account')}
+                        {tx('Invited on a different email? :link', {
+                            link: switchLink(t('Switch account')),
+                        })}
                     </>
                 )}
             </p>

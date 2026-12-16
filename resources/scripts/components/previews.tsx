@@ -41,9 +41,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { plural, type FolderNode } from '@/lib/folders';
 import { bytes } from '@/lib/format';
 import { request } from '@/lib/http';
+import { t, tChoice, tx } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { preview as previewRoute } from '@/routes/shared/files';
-
 export type FilePreview = {
     kind: 'image' | 'pdf' | 'video' | 'audio' | null;
     pending: boolean;
@@ -171,7 +171,9 @@ function ThumbnailContent({
         return (
             <span className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
                 <Spinner className={small ? 'size-3.5' : 'size-5.5'} />
-                {!small && <span className="text-xs">Preparing preview</span>}
+                {!small && (
+                    <span className="text-xs">{t('Preparing preview')}</span>
+                )}
             </span>
         );
     }
@@ -199,7 +201,7 @@ function ThumbnailContent({
                     )}
                 />
                 {!small && kind === 'pdf' && page_count && (
-                    <Pill>{`PDF · ${page_count} ${page_count === 1 ? 'page' : 'pages'}`}</Pill>
+                    <Pill>{`PDF · ${tChoice(':count page|:count pages', page_count)}`}</Pill>
                 )}
                 {kind === 'video' && (
                     <span className="absolute inset-0 flex items-center justify-center">
@@ -292,7 +294,7 @@ export function FileThumbnail({
             type="button"
             className={cn(className, 'cursor-zoom-in')}
             onClick={onOpen}
-            aria-label={`Preview ${file.name}`}
+            aria-label={t('Preview :name', { name: file.name })}
         >
             {content}
         </button>
@@ -320,7 +322,7 @@ export function FileTile({
                 type="button"
                 className="relative aspect-4/3 w-full cursor-zoom-in overflow-hidden rounded-lg bg-muted"
                 onClick={onOpen}
-                aria-label={`Preview ${file.name}`}
+                aria-label={t('Preview :name', { name: file.name })}
             >
                 <ThumbnailContent file={file} url={url} />
             </button>
@@ -359,7 +361,10 @@ export function FolderTile({
                 type="button"
                 className="relative flex aspect-4/3 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-blue-50 text-primary transition-colors duration-150 ease-out hover:bg-blue-100"
                 onClick={onOpen}
-                aria-label={`Open folder ${folder.name}, ${plural(folder.count)}`}
+                aria-label={t('Open folder :name, :count', {
+                    name: folder.name,
+                    count: plural(folder.count),
+                })}
             >
                 <HugeiconsIcon
                     icon={Folder01Icon}
@@ -475,8 +480,11 @@ function AudioPlayer({
                                 event.target.value,
                             );
                     }}
-                    aria-label="Seek"
-                    aria-valuetext={`${duration(time) ?? '0:00'} of ${length}`}
+                    aria-label={t('Seek')}
+                    aria-valuetext={t(':time of :length', {
+                        time: duration(time) ?? '0:00',
+                        length,
+                    })}
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                 />
             </div>
@@ -489,7 +497,7 @@ function AudioPlayer({
                             ? void audio.current.play()
                             : audio.current?.pause()
                     }
-                    aria-label={playing ? 'Pause' : 'Play'}
+                    aria-label={playing ? t('Pause') : t('Play')}
                 >
                     <HugeiconsIcon
                         icon={playing ? PauseIcon : PlayIcon}
@@ -538,24 +546,35 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
 
     if (pending) {
         return (
-            <ViewerMessage title="Preparing the preview" media={<Spinner />}>
-                This file arrived a moment ago. You can already download it.
+            <ViewerMessage
+                title={t('Preparing the preview')}
+                media={<Spinner />}
+            >
+                {t(
+                    'This file arrived a moment ago. You can already download it.',
+                )}
             </ViewerMessage>
         );
     }
     if (!kind) {
         return (
             <ViewerMessage
-                title={`No preview for ${extension(file.name) || 'this'} files`}
+                title={
+                    extension(file.name)
+                        ? t('No preview for :type files', {
+                              type: extension(file.name),
+                          })
+                        : t('No preview for this file')
+                }
             >
-                Download it to open it on your device.
+                {t('Download it to open it on your device.')}
             </ViewerMessage>
         );
     }
     if (unplayable) {
         const message = (
-            <ViewerMessage title="Your browser can’t play this file">
-                Download it to open it on your device.
+            <ViewerMessage title={t('Your browser can’t play this file')}>
+                {t('Download it to open it on your device.')}
             </ViewerMessage>
         );
         // A video's frame still says what it is.
@@ -576,7 +595,9 @@ function ViewerMedia({ token, file }: { token: string; file: PreviewFile }) {
     }
     if (error) {
         return (
-            <ViewerMessage title="Preview unavailable">{error}</ViewerMessage>
+            <ViewerMessage title={t('Preview unavailable')}>
+                {error}
+            </ViewerMessage>
         );
     }
     if (!url) {
@@ -688,8 +709,11 @@ export function PreviewViewer({
                                     {file.name}
                                 </DialogTitle>
                                 <p className="text-xs text-slate-400 md:text-sm">
-                                    {index + 1} of {files.length} ·{' '}
-                                    {bytes(file.size)}
+                                    {t(':position of :count', {
+                                        position: index + 1,
+                                        count: files.length,
+                                    })}{' '}
+                                    · {bytes(file.size)}
                                 </p>
                             </div>
                             <div className="hidden w-56 md:block">
@@ -712,7 +736,7 @@ export function PreviewViewer({
                                         )}
                                     />
                                 }
-                                aria-label="Close preview"
+                                aria-label={t('Close preview')}
                             >
                                 <HugeiconsIcon
                                     icon={Cancel01Icon}
@@ -724,7 +748,7 @@ export function PreviewViewer({
                         <div className="relative flex min-h-0 flex-1 items-center justify-center md:px-24 md:pb-4">
                             {navigate(
                                 -1,
-                                'Previous file',
+                                t('Previous file'),
                                 'absolute top-1/2 left-7 hidden -translate-y-1/2 md:inline-flex',
                             )}
                             <ViewerMedia
@@ -734,21 +758,26 @@ export function PreviewViewer({
                             />
                             {navigate(
                                 1,
-                                'Next file',
+                                t('Next file'),
                                 'absolute top-1/2 right-7 hidden -translate-y-1/2 md:inline-flex',
                             )}
                         </div>
                         <p className="hidden shrink-0 pb-4 text-center text-xs text-slate-400 md:block">
-                            Use{' '}
-                            <KbdGroup>
-                                <Kbd className={kbd}>←</Kbd>
-                                <Kbd className={kbd}>→</Kbd>
-                            </KbdGroup>{' '}
-                            to move between files.{' '}
-                            <Kbd className={kbd}>Esc</Kbd> closes.
+                            {tx(
+                                'Use :arrows to move between files. :escape closes.',
+                                {
+                                    arrows: (
+                                        <KbdGroup>
+                                            <Kbd className={kbd}>←</Kbd>
+                                            <Kbd className={kbd}>→</Kbd>
+                                        </KbdGroup>
+                                    ),
+                                    escape: <Kbd className={kbd}>Esc</Kbd>,
+                                },
+                            )}
                         </p>
                         <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-6 md:hidden">
-                            {navigate(-1, 'Previous file')}
+                            {navigate(-1, t('Previous file'))}
                             <div className="min-w-0 flex-1">
                                 <DownloadAll
                                     key={file.id}
@@ -757,7 +786,7 @@ export function PreviewViewer({
                                     singleFileId={file.id}
                                 />
                             </div>
-                            {navigate(1, 'Next file')}
+                            {navigate(1, t('Next file'))}
                         </div>
                     </>
                 )}

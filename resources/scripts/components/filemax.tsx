@@ -56,6 +56,7 @@ import {
 } from '@/components/ui/popover';
 import { plural, type FolderNode } from '@/lib/folders';
 import { bytes } from '@/lib/format';
+import { t, tChoice, tx } from '@/lib/i18n';
 import type { Branding, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { home, logout } from '@/routes';
@@ -66,7 +67,6 @@ import { switchMethod as switchOrganization } from '@/routes/organizations';
 import { index as received } from '@/routes/received';
 import { create as newSecret, index as secrets } from '@/routes/secrets';
 import { index as transfers } from '@/routes/transfers';
-
 export function Brand({ large = false }: { large?: boolean }) {
     return (
         <Link
@@ -77,7 +77,7 @@ export function Brand({ large = false }: { large?: boolean }) {
             )}
         >
             <BrandMark size={large ? 32 : 24} />
-            <span>Filemax</span>
+            <span>{t('Filemax')}</span>
             <BrandDecoration large={large} />
         </Link>
     );
@@ -104,7 +104,7 @@ function BrandMark({ size }: { size: number }) {
     );
 }
 /** "Sent with" and a small Filemax logo, at the foot of every page a recipient opens. */
-export function FooterCredit({ verb = 'Sent with' }: { verb?: string }) {
+export function FooterCredit({ verb = t('Sent with') }: { verb?: string }) {
     return (
         <span className="inline-flex items-center gap-1.5">
             {verb}{' '}
@@ -120,7 +120,7 @@ export function Shell({
     active = 'new',
     recipient = false,
     recipientAccount = false,
-    footer = 'Sent with',
+    footer = t('Sent with'),
     footerNote,
     branding = null,
 }: {
@@ -165,10 +165,10 @@ export function Shell({
         active === 'new-drop'
             ? null
             : active === 'secrets'
-              ? { href: newSecret(), label: 'New secret' }
+              ? { href: newSecret(), label: t('New secret') }
               : active === 'drops'
-                ? { href: newDrop(), label: 'New Drop' }
-                : { href: home(), label: 'New transfer' };
+                ? { href: newDrop(), label: t('New Drop') }
+                : { href: home(), label: t('New transfer') };
     const nav = useRef<HTMLElement>(null);
     // Below md the links can overflow narrow phones; keep the active one in view without scrolling the page.
     useEffect(() => {
@@ -213,7 +213,7 @@ export function Shell({
                 {!recipient && (
                     <nav
                         ref={nav}
-                        aria-label="Main navigation"
+                        aria-label={t('Main navigation')}
                         className="order-last -mx-5 flex h-12 w-[calc(100%+2.5rem)] [scrollbar-width:none] items-stretch justify-center-safe gap-1 overflow-x-auto px-5 md:order-none md:mx-0 md:h-full md:w-auto md:min-w-0 md:px-0 lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:overflow-visible [&::-webkit-scrollbar]:hidden"
                     >
                         <Link
@@ -221,7 +221,7 @@ export function Shell({
                             href={home()}
                             aria-current={active === 'new' ? 'page' : undefined}
                         >
-                            New transfer
+                            {t('New transfer')}
                         </Link>
                         <Link
                             className={navLinkClass(active === 'transfers')}
@@ -230,7 +230,7 @@ export function Shell({
                                 active === 'transfers' ? 'page' : undefined
                             }
                         >
-                            My transfers
+                            {t('My transfers')}
                         </Link>
                         <Link
                             className={navLinkClass(
@@ -243,7 +243,7 @@ export function Shell({
                                     : undefined
                             }
                         >
-                            Secrets
+                            {t('Secrets')}
                         </Link>
                         <Link
                             className={navLinkClass(
@@ -256,7 +256,7 @@ export function Shell({
                                     : undefined
                             }
                         >
-                            Drops
+                            {t('Drops')}
                         </Link>
                     </nav>
                 )}
@@ -288,7 +288,9 @@ export function Shell({
                               <Popover>
                                   <PopoverTrigger
                                       className="flex items-center gap-2.5 text-muted-foreground"
-                                      aria-label={`${user.name}, account menu`}
+                                      aria-label={t(':name, account menu', {
+                                          name: user.name,
+                                      })}
                                   >
                                       <span
                                           className={cn(
@@ -326,7 +328,7 @@ export function Shell({
                                                   size={18}
                                                   aria-hidden="true"
                                               />
-                                              Settings
+                                              {t('Settings')}
                                           </Link>
                                       )}
                                       <Link
@@ -340,7 +342,7 @@ export function Shell({
                                               size={18}
                                               aria-hidden="true"
                                           />
-                                          Sign out
+                                          {t('Sign out')}
                                       </Link>
                                   </PopoverContent>
                               </Popover>
@@ -434,26 +436,31 @@ export function TransferTabs({
                 'border-primary font-semibold text-primary hover:text-primary',
         );
     return (
-        <nav aria-label="Sent or received" className="mb-5 flex gap-1 border-b">
+        <nav
+            aria-label={t('Sent or received')}
+            className="mb-5 flex gap-1 border-b"
+        >
             <Link
                 href={transfers()}
                 className={tabClass(current === 'sent')}
                 aria-current={current === 'sent' ? 'page' : undefined}
             >
-                Sent
+                {t('Sent')}
             </Link>
             <Link
                 href={received()}
                 className={tabClass(current === 'received')}
                 aria-current={current === 'received' ? 'page' : undefined}
             >
-                Received
-                {newCount > 0 && <NewBadge>{newCount} new</NewBadge>}
+                {t('Received')}
+                {newCount > 0 && (
+                    <NewBadge>{t(':count new', { count: newCount })}</NewBadge>
+                )}
             </Link>
         </nav>
     );
 }
-export function NewBadge({ children = 'New' }: { children?: ReactNode }) {
+export function NewBadge({ children = t('New') }: { children?: ReactNode }) {
     return (
         <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-primary">
             {children}
@@ -486,7 +493,9 @@ export function AuthLayout({
                         role="status"
                     >
                         {status === 'verification-link-sent'
-                            ? 'A new verification link has been sent to your email.'
+                            ? t(
+                                  'A new verification link has been sent to your email.',
+                              )
                             : status}
                     </p>
                 )}
@@ -524,10 +533,10 @@ export function PasswordBadge({ compact = false }: { compact?: boolean }) {
                 'inline-flex w-fit items-center gap-1.5 rounded-full bg-muted font-semibold text-slate-700',
                 compact ? 'px-2.5 py-1 text-xs' : 'min-h-7 px-3 text-sm',
             )}
-            title="Recipients need the password to open the link."
+            title={t('Recipients need the password to open the link.')}
         >
             <HugeiconsIcon icon={LockKeyIcon} size={13} aria-hidden="true" />
-            {compact ? 'Password' : 'Password protected'}
+            {compact ? t('Password') : t('Password protected')}
         </span>
     );
 }
@@ -571,7 +580,9 @@ function OrganizationSwitcher() {
     return (
         <Popover>
             <PopoverTrigger
-                aria-label={`Organization: ${current.name}. Switch organization`}
+                aria-label={t('Organization: :name. Switch organization', {
+                    name: current.name,
+                })}
                 className="mr-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm font-semibold text-foreground hover:bg-muted"
             >
                 <OrganizationMark
@@ -596,7 +607,7 @@ function OrganizationSwitcher() {
                 className="w-[min(18.75rem,calc(100vw-1.5rem))] gap-1 p-2"
             >
                 <span className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">
-                    Send and see links as
+                    {t('Send and see links as')}
                 </span>
                 {organizations.map((organization) => (
                     <Link
@@ -622,8 +633,8 @@ function OrganizationSwitcher() {
                             </strong>
                             <span className="text-xs text-muted-foreground">
                                 {organization.personal
-                                    ? 'Only you'
-                                    : `${organization.role === 'admin' ? 'Admin' : 'Member'} · ${organization.members_count} ${organization.members_count === 1 ? 'member' : 'members'}`}
+                                    ? t('Only you')
+                                    : `${organization.role === 'admin' ? t('Admin') : t('Member')} · ${tChoice(':count member|:count members', organization.members_count)}`}
                             </span>
                         </span>
                         {organization.current && (
@@ -647,7 +658,7 @@ function OrganizationSwitcher() {
                             aria-hidden="true"
                         />
                         <span className="truncate">
-                            {current.name} settings
+                            {t(':name settings', { name: current.name })}
                         </span>
                     </Link>
                 )}
@@ -660,7 +671,7 @@ export function MembersBadge() {
     return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
             <HugeiconsIcon icon={UserGroupIcon} size={13} aria-hidden="true" />
-            Members only
+            {t('Members only')}
         </span>
     );
 }
@@ -684,7 +695,7 @@ export function QrCodeDialog({
             <DialogContent className="max-w-85 justify-items-center px-6 pt-12 pb-6 text-center">
                 <DialogHeader className="gap-1.5">
                     <DialogTitle className="text-xl leading-tight font-bold tracking-tight">
-                        Scan with a phone camera
+                        {t('Scan with a phone camera')}
                     </DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
@@ -694,7 +705,7 @@ export function QrCodeDialog({
                     marginSize={4}
                     fgColor="currentColor"
                     role="img"
-                    aria-label={`QR code for ${displayUrl}`}
+                    aria-label={t('QR code for :url', { url: displayUrl })}
                 />
                 <p className="text-xs wrap-anywhere text-muted-foreground">
                     {displayUrl}
@@ -734,7 +745,38 @@ export function CopyLink({
     const id = { link: 'share-link', key: 'secret-key', token: 'api-token' }[
         noun
     ];
-    const Noun = { link: 'Link', key: 'Key', token: 'Token' }[noun];
+    const words = {
+        link: () => ({
+            label: t('Link'),
+            copy: t('Copy link'),
+            share: t('Share link'),
+            copied: t('Link copied to clipboard'),
+            copyError: t(
+                'Copy is unavailable. Select the link and copy it manually.',
+            ),
+            shareError: t('Sharing is unavailable. Copy the link instead.'),
+        }),
+        key: () => ({
+            label: t('Key'),
+            copy: t('Copy key'),
+            share: t('Share key'),
+            copied: t('Key copied to clipboard'),
+            copyError: t(
+                'Copy is unavailable. Select the key and copy it manually.',
+            ),
+            shareError: t('Sharing is unavailable. Copy the key instead.'),
+        }),
+        token: () => ({
+            label: t('Token'),
+            copy: t('Copy token'),
+            share: t('Share token'),
+            copied: t('Token copied to clipboard'),
+            copyError: t(
+                'Copy is unavailable. Select the token and copy it manually.',
+            ),
+            shareError: t('Sharing is unavailable. Copy the token instead.'),
+        }),
+    }[noun]();
     async function copy() {
         try {
             await navigator.clipboard.writeText(url);
@@ -742,9 +784,7 @@ export function CopyLink({
             setError('');
             onCopied?.();
         } catch {
-            setError(
-                `Copy is unavailable. Select the ${noun} and copy it manually.`,
-            );
+            setError(words.copyError);
         }
     }
     async function share() {
@@ -757,7 +797,7 @@ export function CopyLink({
                 !(shareError instanceof DOMException) ||
                 shareError.name !== 'AbortError'
             ) {
-                setError(`Sharing is unavailable. Copy the ${noun} instead.`);
+                setError(words.shareError);
             }
         }
     }
@@ -767,7 +807,8 @@ export function CopyLink({
                 className={hiddenLabel ? 'sr-only' : 'text-sm font-semibold'}
                 htmlFor={id}
             >
-                {hiddenLabel ?? (noun === 'link' ? 'Share this link' : Noun)}
+                {hiddenLabel ??
+                    (noun === 'link' ? t('Share this link') : words.label)}
             </label>
             <div className="flex flex-wrap gap-2 md:flex-nowrap">
                 <input
@@ -802,15 +843,15 @@ export function CopyLink({
                                 : undefined
                         }
                     />
-                    {copied ? 'Copied' : `Copy ${noun}`}
+                    {copied ? t('Copied') : words.copy}
                 </Button>
                 {canShare && (
                     <Button
                         type="button"
                         variant="outline"
                         size="icon"
-                        aria-label={`Share ${noun}`}
-                        title={`Share ${noun}`}
+                        aria-label={words.share}
+                        title={words.share}
                         onClick={share}
                     >
                         <HugeiconsIcon
@@ -823,13 +864,13 @@ export function CopyLink({
                 {shareable && (
                     <QrCodeDialog
                         url={url}
-                        description="The link opens on the phone."
+                        description={t('The link opens on the phone.')}
                         trigger={
                             <Button
                                 variant="outline"
                                 size="icon"
-                                aria-label="Show QR code"
-                                title="Show QR code"
+                                aria-label={t('Show QR code')}
+                                title={t('Show QR code')}
                             />
                         }
                     >
@@ -847,7 +888,7 @@ export function CopyLink({
                 </p>
             )}
             <span role="status" className="sr-only">
-                {copied ? `${Noun} copied to clipboard` : ''}
+                {copied ? words.copied : ''}
             </span>
             <ErrorMessage>{error}</ErrorMessage>
         </div>
@@ -1081,18 +1122,22 @@ export function Pagination({
 }) {
     return (
         <nav
-            aria-label="Pagination"
+            aria-label={t('Pagination')}
             className="mt-5 flex flex-wrap items-center justify-between gap-3"
         >
             <p className="hidden text-sm text-muted-foreground md:block">
-                Showing{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                    {page.meta.from}–{page.meta.to}
-                </span>{' '}
-                of{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                    {page.meta.total}
-                </span>
+                {tx('Showing :range of :total', {
+                    range: (
+                        <span className="font-semibold text-foreground tabular-nums">
+                            {page.meta.from}–{page.meta.to}
+                        </span>
+                    ),
+                    total: (
+                        <span className="font-semibold text-foreground tabular-nums">
+                            {page.meta.total}
+                        </span>
+                    ),
+                })}
             </p>
             <div className="flex w-full items-center justify-between gap-2 md:w-auto md:flex-wrap md:justify-start md:gap-1">
                 {page.links.prev ? (
@@ -1106,7 +1151,7 @@ export function Pagination({
                             size={16}
                             aria-hidden="true"
                         />
-                        Previous
+                        {t('Previous')}
                     </Link>
                 ) : (
                     <Button
@@ -1123,21 +1168,25 @@ export function Pagination({
                             size={16}
                             aria-hidden="true"
                         />
-                        Previous
+                        {t('Previous')}
                     </Button>
                 )}
                 <p
                     className="text-sm whitespace-nowrap text-muted-foreground tabular-nums md:hidden"
                     aria-live="polite"
                 >
-                    Page{' '}
-                    <span className="font-semibold text-foreground">
-                        {page.meta.current_page}
-                    </span>{' '}
-                    of{' '}
-                    <span className="font-semibold text-foreground">
-                        {page.meta.last_page}
-                    </span>
+                    {tx('Page :page of :pages', {
+                        page: (
+                            <span className="font-semibold text-foreground">
+                                {page.meta.current_page}
+                            </span>
+                        ),
+                        pages: (
+                            <span className="font-semibold text-foreground">
+                                {page.meta.last_page}
+                            </span>
+                        ),
+                    })}
                 </p>
                 {page.meta.links.slice(1, -1).map((link, position) =>
                     link.url ? (
@@ -1145,7 +1194,7 @@ export function Pagination({
                             {...navigation}
                             key={position}
                             href={link.url}
-                            aria-label={`Page ${link.label}`}
+                            aria-label={t('Page :page', { page: link.label })}
                             aria-current={link.active ? 'page' : undefined}
                             className={cn(
                                 pageLinkClass,
@@ -1160,7 +1209,7 @@ export function Pagination({
                         <span
                             key={position}
                             className="hidden px-2 text-muted-foreground md:inline"
-                            aria-label="More pages"
+                            aria-label={t('More pages')}
                         >
                             …
                         </span>
@@ -1172,7 +1221,7 @@ export function Pagination({
                         href={page.links.next}
                         className={pageBoundaryClass}
                     >
-                        Next
+                        {t('Next')}
                         <HugeiconsIcon
                             icon={ArrowRight01Icon}
                             size={16}
@@ -1189,7 +1238,7 @@ export function Pagination({
                         )}
                         disabled
                     >
-                        Next
+                        {t('Next')}
                         <HugeiconsIcon
                             icon={ArrowRight01Icon}
                             size={16}

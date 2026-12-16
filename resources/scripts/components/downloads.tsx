@@ -9,9 +9,9 @@ import { ErrorMessage } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
 import { bytes } from '@/lib/format';
 import { request } from '@/lib/http';
+import { t } from '@/lib/i18n';
 import { archive, download } from '@/routes/shared';
 import { download as downloadFile } from '@/routes/shared/files';
-
 type Archive = {
     status: 'pending' | 'processing' | 'ready' | 'failed' | null;
     progress: number;
@@ -48,8 +48,12 @@ async function prepareArchive(
     if (result.status !== 'ready' || !result.url) {
         throw new Error(
             folder
-                ? 'The folder’s zip could not be prepared. Try again, or download its files individually.'
-                : 'The archive could not be prepared. Try Download all again, or download the files individually.',
+                ? t(
+                      'The folder’s zip could not be prepared. Try again, or download its files individually.',
+                  )
+                : t(
+                      'The archive could not be prepared. Try Download all again, or download the files individually.',
+                  ),
         );
     }
     return result.url;
@@ -150,23 +154,26 @@ export function DownloadAll({
                 />
                 {busy
                     ? singleFileId
-                        ? 'Starting download…'
-                        : `Preparing files… ${progress}%`
-                    : `${singleFileId ? 'Download' : folder ? 'Download folder' : 'Download all'} · ${bytes(totalSize)}`}
+                        ? t('Starting download…')
+                        : t('Preparing files… :percent%', {
+                              percent: progress,
+                          })
+                    : `${singleFileId ? t('Download') : folder ? t('Download folder') : t('Download all')} · ${bytes(totalSize)}`}
             </Button>
             {busy && !singleFileId && (
                 <div className="flex flex-col gap-2">
                     <progress
                         value={progress}
                         max={100}
-                        aria-label="Preparing download archive"
+                        aria-label={t('Preparing download archive')}
                     />
                     <p
                         role="status"
                         className="text-center text-xs text-muted-foreground"
                     >
-                        Preparing your ZIP. Large transfers can take a few
-                        minutes.
+                        {t(
+                            'Preparing your ZIP. Large transfers can take a few minutes.',
+                        )}
                     </p>
                 </div>
             )}
@@ -229,7 +236,7 @@ export function FileDownload({
                 size={variant === 'owner' ? 'icon-sm' : 'icon'}
                 onClick={start}
                 disabled={busy}
-                aria-label={`Download ${name}`}
+                aria-label={t('Download :name', { name })}
                 aria-busy={busy}
             >
                 <HugeiconsIcon
@@ -272,7 +279,7 @@ export function FolderDownload({
         controller.current = active;
         setProgress(0);
         setError('');
-        setAnnouncement(`Preparing ${name} as a zip.`);
+        setAnnouncement(t('Preparing :name as a zip.', { name }));
         try {
             const url = await prepareArchive(
                 token,
@@ -281,7 +288,7 @@ export function FolderDownload({
                 setProgress,
                 onDownload,
             );
-            setAnnouncement(`${name} zip is ready. Downloading.`);
+            setAnnouncement(t(':name zip is ready. Downloading.', { name }));
             window.location.assign(url);
         } catch (caught) {
             setAnnouncement('');
@@ -308,8 +315,11 @@ export function FolderDownload({
                 onClick={start}
                 aria-label={
                     busy
-                        ? `Preparing ${name} as a zip, ${progress}%`
-                        : `Download ${name} as a zip`
+                        ? t('Preparing :name as a zip, :percent%', {
+                              name,
+                              percent: progress,
+                          })
+                        : t('Download :name as a zip', { name })
                 }
                 aria-busy={busy}
             >

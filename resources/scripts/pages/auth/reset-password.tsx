@@ -2,10 +2,10 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { AuthLayout, ErrorMessage } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
 import { passwordHint } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { SharedProps } from '@/lib/types';
 import { login } from '@/routes';
 import { update } from '@/routes/password';
-
 export default function ResetPassword({
     token,
     email,
@@ -17,11 +17,11 @@ export default function ResetPassword({
 
     return (
         <AuthLayout
-            title="Choose a new password"
+            title={t('Choose a new password')}
             description={passwordHint(passwordRequirements)}
-            footer={<Link href={login()}>Back to sign in</Link>}
+            footer={<Link href={login()}>{t('Back to sign in')}</Link>}
         >
-            <Head title="Choose password" />
+            <Head title={t('Choose password')} />
             <Form
                 action={update()}
                 className="flex flex-col gap-5"
@@ -35,7 +35,7 @@ export default function ResetPassword({
                                 className="text-sm font-semibold"
                                 htmlFor="email"
                             >
-                                Email
+                                {t('Email')}
                             </label>
                             <input
                                 id="email"
@@ -54,7 +54,7 @@ export default function ResetPassword({
                                 className="text-sm font-semibold"
                                 htmlFor="password"
                             >
-                                New password
+                                {t('New password')}
                             </label>
                             <input
                                 id="password"
@@ -72,7 +72,7 @@ export default function ResetPassword({
                                 className="text-sm font-semibold"
                                 htmlFor="password_confirmation"
                             >
-                                Confirm new password
+                                {t('Confirm new password')}
                             </label>
                             <input
                                 id="password_confirmation"
@@ -89,7 +89,7 @@ export default function ResetPassword({
                             size="lg"
                             disabled={processing}
                         >
-                            {processing ? 'Saving…' : 'Reset password'}
+                            {processing ? t('Saving…') : t('Reset password')}
                         </Button>
                     </>
                 )}

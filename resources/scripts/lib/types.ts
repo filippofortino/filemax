@@ -1,3 +1,4 @@
+import type { Locale } from '@/lib/i18n';
 export type Organization = {
     id: string;
     name: string;
@@ -35,6 +36,9 @@ export type SharedProps = {
         symbols: boolean;
     };
     status?: string;
+    locale: Locale;
+    /** The current language's strings, keyed by their English text. Empty for English. */
+    translations: Record<string, string>;
     [key: string]: unknown;
 };
 declare module '@inertiajs/core' {

@@ -1,17 +1,19 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { AuthLayout, ErrorMessage } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
-
 export default function ForgotPassword() {
     return (
         <AuthLayout
-            title="Forgot your password?"
-            description="Enter your email and we’ll send you a link to reset your password."
-            footer={<Link href={login()}>Back to sign in</Link>}
+            title={t('Forgot your password?')}
+            description={t(
+                'Enter your email and we’ll send you a link to reset your password.',
+            )}
+            footer={<Link href={login()}>{t('Back to sign in')}</Link>}
         >
-            <Head title="Reset password" />
+            <Head title={t('Reset password')} />
             <Form action={email()} className="flex flex-col gap-5">
                 {({ errors, processing }) => (
                     <>
@@ -20,14 +22,14 @@ export default function ForgotPassword() {
                                 className="text-sm font-semibold"
                                 htmlFor="email"
                             >
-                                Email
+                                {t('Email')}
                             </label>
                             <input
                                 id="email"
                                 name="email"
                                 type="email"
                                 autoComplete="email"
-                                placeholder="you@example.com"
+                                placeholder={t('you@example.com')}
                                 required
                                 aria-invalid={!!errors.email}
                             />
@@ -39,7 +41,7 @@ export default function ForgotPassword() {
                             size="lg"
                             disabled={processing}
                         >
-                            {processing ? 'Sending…' : 'Send reset link'}
+                            {processing ? t('Sending…') : t('Send reset link')}
                         </Button>
                     </>
                 )}

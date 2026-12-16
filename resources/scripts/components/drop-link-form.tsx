@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { date } from '@/lib/format';
+import { t, tx } from '@/lib/i18n';
 import type { DropLink, DropRules } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -38,7 +39,6 @@ import {
     update,
 } from '@/routes/drops/link';
 import { destroy as unblock } from '@/routes/drops/link/blocked';
-
 const keepOptions = [7, 14, 30] as const;
 const subscribeNothing = () => () => {};
 
@@ -84,18 +84,19 @@ export function PauseLinkButton({
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Pause your Drop link?</DialogTitle>
+                    <DialogTitle>{t('Pause your Drop link?')}</DialogTitle>
                     <DialogDescription>
-                        People who open {displayUrl} will see it isn’t accepting
-                        files. Uploads already started may finish. Turn it back
-                        on any time: the link and your settings stay the same.
+                        {t(
+                            'People who open :address will see it isn’t accepting files. Uploads already started may finish. Turn it back on any time: the link and your settings stay the same.',
+                            { address: displayUrl },
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                     <DialogClose
                         render={<Button type="button" variant="outline" />}
                     >
-                        Keep open
+                        {t('Keep open')}
                     </DialogClose>
                     <Button
                         type="button"
@@ -115,7 +116,7 @@ export function PauseLinkButton({
                             )
                         }
                     >
-                        Pause link
+                        {t('Pause link')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -138,7 +139,7 @@ export function ResumeLinkButton() {
                 })
             }
         >
-            Turn back on
+            {t('Turn back on')}
         </Button>
     );
 }
@@ -202,8 +203,9 @@ export function DropLinkForm({
                         current &&
                         setChecked({
                             status: 'unchecked',
-                            message:
+                            message: t(
                                 'We couldn’t check this handle. You can still save, and we’ll check it then.',
+                            ),
                             suggestions: [],
                             handle,
                         }),
@@ -220,7 +222,7 @@ export function DropLinkForm({
     const status: HandleCheck | null = unchanged
         ? {
               status: 'current',
-              message: 'This is your link now.',
+              message: t('This is your link now.'),
               suggestions: [],
           }
         : checked?.handle === handle
@@ -263,12 +265,18 @@ export function DropLinkForm({
         >
             <div className="flex flex-col gap-3">
                 <h1>
-                    {link ? 'Drop link settings' : 'Turn on your Drop link'}
+                    {link
+                        ? t('Drop link settings')
+                        : t('Turn on your Drop link')}
                 </h1>
                 <p className="text-base text-muted-foreground">
                     {link
-                        ? 'People send you files at this link any time. Changes apply straight away.'
-                        : 'One address that stays open, so people can send you files whenever they need to. No account needed, and they never see your transfers or what anyone else sent.'}
+                        ? t(
+                              'People send you files at this link any time. Changes apply straight away.',
+                          )
+                        : t(
+                              'One address that stays open, so people can send you files whenever they need to. No account needed, and they never see your transfers or what anyone else sent.',
+                          )}
                 </p>
                 {link && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">
@@ -283,11 +291,14 @@ export function DropLinkForm({
                                 )}
                             />
                             <strong className="font-semibold">
-                                {link.paused_at ? 'Paused' : 'Open'}
+                                {link.paused_at ? t('Paused') : t('Open')}
                             </strong>
                             <span className="text-muted-foreground">
-                                · {link.today} of {link.daily_limit} submissions
-                                today
+                                ·{' '}
+                                {t(':count of :limit submissions today', {
+                                    count: link.today,
+                                    limit: link.daily_limit,
+                                })}
                             </span>
                         </span>
                         {link.paused_at ? (
@@ -296,7 +307,7 @@ export function DropLinkForm({
                             <PauseLinkButton
                                 displayUrl={`${dropDomain}/${link.handle}`}
                             >
-                                Pause link
+                                {t('Pause link')}
                             </PauseLinkButton>
                         )}
                     </div>
@@ -305,7 +316,7 @@ export function DropLinkForm({
 
             <div className="flex flex-col gap-2">
                 <label className="text-sm font-semibold" htmlFor="link-handle">
-                    Your link
+                    {t('Your link')}
                 </label>
                 <div className="flex h-11 min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-aria-invalid:border-destructive">
                     <span
@@ -381,7 +392,7 @@ export function DropLinkForm({
                 {status && status.suggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="text-muted-foreground">
-                            Available:
+                            {t('Available:')}
                         </span>
                         {status.suggestions.map((suggestion) => (
                             <button
@@ -402,8 +413,9 @@ export function DropLinkForm({
                     id="link-handle-note"
                     className="text-sm text-muted-foreground"
                 >
-                    3 to 30 lowercase letters, numbers or hyphens. If you change
-                    it later, the old link keeps working for 90 days.
+                    {t(
+                        '3 to 30 lowercase letters, numbers or hyphens. If you change it later, the old link keeps working for 90 days.',
+                    )}
                 </p>
                 {link && !unchanged && handleOk && (
                     <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -414,22 +426,26 @@ export function DropLinkForm({
                             className="mt-px shrink-0"
                         />
                         <p>
-                            Your link changes to{' '}
-                            <strong className="font-semibold">
-                                {dropDomain}/{handle}
-                            </strong>{' '}
-                            when you save.{' '}
-                            <strong className="font-semibold">
-                                {dropDomain}/{link.handle}
-                            </strong>{' '}
-                            keeps forwarding there for 90 days, until{' '}
-                            {date(
-                                new Date(
-                                    Date.now() + 90 * 86_400_000,
-                                ).toISOString(),
+                            {tx(
+                                'Your link changes to :new when you save. :old keeps forwarding there for 90 days, until :date, and no one else can take it until then. Update anything you’ve printed or shared.',
+                                {
+                                    new: (
+                                        <strong className="font-semibold">
+                                            {dropDomain}/{handle}
+                                        </strong>
+                                    ),
+                                    old: (
+                                        <strong className="font-semibold">
+                                            {dropDomain}/{link.handle}
+                                        </strong>
+                                    ),
+                                    date: date(
+                                        new Date(
+                                            Date.now() + 90 * 86_400_000,
+                                        ).toISOString(),
+                                    ),
+                                },
                             )}
-                            , and no one else can take it until then. Update
-                            anything you’ve printed or shared.
                         </p>
                     </div>
                 )}
@@ -440,7 +456,7 @@ export function DropLinkForm({
                     className="text-sm font-semibold"
                     htmlFor="link-organization"
                 >
-                    Files go to
+                    {t('Files go to')}
                 </label>
                 <select
                     id="link-organization"
@@ -467,16 +483,16 @@ export function DropLinkForm({
                         id="link-organization-note"
                         className="text-sm text-muted-foreground"
                     >
-                        Uploads arrive in My transfers › Received in this
-                        organization, and the upload page shows its name and
-                        branding.
+                        {t(
+                            'Uploads arrive in My transfers › Received in this organization, and the upload page shows its name and branding.',
+                        )}
                     </p>
                 )}
             </div>
 
             <div className="flex flex-col gap-2">
                 <label className="text-sm font-semibold" htmlFor="link-title">
-                    Title
+                    {t('Title')}
                 </label>
                 <input
                     id="link-title"
@@ -499,7 +515,7 @@ export function DropLinkForm({
                         id="link-title-note"
                         className="text-sm text-muted-foreground"
                     >
-                        The heading of the upload page.
+                        {t('The heading of the upload page.')}
                     </p>
                 )}
             </div>
@@ -509,16 +525,16 @@ export function DropLinkForm({
                     className="text-sm font-semibold"
                     htmlFor="link-instructions"
                 >
-                    Instructions{' '}
+                    {t('Instructions')}{' '}
                     <span className="font-normal text-muted-foreground">
-                        (optional)
+                        {t('(optional)')}
                     </span>
                 </label>
                 <textarea
                     id="link-instructions"
                     rows={3}
                     maxLength={2000}
-                    placeholder="What to send, and how to name it"
+                    placeholder={t('What to send, and how to name it')}
                     aria-invalid={!!errors.instructions}
                     aria-describedby="link-instructions-note"
                     value={form.data.instructions}
@@ -536,14 +552,14 @@ export function DropLinkForm({
                         id="link-instructions-note"
                         className="text-sm text-muted-foreground"
                     >
-                        Shown above the upload area.
+                        {t('Shown above the upload area.')}
                     </p>
                 )}
             </div>
 
             <fieldset>
                 <legend className="mb-2.5 text-sm font-semibold">
-                    Keep received files for
+                    {t('Keep received files for')}
                 </legend>
                 <div className="flex flex-wrap gap-2">
                     {keepOptions.map((days) => (
@@ -554,13 +570,14 @@ export function DropLinkForm({
                             onChange={() => form.setData('keep_days', days)}
                             disabled={busy}
                         >
-                            {days} days
+                            {t(':count days', { count: days })}
                         </RadioPill>
                     ))}
                 </div>
                 <p className="mt-2.5 text-sm text-muted-foreground">
-                    Counted from each upload. Pausing the link never deletes
-                    what you’ve received.
+                    {t(
+                        'Counted from each upload. Pausing the link never deletes what you’ve received.',
+                    )}
                 </p>
             </fieldset>
 
@@ -572,7 +589,7 @@ export function DropLinkForm({
                     id="link-senders"
                     className="font-sans text-base font-semibold tracking-normal"
                 >
-                    Who can send
+                    {t('Who can send')}
                 </h2>
                 <div className="flex items-start justify-between gap-4">
                     <div className="flex flex-col gap-1">
@@ -580,15 +597,15 @@ export function DropLinkForm({
                             id="link-verify-label"
                             className="text-sm font-semibold"
                         >
-                            Ask senders to confirm their email
+                            {t('Ask senders to confirm their email')}
                         </span>
                         <span
                             id="link-verify-hint"
                             className="text-sm text-muted-foreground"
                         >
-                            They get a 6-digit code before they can upload. You
-                            see their confirmed address on every upload, and you
-                            can block it.
+                            {t(
+                                'They get a 6-digit code before they can upload. You see their confirmed address on every upload, and you can block it.',
+                            )}
                         </span>
                     </div>
                     <Switch
@@ -610,9 +627,9 @@ export function DropLinkForm({
                             className="mt-px shrink-0"
                         />
                         <p>
-                            Anyone with the link can send files under any name.
-                            The limits below then count by network instead of by
-                            email.
+                            {t(
+                                'Anyone with the link can send files under any name. The limits below then count by network instead of by email.',
+                            )}
                         </p>
                     </div>
                 )}
@@ -627,21 +644,24 @@ export function DropLinkForm({
                         id="link-limits"
                         className="font-sans text-base font-semibold tracking-normal"
                     >
-                        Limits
+                        {t('Limits')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        Set to keep an always-open link safe from spam. Change
-                        them whenever you need to.
+                        {t(
+                            'Set to keep an always-open link safe from spam. Change them whenever you need to.',
+                        )}
                     </p>
                 </div>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <CountField
                         id="daily-limit"
-                        label="Submissions per day"
-                        unit="from everyone"
+                        label={t('Submissions per day')}
+                        unit={t('from everyone')}
                         min={5}
                         max={100}
-                        note="When it’s reached, the page asks people to come back tomorrow. Between 5 and 100."
+                        note={t(
+                            'When it’s reached, the page asks people to come back tomorrow. Between 5 and 100.',
+                        )}
                         value={form.data.daily_limit}
                         onChange={(value) => form.setData('daily_limit', value)}
                         error={errors.daily_limit}
@@ -649,11 +669,11 @@ export function DropLinkForm({
                     />
                     <CountField
                         id="sender-limit"
-                        label="From one sender"
-                        unit="a day"
+                        label={t('From one sender')}
+                        unit={t('a day')}
                         min={1}
                         max={20}
-                        note="Counted by confirmed email."
+                        note={t('Counted by confirmed email.')}
                         value={form.data.sender_daily_limit}
                         onChange={(value) =>
                             form.setData('sender_daily_limit', value)
@@ -664,8 +684,8 @@ export function DropLinkForm({
                     <SizeField
                         ref={maxFileInput}
                         id="max-file"
-                        label="Max size per file"
-                        note="Up to 100 GB per file."
+                        label={t('Max size per file')}
+                        note={t('Up to 100 GB per file.')}
                         value={restrictions.maxFile}
                         onValueChange={restrictions.setMaxFile}
                         unit={restrictions.maxFileUnit}
@@ -676,8 +696,8 @@ export function DropLinkForm({
                     <SizeField
                         ref={maxTotalInput}
                         id="max-total"
-                        label="Max total per submission"
-                        note="Everything someone sends at once."
+                        label={t('Max total per submission')}
+                        note={t('Everything someone sends at once.')}
                         value={restrictions.maxTotal}
                         onValueChange={restrictions.setMaxTotal}
                         unit={restrictions.maxTotalUnit}
@@ -704,7 +724,7 @@ export function DropLinkForm({
 
             <fieldset>
                 <legend className="mb-2.5 text-sm font-semibold">
-                    Email me
+                    {t('Email me')}
                 </legend>
                 <div className="flex flex-wrap gap-2">
                     <RadioPill
@@ -715,7 +735,7 @@ export function DropLinkForm({
                         }
                         disabled={busy}
                     >
-                        A daily summary
+                        {t('A daily summary')}
                     </RadioPill>
                     <RadioPill
                         name="notify"
@@ -725,13 +745,15 @@ export function DropLinkForm({
                         }
                         disabled={busy}
                     >
-                        For each upload
+                        {t('For each upload')}
                     </RadioPill>
                 </div>
                 <p className="mt-2.5 text-sm text-muted-foreground">
                     {form.data.notify_each_upload
-                        ? 'An email every time someone sends you files.'
-                        : 'One email at 18:00 listing what arrived that day. Nothing on days without uploads.'}
+                        ? t('An email every time someone sends you files.')
+                        : t(
+                              'One email at 18:00 listing what arrived that day. Nothing on days without uploads.',
+                          )}
                 </p>
             </fieldset>
 
@@ -745,12 +767,12 @@ export function DropLinkForm({
                             id="link-blocked"
                             className="font-sans text-base font-semibold tracking-normal"
                         >
-                            Blocked senders
+                            {t('Blocked senders')}
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            They can still open the page, but no code is sent
-                            and nothing they upload reaches you. Block someone
-                            from any upload in Received.
+                            {t(
+                                'They can still open the page, but no code is sent and nothing they upload reaches you. Block someone from any upload in Received.',
+                            )}
                         </p>
                     </div>
                     {link.blocked.length > 0 && (
@@ -765,14 +787,18 @@ export function DropLinkForm({
                                             {sender.email}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            Blocked {date(sender.created_at)}
+                                            {t('Blocked :date', {
+                                                date: date(sender.created_at),
+                                            })}
                                         </span>
                                     </span>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`Unblock ${sender.email}`}
+                                        aria-label={t('Unblock :email', {
+                                            email: sender.email,
+                                        })}
                                         onClick={() =>
                                             router.delete(
                                                 unblock.url(sender.id),
@@ -783,7 +809,7 @@ export function DropLinkForm({
                                             )
                                         }
                                     >
-                                        Unblock
+                                        {t('Unblock')}
                                     </Button>
                                 </li>
                             ))}
@@ -799,15 +825,16 @@ export function DropLinkForm({
                     disabled={!mounted || busy || !handleOk}
                     aria-describedby={link ? undefined : 'submit-hint'}
                 >
-                    {link ? 'Save changes' : 'Turn on link'}
+                    {link ? t('Save changes') : t('Turn on link')}
                 </Button>
                 {!link && (
                     <p
                         id="submit-hint"
                         className="text-center text-xs text-muted-foreground"
                     >
-                        You can pause it or change these settings from Drops.
-                        Uploads arrive in My transfers › Received.
+                        {t(
+                            'You can pause it or change these settings from Drops. Uploads arrive in My transfers › Received.',
+                        )}
                     </p>
                 )}
             </div>

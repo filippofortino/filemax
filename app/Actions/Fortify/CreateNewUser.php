@@ -37,6 +37,6 @@ final class CreateNewUser implements CreatesNewUsers
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ])->validate();
 
-        return User::query()->create($validated);
+        return User::query()->create([...$validated, 'locale' => app()->getLocale()]);
     }
 }

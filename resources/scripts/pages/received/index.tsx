@@ -18,31 +18,37 @@ import {
     type Paginated,
 } from '@/components/filemax';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { bytes, date, dateTime, relativeDay } from '@/lib/format';
+import {
+    bytes,
+    date,
+    dateTime,
+    daysFromToday,
+    relativeDay,
+} from '@/lib/format';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import type { ReceivedTransfer } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { create as newDrop, index as drops } from '@/routes/drops';
 import { index, show } from '@/routes/received';
-
 const dayMonth = (value: string) =>
-    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
-        new Date(value),
-    );
-const daysUntil = (value: string) =>
-    Math.round(
-        (new Date(value).setHours(0, 0, 0, 0) -
-            new Date().setHours(0, 0, 0, 0)) /
-            86_400_000,
-    );
+    new Intl.DateTimeFormat(intlLocale(), {
+        day: 'numeric',
+        month: 'short',
+    }).format(new Date(value));
 
 /** "Today, 11:02", "Yesterday", "11 Oct" (with the year once it is not this year's). */
 function receivedWhen(value: string | null): string {
     if (!value) return '—';
-    const day = relativeDay(value);
-    if (day === 'today') {
-        return `Today, ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))}`;
+    const days = daysFromToday(value);
+    if (days === 0) {
+        return t('Today, :time', {
+            time: new Intl.DateTimeFormat(intlLocale(), {
+                hour: '2-digit',
+                minute: '2-digit',
+            }).format(new Date(value)),
+        });
     }
-    if (day === 'yesterday') return 'Yesterday';
+    if (days === -1) return t('Yesterday');
     return new Date(value).getFullYear() === new Date().getFullYear()
         ? dayMonth(value)
         : date(value);
@@ -60,7 +66,7 @@ function ReceivedKept({
     const soon =
         transfer.available &&
         transfer.expires_at !== null &&
-        daysUntil(transfer.expires_at) <= 3;
+        daysFromToday(transfer.expires_at) <= 3;
     const when = (value: string | null) =>
         compact && value ? dayMonth(value) : date(value);
     return (
@@ -72,7 +78,11 @@ function ReceivedKept({
                 className,
             )}
             title={
-                soon ? `Deleted ${dateTime(transfer.expires_at)}` : undefined
+                soon
+                    ? t('Deleted :date', {
+                          date: dateTime(transfer.expires_at),
+                      })
+                    : undefined
             }
         >
             {soon && (
@@ -84,10 +94,14 @@ function ReceivedKept({
                 />
             )}
             {!transfer.available
-                ? `Files deleted ${when(transfer.gone_at)}`
+                ? t('Files deleted :date', { date: when(transfer.gone_at) })
                 : soon
-                  ? `Deleted ${relativeDay(transfer.expires_at)}`
-                  : `Kept until ${when(transfer.expires_at)}`}
+                  ? t('Deleted :day', {
+                        day: relativeDay(transfer.expires_at),
+                    })
+                  : t('Kept until :date', {
+                        date: when(transfer.expires_at),
+                    })}
         </span>
     );
 }
@@ -167,14 +181,15 @@ export default function Index({ received, search, totals }: Props) {
 
     return (
         <Shell active="transfers">
-            <Head title="Received · My transfers" />
+            <Head title={t('Received · My transfers')} />
             <main className="mx-auto w-full max-w-6xl px-5 py-7 md:p-10">
                 <div className="mb-5 flex flex-col gap-1 md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-5">
-                    <h1>My transfers</h1>
+                    <h1>{t('My transfers')}</h1>
                     {totals.total > 0 && (
                         <p className="text-muted-foreground">
-                            {totals.total} received
-                            {totals.new > 0 && ` · ${totals.new} new`}
+                            {t(':count received', { count: totals.total })}
+                            {totals.new > 0 &&
+                                ` · ${t(':count new', { count: totals.new })}`}
                         </p>
                     )}
                 </div>
@@ -194,7 +209,7 @@ export default function Index({ received, search, totals }: Props) {
                                     htmlFor="received-search"
                                     className="sr-only"
                                 >
-                                    Search received files
+                                    {t('Search received files')}
                                 </label>
                                 <HugeiconsIcon
                                     icon={Search01Icon}
@@ -205,7 +220,7 @@ export default function Index({ received, search, totals }: Props) {
                                 <input
                                     id="received-search"
                                     type="search"
-                                    placeholder="Search by sender or Drop"
+                                    placeholder={t('Search by sender or Drop')}
                                     autoComplete="off"
                                     maxLength={255}
                                     className="pl-10"
@@ -225,7 +240,7 @@ export default function Index({ received, search, totals }: Props) {
                                 href={drops()}
                                 className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
                             >
-                                Manage Drops
+                                {t('Manage Drops')}
                                 <HugeiconsIcon
                                     icon={ArrowRight01Icon}
                                     size={16}
@@ -234,16 +249,20 @@ export default function Index({ received, search, totals }: Props) {
                             </Link>
                         </div>
                         <p className="mb-4 text-sm text-muted-foreground">
-                            Files people sent through your Drops. Only you can
-                            see them.
+                            {t(
+                                'Files people sent through your Drops. Only you can see them.',
+                            )}
                         </p>
                     </>
                 )}
                 <div aria-busy={pending}>
                     <p role="status" className="sr-only">
                         {pending
-                            ? 'Updating received files'
-                            : `${received.meta.total} ${received.meta.total === 1 ? 'match' : 'matches'}`}
+                            ? t('Updating received files')
+                            : tChoice(
+                                  ':count match|:count matches',
+                                  received.meta.total,
+                              )}
                     </p>
                     {!received.data.length ? (
                         <div className="flex min-h-112 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-input px-6 py-16 text-center">
@@ -256,13 +275,15 @@ export default function Index({ received, search, totals }: Props) {
                             </span>
                             <h2>
                                 {totals.total === 0
-                                    ? 'Nothing received yet'
-                                    : 'Nothing matches'}
+                                    ? t('Nothing received yet')
+                                    : t('Nothing matches')}
                             </h2>
                             <p className="max-w-sm text-base text-muted-foreground">
                                 {totals.total === 0
-                                    ? 'Create a Drop and share its link. What people send arrives here.'
-                                    : 'Try a sender’s name or a Drop title.'}
+                                    ? t(
+                                          'Create a Drop and share its link. What people send arrives here.',
+                                      )
+                                    : t('Try a sender’s name or a Drop title.')}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
                                 {totals.total === 0 ? (
@@ -275,7 +296,7 @@ export default function Index({ received, search, totals }: Props) {
                                             size={16}
                                             aria-hidden="true"
                                         />
-                                        New Drop
+                                        {t('New Drop')}
                                     </Link>
                                 ) : (
                                     <Button
@@ -285,7 +306,7 @@ export default function Index({ received, search, totals }: Props) {
                                             visitSearch('');
                                         }}
                                     >
-                                        Clear search
+                                        {t('Clear search')}
                                     </Button>
                                 )}
                             </div>
@@ -294,7 +315,7 @@ export default function Index({ received, search, totals }: Props) {
                         <div className="flex flex-col border-t">
                             {received.data.map((transfer) => {
                                 const sender =
-                                    transfer.sender_name ?? 'Someone';
+                                    transfer.sender_name ?? t('Someone');
                                 const drop =
                                     transfer.drop?.title ?? transfer.title;
                                 return (
@@ -347,7 +368,9 @@ export default function Index({ received, search, totals }: Props) {
                                             <span className="flex min-w-0 text-xs md:col-span-2">
                                                 <span
                                                     className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted px-2.5 py-1 font-semibold text-slate-700"
-                                                    title={`Drop: ${drop}`}
+                                                    title={t('Drop: :title', {
+                                                        title: drop,
+                                                    })}
                                                 >
                                                     <HugeiconsIcon
                                                         icon={

@@ -14,10 +14,10 @@ import { ErrorMessage, Shell } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
 import { date, dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import { normaliseKey, secretKeys } from '@/lib/secret';
 import type { Branding } from '@/lib/types';
 import { open as openSecret } from '@/routes/shared/secrets';
-
 type SharedSecret = {
     token: string;
     sender: { name: string; avatar_url: string | null } | null;
@@ -80,7 +80,7 @@ export default function SharedSecretPage({
         }
     }, [screen, keyError]);
     const footer = secret
-        ? `${once ? 'Opens once' : `Opens ${secret.views_left} more times`} · available until ${dateTime(secret.expires_at)}`
+        ? `${once ? t('Opens once') : t('Opens :count more times', { count: secret.views_left })} · ${t('available until :date', { date: dateTime(secret.expires_at) })}`
         : '';
 
     async function open(key: string, fromLink: boolean) {
@@ -156,7 +156,9 @@ export default function SharedSecretPage({
             setCopyError('');
         } catch {
             setCopyError(
-                'Copy is unavailable. Select the secret and copy it manually.',
+                t(
+                    'Copy is unavailable. Select the secret and copy it manually.',
+                ),
             );
         }
     }
@@ -192,14 +194,22 @@ export default function SharedSecretPage({
                 className="text-3xl leading-tight text-pretty"
             >
                 {first
-                    ? `${first} sent you a secret`
-                    : 'You’ve been sent a secret'}
+                    ? t(':name sent you a secret', { name: first })
+                    : t('You’ve been sent a secret')}
             </h1>
             {screen === 'view' && secret && (
                 <p className="text-base text-muted-foreground">
                     {once
-                        ? 'It opens once. After you view it, it’s deleted from Filemax.'
-                        : `You can open it ${secret.views_left} more times until ${dateTime(secret.expires_at)}. Then it’s deleted from Filemax.`}
+                        ? t(
+                              'It opens once. After you view it, it’s deleted from Filemax.',
+                          )
+                        : t(
+                              'You can open it :count more times until :date. Then it’s deleted from Filemax.',
+                              {
+                                  count: secret.views_left,
+                                  date: dateTime(secret.expires_at),
+                              },
+                          )}
                 </p>
             )}
         </div>
@@ -207,7 +217,13 @@ export default function SharedSecretPage({
 
     return (
         <Shell recipient branding={branding}>
-            <Head title={first ? `${first} sent you a secret` : 'Secret'}>
+            <Head
+                title={
+                    first
+                        ? t(':name sent you a secret', { name: first })
+                        : t('Secret')
+                }
+            >
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
             {screen === 'gone' ? (
@@ -228,47 +244,68 @@ export default function SharedSecretPage({
                         {secret?.reason === 'opened' ? (
                             <>
                                 <h1 ref={screenHeading} tabIndex={-1}>
-                                    This secret was already opened
+                                    {t('This secret was already opened')}
                                 </h1>
                                 <p className="max-w-sm text-base text-muted-foreground">
-                                    Someone opened it on{' '}
-                                    {date(secret.last_opened_at)} at{' '}
-                                    {secret.last_opened_at &&
-                                        new Intl.DateTimeFormat('en-GB', {
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                        }).format(
-                                            new Date(secret.last_opened_at),
-                                        )}
-                                    , so it was deleted. If that wasn’t you,
-                                    tell {first ?? 'the sender'}: someone else
-                                    may have the link and its key.
+                                    {t(
+                                        'Someone opened it on :date at :time, so it was deleted. If that wasn’t you, tell :name: someone else may have the link and its key.',
+                                        {
+                                            date: date(secret.last_opened_at),
+                                            time: secret.last_opened_at
+                                                ? new Intl.DateTimeFormat(
+                                                      intlLocale(),
+                                                      {
+                                                          hour: '2-digit',
+                                                          minute: '2-digit',
+                                                      },
+                                                  ).format(
+                                                      new Date(
+                                                          secret.last_opened_at,
+                                                      ),
+                                                  )
+                                                : '',
+                                            name: first ?? t('the sender'),
+                                        },
+                                    )}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     {secret.sender &&
-                                        `Sent by ${secret.sender.name} · `}
-                                    opened {dateTime(secret.last_opened_at)}
+                                        `${t('Sent by :name', { name: secret.sender.name })} · `}
+                                    {t('opened :date', {
+                                        date: dateTime(secret.last_opened_at),
+                                    })}
                                 </p>
                             </>
                         ) : (
                             <>
                                 <h1 ref={screenHeading} tabIndex={-1}>
-                                    This secret is no longer available
+                                    {t('This secret is no longer available')}
                                 </h1>
                                 <p className="max-w-sm text-base text-muted-foreground">
                                     {!secret
-                                        ? 'It expired, was deleted, or the link is incorrect. Ask whoever sent it to share it again.'
+                                        ? t(
+                                              'It expired, was deleted, or the link is incorrect. Ask whoever sent it to share it again.',
+                                          )
                                         : first
-                                          ? `It expired, or ${first} deleted it. Ask ${first} to send it again.`
-                                          : 'It expired, or the sender deleted it. Ask them to send it again.'}
+                                          ? t(
+                                                'It expired, or :name deleted it. Ask :name to send it again.',
+                                                { name: first },
+                                            )
+                                          : t(
+                                                'It expired, or the sender deleted it. Ask them to send it again.',
+                                            )}
                                 </p>
                                 {secret && (
                                     <p className="text-sm text-muted-foreground">
                                         {secret.sender &&
-                                            `Sent by ${secret.sender.name} · `}
+                                            `${t('Sent by :name', { name: secret.sender.name })} · `}
                                         {secret.reason === 'deleted'
-                                            ? `deleted ${date(secret.revoked_at)}`
-                                            : `expired ${date(secret.expires_at)}`}
+                                            ? t('deleted :date', {
+                                                  date: date(secret.revoked_at),
+                                              })
+                                            : t('expired :date', {
+                                                  date: date(secret.expires_at),
+                                              })}
                                     </p>
                                 )}
                             </>
@@ -289,7 +326,9 @@ export default function SharedSecretPage({
                                     />
                                 </span>
                                 <p className="text-sm text-muted-foreground">
-                                    Encrypted. Only your browser can unlock it.
+                                    {t(
+                                        'Encrypted. Only your browser can unlock it.',
+                                    )}
                                 </p>
                             </div>
                             <div className="flex flex-col gap-2.5">
@@ -302,12 +341,16 @@ export default function SharedSecretPage({
                                         linkKey && void open(linkKey, true)
                                     }
                                 >
-                                    View secret
+                                    {t('View secret')}
                                 </Button>
                                 <p className="text-center text-sm text-muted-foreground">
                                     {once
-                                        ? 'Have somewhere ready to paste it. It won’t open again.'
-                                        : 'Have somewhere ready to paste it.'}
+                                        ? t(
+                                              'Have somewhere ready to paste it. It won’t open again.',
+                                          )
+                                        : t(
+                                              'Have somewhere ready to paste it.',
+                                          )}
                                 </p>
                             </div>
                             <p className="text-center text-sm text-muted-foreground">
@@ -327,14 +370,28 @@ export default function SharedSecretPage({
                                     />
                                 </span>
                                 <h1 ref={screenHeading} tabIndex={-1}>
-                                    This secret needs its key
+                                    {t('This secret needs its key')}
                                 </h1>
                                 <p className="text-base text-muted-foreground">
                                     {keyError === 'link'
-                                        ? `The key in this link doesn’t open this secret. Paste the key ${first ?? 'the sender'} sent you.`
+                                        ? t(
+                                              'The key in this link doesn’t open this secret. Paste the key :name sent you.',
+                                              {
+                                                  name:
+                                                      first ?? t('the sender'),
+                                              },
+                                          )
                                         : secret.sender
-                                          ? `${secret.sender.name} sent the key separately. If you don’t have it, ask ${first} for it.`
-                                          : 'The key was sent separately. If you don’t have it, ask the sender for it.'}
+                                          ? t(
+                                                ':name sent the key separately. If you don’t have it, ask :first for it.',
+                                                {
+                                                    name: secret.sender.name,
+                                                    first: first ?? '',
+                                                },
+                                            )
+                                          : t(
+                                                'The key was sent separately. If you don’t have it, ask the sender for it.',
+                                            )}
                                 </p>
                             </div>
                             <form
@@ -346,7 +403,7 @@ export default function SharedSecretPage({
                                         className="text-sm font-semibold"
                                         htmlFor="secret-key"
                                     >
-                                        Key
+                                        {t('Key')}
                                     </label>
                                     {/* No name, no spellcheck: the key must never leave the browser. */}
                                     <input
@@ -357,7 +414,9 @@ export default function SharedSecretPage({
                                         autoCapitalize="characters"
                                         spellCheck={false}
                                         data-gramm="false"
-                                        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+                                        placeholder={t(
+                                            'XXXX-XXXX-XXXX-XXXX-XXXX',
+                                        )}
                                         aria-invalid={keyError === 'wrong'}
                                         aria-describedby={
                                             keyError === 'wrong' ||
@@ -372,14 +431,16 @@ export default function SharedSecretPage({
                                     />
                                     {keyError === 'wrong' && (
                                         <ErrorMessage id="key-error">
-                                            That key doesn’t open this secret.
-                                            Check it and try again.
+                                            {t(
+                                                'That key doesn’t open this secret. Check it and try again.',
+                                            )}
                                         </ErrorMessage>
                                     )}
                                     {keyError === 'throttled' && (
                                         <ErrorMessage id="key-error">
-                                            Too many tries. Wait a minute, then
-                                            try again.
+                                            {t(
+                                                'Too many tries. Wait a minute, then try again.',
+                                            )}
                                         </ErrorMessage>
                                     )}
                                     <ErrorMessage>{error}</ErrorMessage>
@@ -387,8 +448,9 @@ export default function SharedSecretPage({
                                         id="key-hint"
                                         className="text-sm text-muted-foreground"
                                     >
-                                        Dashes, spaces and letter case don’t
-                                        matter.
+                                        {t(
+                                            'Dashes, spaces and letter case don’t matter.',
+                                        )}
                                     </p>
                                 </div>
                                 <Button
@@ -397,12 +459,16 @@ export default function SharedSecretPage({
                                     disabled={busy || keyError === 'throttled'}
                                     aria-busy={busy}
                                 >
-                                    Unlock secret
+                                    {t('Unlock secret')}
                                 </Button>
                                 <p className="text-center text-sm text-muted-foreground">
                                     {once
-                                        ? 'A wrong key doesn’t use up the view.'
-                                        : 'A wrong key doesn’t use up a view.'}
+                                        ? t(
+                                              'A wrong key doesn’t use up the view.',
+                                          )
+                                        : t(
+                                              'A wrong key doesn’t use up a view.',
+                                          )}
                                 </p>
                             </form>
                             <p className="text-center text-sm text-muted-foreground">
@@ -418,8 +484,14 @@ export default function SharedSecretPage({
                                 className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-slate-700"
                             >
                                 {opened.viewsLeft === 0
-                                    ? 'This secret has been deleted from Filemax. Copy what you need before you leave this page.'
-                                    : `You can open this secret ${opened.viewsLeft} more ${opened.viewsLeft === 1 ? 'time' : 'times'}, until ${dateTime(secret.expires_at)}.`}
+                                    ? t(
+                                          'This secret has been deleted from Filemax. Copy what you need before you leave this page.',
+                                      )
+                                    : tChoice(
+                                          'You can open this secret :count more time, until :date.|You can open this secret :count more times, until :date.',
+                                          opened.viewsLeft,
+                                          { date: dateTime(secret.expires_at) },
+                                      )}
                             </p>
                             <div
                                 id="secret-body"
@@ -446,18 +518,27 @@ export default function SharedSecretPage({
                                                 : undefined
                                         }
                                     />
-                                    {copied ? 'Copied' : 'Copy secret'}
+                                    {copied ? t('Copied') : t('Copy secret')}
                                 </Button>
                                 <p className="sr-only" role="status">
-                                    {copied ? 'Secret copied to clipboard' : ''}
+                                    {copied
+                                        ? t('Secret copied to clipboard')
+                                        : ''}
                                 </p>
                                 <ErrorMessage>{copyError}</ErrorMessage>
                             </div>
                             <p className="text-center text-sm text-muted-foreground">
-                                Unlocked in your browser ·{' '}
+                                {t('Unlocked in your browser')} ·{' '}
                                 {secret.max_views === 1
-                                    ? `opened ${dateTime(opened.openedAt)}`
-                                    : `${secret.max_views - opened.viewsLeft} of ${secret.max_views} views used`}
+                                    ? t('opened :date', {
+                                          date: dateTime(opened.openedAt),
+                                      })
+                                    : t(':used of :max views used', {
+                                          used:
+                                              secret.max_views -
+                                              opened.viewsLeft,
+                                          max: secret.max_views,
+                                      })}
                             </p>
                         </section>
                     )}

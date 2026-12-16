@@ -11,15 +11,16 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
+import { intlLocale, t } from '@/lib/i18n';
 import { encryptSecret, formatKey } from '@/lib/secret';
 import type { SharedProps } from '@/lib/types';
 import { create, index, store } from '@/routes/secrets';
-
-const expiries = [
-    { hours: 1, label: '1 hour' },
-    { hours: 24, label: '1 day' },
-    { hours: 168, label: '7 days' },
-] as const;
+const expiries = () =>
+    [
+        { hours: 1, label: t('1 hour') },
+        { hours: 24, label: t('1 day') },
+        { hours: 168, label: t('7 days') },
+    ] as const;
 
 type Ready = { url: string; key: string; expiresAt: string; maxViews: number };
 
@@ -85,7 +86,7 @@ export default function CreateSecret() {
         const link = split ? ready.url : `${ready.url}#${ready.key}`;
         return (
             <Shell active="new-secret">
-                <Head title="Your secret is ready" />
+                <Head title={t('Your secret is ready')} />
                 <main className="flex flex-1 items-center justify-center bg-muted px-5 py-6 md:p-10">
                     <section
                         key="ready"
@@ -104,13 +105,18 @@ export default function CreateSecret() {
                                 tabIndex={-1}
                                 className="text-4xl"
                             >
-                                Your secret is ready
+                                {t('Your secret is ready')}
                             </h1>
                             <p className="text-muted-foreground">
                                 {ready.maxViews === 1
-                                    ? 'Opens once'
-                                    : `Opens up to ${ready.maxViews} times`}{' '}
-                                · expires {dateTime(ready.expiresAt)}
+                                    ? t('Opens once')
+                                    : t('Opens up to :count times', {
+                                          count: ready.maxViews,
+                                      })}{' '}
+                                ·{' '}
+                                {t('expires :date', {
+                                    date: dateTime(ready.expiresAt),
+                                })}
                             </p>
                         </div>
                         <div className="flex flex-col gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
@@ -120,12 +126,12 @@ export default function CreateSecret() {
                                     size={16}
                                     aria-hidden="true"
                                 />
-                                Copy it now
+                                {t('Copy it now')}
                             </strong>
                             <p className="text-sm">
-                                Filemax never sees the key, so it can’t show
-                                this link or the key again after you leave this
-                                page.
+                                {t(
+                                    'Filemax never sees the key, so it can’t show this link or the key again after you leave this page.',
+                                )}
                             </p>
                         </div>
                         <div className="flex items-start justify-between gap-6 rounded-lg border px-4 py-3">
@@ -134,14 +140,15 @@ export default function CreateSecret() {
                                     id="split-label"
                                     className="font-semibold"
                                 >
-                                    Send the key separately
+                                    {t('Send the key separately')}
                                 </span>
                                 <p
                                     id="split-hint"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    The link alone won’t open the secret. Send
-                                    the key another way, by phone or chat.
+                                    {t(
+                                        'The link alone won’t open the secret. Send the key another way, by phone or chat.',
+                                    )}
                                 </p>
                             </div>
                             <Switch
@@ -157,12 +164,14 @@ export default function CreateSecret() {
                             <CopyLink
                                 noun="key"
                                 url={formatKey(ready.key)}
-                                hint="Whoever opens the link is asked for this key. It’s short enough to read out over the phone."
+                                hint={t(
+                                    'Whoever opens the link is asked for this key. It’s short enough to read out over the phone.',
+                                )}
                             />
                         )}
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <Link href={index()} className="font-semibold">
-                                View in Secrets
+                                {t('View in Secrets')}
                             </Link>
                             <Link
                                 href={create()}
@@ -170,7 +179,7 @@ export default function CreateSecret() {
                                     variant: 'outline',
                                 })}
                             >
-                                Share another secret
+                                {t('Share another secret')}
                             </Link>
                         </div>
                     </section>
@@ -182,18 +191,18 @@ export default function CreateSecret() {
     const until = new Date(Date.now() + hours * 3_600_000).toISOString();
     return (
         <Shell active="new-secret">
-            <Head title="New secret" />
+            <Head title={t('New secret')} />
             <main className="flex flex-1 justify-center bg-muted px-5 py-6 md:p-10">
                 <form
                     className="flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-background px-5 py-7 md:p-10"
                     onSubmit={submit}
                 >
                     <div className="flex flex-col gap-2">
-                        <h1>New secret</h1>
+                        <h1>{t('New secret')}</h1>
                         <p className="text-base text-muted-foreground">
-                            It’s encrypted in your browser before it leaves this
-                            page. Filemax stores only scrambled text and never
-                            sees the key.
+                            {t(
+                                'It’s encrypted in your browser before it leaves this page. Filemax stores only scrambled text and never sees the key.',
+                            )}
                         </p>
                     </div>
                     <div className="flex flex-col gap-2">
@@ -201,7 +210,7 @@ export default function CreateSecret() {
                             className="text-sm font-semibold"
                             htmlFor="secret-text"
                         >
-                            Secret
+                            {t('Secret')}
                         </label>
                         {/* No name, no spellcheck: the plain text must never leave the browser. */}
                         <textarea
@@ -213,7 +222,9 @@ export default function CreateSecret() {
                             autoCorrect="off"
                             autoCapitalize="off"
                             data-gramm="false"
-                            placeholder="A password, an API key, anything private"
+                            placeholder={t(
+                                'A password, an API key, anything private',
+                            )}
                             aria-describedby="secret-hint"
                             className="min-h-40 font-mono leading-relaxed"
                             value={secret}
@@ -230,11 +241,15 @@ export default function CreateSecret() {
                                     size={16}
                                     aria-hidden="true"
                                 />
-                                Encrypted in your browser
+                                {t('Encrypted in your browser')}
                             </span>
                             <span className="tabular-nums">
-                                {secret.length.toLocaleString('en-GB')} / 10,000
-                                characters
+                                {t(':count / :max characters', {
+                                    count: secret.length.toLocaleString(
+                                        intlLocale(),
+                                    ),
+                                    max: (10_000).toLocaleString(intlLocale()),
+                                })}
                             </span>
                         </div>
                     </div>
@@ -243,9 +258,9 @@ export default function CreateSecret() {
                             className="text-sm font-semibold"
                             htmlFor="secret-label"
                         >
-                            Label{' '}
+                            {t('Label')}{' '}
                             <span className="font-normal text-muted-foreground">
-                                (optional)
+                                {t('(optional)')}
                             </span>
                         </label>
                         <input
@@ -261,14 +276,15 @@ export default function CreateSecret() {
                             id="label-hint"
                             className="text-sm text-muted-foreground"
                         >
-                            Only you see it, on your Secrets page. It isn’t
-                            encrypted.
+                            {t(
+                                'Only you see it, on your Secrets page. It isn’t encrypted.',
+                            )}
                         </p>
                     </div>
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
-                                Opens
+                                {t('Opens')}
                             </legend>
                             <div className="flex flex-wrap gap-2">
                                 <RadioPill
@@ -277,7 +293,7 @@ export default function CreateSecret() {
                                     onChange={() => setMaxViews(1)}
                                     disabled={busy}
                                 >
-                                    Once
+                                    {t('Once')}
                                 </RadioPill>
                                 <RadioPill
                                     name="views"
@@ -285,16 +301,16 @@ export default function CreateSecret() {
                                     onChange={() => setMaxViews(5)}
                                     disabled={busy}
                                 >
-                                    Up to 5 times
+                                    {t('Up to 5 times')}
                                 </RadioPill>
                             </div>
                         </fieldset>
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
-                                Expires in
+                                {t('Expires in')}
                             </legend>
                             <div className="flex flex-wrap gap-2">
-                                {expiries.map((expiry) => (
+                                {expiries().map((expiry) => (
                                     <RadioPill
                                         key={expiry.hours}
                                         name="expiry"
@@ -310,8 +326,20 @@ export default function CreateSecret() {
                     </div>
                     <p className="text-sm text-muted-foreground" role="status">
                         {maxViews === 1
-                            ? `Deleted after the first view, or in ${expiries.find((expiry) => expiry.hours === hours)?.label} if nobody opens it.`
-                            : `Deleted after 5 views, or at ${dateTime(until)}, whichever comes first.`}
+                            ? t(
+                                  'Deleted after the first view, or in :time if nobody opens it.',
+                                  {
+                                      time:
+                                          expiries().find(
+                                              (expiry) =>
+                                                  expiry.hours === hours,
+                                          )?.label ?? '',
+                                  },
+                              )
+                            : t(
+                                  'Deleted after 5 views, or at :date, whichever comes first.',
+                                  { date: dateTime(until) },
+                              )}
                     </p>
                     <div className="flex flex-col gap-3">
                         <ErrorMessage>{error}</ErrorMessage>
@@ -321,14 +349,15 @@ export default function CreateSecret() {
                             disabled={!mounted || busy}
                             aria-describedby="submit-hint"
                         >
-                            {busy ? 'Encrypting…' : 'Create secret link'}
+                            {busy ? t('Encrypting…') : t('Create secret link')}
                         </Button>
                         <p
                             id="submit-hint"
                             className="text-center text-sm text-muted-foreground"
                         >
-                            You’ll copy the link on the next screen. Filemax
-                            can’t show it to you again later.
+                            {t(
+                                'You’ll copy the link on the next screen. Filemax can’t show it to you again later.',
+                            )}
                         </p>
                     </div>
                 </form>

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\TransferController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -14,6 +15,7 @@ Route::get('/', [TransferController::class, 'create'])
     ->middleware(['auth', 'verified'])->name('home');
 Route::get('welcome', fn (): Response => Inertia::render('welcome'))
     ->middleware(['auth', 'verified'])->name('welcome');
+Route::put('locale', LocaleController::class)->middleware('throttle:30,1')->name('locale.update');
 
 require __DIR__.'/auth.php';
 require __DIR__.'/organizations.php';

@@ -37,13 +37,13 @@ import {
 } from '@/lib/folders';
 import { bytes, dateTime } from '@/lib/format';
 import { request } from '@/lib/http';
+import { t, tChoice } from '@/lib/i18n';
 import type { SharedProps, Transfer, TransferFile } from '@/lib/types';
 import { uploadEntries, type UploadEntry } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { destroy, show, store } from '@/routes/transfers';
 import { complete, finalize, remove, sign } from '@/routes/transfers/uploads';
-
 type Entry = UploadEntry & { remote?: TransferFile; folder?: string };
 export default function Create() {
     // Personal has nobody to restrict a link to, so it only sends public links.
@@ -333,7 +333,9 @@ export default function Create() {
         if (cancelling.current || removing) return;
         if (
             !window.confirm(
-                'Cancel this upload? Uploaded progress will be discarded. You will need to select and upload the files again.',
+                t(
+                    'Cancel this upload? Uploaded progress will be discarded. You will need to select and upload the files again.',
+                ),
             )
         )
             return;
@@ -396,11 +398,11 @@ export default function Create() {
                             size={16}
                             aria-hidden="true"
                         />
-                        Done
+                        {t('Done')}
                     </span>
                 ) : failed ? (
                     <span className="text-sm text-destructive">
-                        {failed} failed
+                        {t(':count failed', { count: failed })}
                     </span>
                 ) : busy && hasDraft ? (
                     <span className="text-sm text-primary tabular-nums">
@@ -414,7 +416,10 @@ export default function Create() {
                     </span>
                 ) : hasDraft ? (
                     <span className="text-sm text-muted-foreground tabular-nums">
-                        {done} of {inside.length}
+                        {t(':done of :total', {
+                            done,
+                            total: inside.length,
+                        })}
                     </span>
                 ) : null}
                 {!busy &&
@@ -423,7 +428,13 @@ export default function Create() {
                         <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Remove the folder ${folder.name} and its ${plural(inside.length)}`}
+                            aria-label={t(
+                                'Remove the folder :name and its :files',
+                                {
+                                    name: folder.name,
+                                    files: plural(inside.length),
+                                },
+                            )}
                             onClick={() => void removeFiles(inside, row)}
                         >
                             <HugeiconsIcon
@@ -451,10 +462,12 @@ export default function Create() {
                                 size={16}
                                 aria-hidden="true"
                             />
-                            Done
+                            {t('Done')}
                         </span>
                     ) : entry.status === 'failed' ? (
-                        <span className="text-sm text-destructive">Failed</span>
+                        <span className="text-sm text-destructive">
+                            {t('Failed')}
+                        </span>
                     ) : entry.status === 'uploading' ? (
                         <span className="text-sm text-primary">
                             {entry.file.size
@@ -470,14 +483,16 @@ export default function Create() {
                         </span>
                     ) : hasDraft ? (
                         <span className="text-sm text-muted-foreground">
-                            Waiting
+                            {t('Waiting')}
                         </span>
                     ) : null}
                     {!busy && entry.status !== 'done' && (
                         <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Remove ${entry.file.name}`}
+                            aria-label={t('Remove :name', {
+                                name: entry.file.name,
+                            })}
                             onClick={() => void removeFiles([entry], row)}
                         >
                             <HugeiconsIcon
@@ -496,7 +511,9 @@ export default function Create() {
                 {entry.status === 'uploading' && (
                     <progress
                         className="h-1"
-                        aria-label={`Uploading ${entry.file.name}`}
+                        aria-label={t('Uploading :name', {
+                            name: entry.file.name,
+                        })}
                         value={entry.loaded}
                         max={Math.max(entry.file.size, 1)}
                     />
@@ -512,7 +529,7 @@ export default function Create() {
     if (ready)
         return (
             <Shell>
-                <Head title="Your link is ready" />
+                <Head title={t('Your link is ready')} />
                 <main className="flex flex-1 items-center justify-center bg-muted px-5 py-6 md:p-10">
                     <section
                         key="ready"
@@ -533,14 +550,18 @@ export default function Create() {
                                 className="text-4xl"
                             >
                                 {festive
-                                    ? 'Wrapped and ready'
-                                    : 'Your link is ready'}
+                                    ? t('Wrapped and ready')
+                                    : t('Your link is ready')}
                             </h1>
                             <p className="text-muted-foreground">
-                                {ready.files.length}{' '}
-                                {ready.files.length === 1 ? 'file' : 'files'} ·{' '}
-                                {bytes(ready.total_size)} · expires{' '}
-                                {dateTime(ready.expires_at)}
+                                {tChoice(
+                                    ':count file|:count files',
+                                    ready.files.length,
+                                )}{' '}
+                                · {bytes(ready.total_size)} ·{' '}
+                                {t('expires :date', {
+                                    date: dateTime(ready.expires_at),
+                                })}
                             </p>
                         </div>
                         <div className="flex flex-col gap-3">
@@ -550,27 +571,31 @@ export default function Create() {
                                 onCopied={() =>
                                     festive &&
                                     toast.add({
-                                        title: 'Link copied',
-                                        description: 'Checked it twice.',
+                                        title: t('Link copied'),
+                                        description: t('Checked it twice.'),
                                     })
                                 }
                             />
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                 <SendByEmail transfer={ready} />
                                 <p className="text-sm text-muted-foreground">
-                                    Each person gets their own link, so you’ll
-                                    see who opens it.
+                                    {t(
+                                        'Each person gets their own link, so you’ll see who opens it.',
+                                    )}
                                 </p>
                             </div>
                         </div>
                         {ready.visibility === 'members' ? (
                             <div className="flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
                                 <strong>
-                                    Shared with members of {ready.organization}
+                                    {t('Shared with members of :name', {
+                                        name: ready.organization ?? '',
+                                    })}
                                 </strong>
                                 <p className="text-sm">
-                                    Members sign in to download. The link alone
-                                    is not enough.
+                                    {t(
+                                        'Members sign in to download. The link alone is not enough.',
+                                    )}
                                 </p>
                             </div>
                         ) : (
@@ -578,14 +603,18 @@ export default function Create() {
                                 {ready.password_protected && <PasswordBadge />}
                                 <p>
                                     {ready.password_protected
-                                        ? 'Anyone with the link and password. No account needed.'
-                                        : 'Anyone with the link. No account needed.'}
+                                        ? t(
+                                              'Anyone with the link and password. No account needed.',
+                                          )
+                                        : t(
+                                              'Anyone with the link. No account needed.',
+                                          )}
                                 </p>
                                 {ready.password_protected && (
                                     <p className="text-sm">
-                                        The password can’t be changed, removed
-                                        or recovered. Send it separately from
-                                        the link.
+                                        {t(
+                                            'The password can’t be changed, removed or recovered. Send it separately from the link.',
+                                        )}
                                     </p>
                                 )}
                             </div>
@@ -618,8 +647,10 @@ export default function Create() {
                                     onClick={() => setAllFiles(!allFiles)}
                                 >
                                     {allFiles
-                                        ? 'Show fewer files'
-                                        : `Show all ${readyTree.files.length} files`}
+                                        ? t('Show fewer files')
+                                        : t('Show all :count files', {
+                                              count: readyTree.files.length,
+                                          })}
                                 </Button>
                             )}
                         </div>
@@ -628,7 +659,7 @@ export default function Create() {
                                 href={show(ready.id)}
                                 className="font-semibold"
                             >
-                                View transfer
+                                {t('View transfer')}
                             </Link>
                             <Link
                                 className={cn(
@@ -648,7 +679,7 @@ export default function Create() {
                                     setPasswordVisible(false);
                                 }}
                             >
-                                Send another
+                                {t('Send another')}
                             </Link>
                         </div>
                     </section>
@@ -657,7 +688,7 @@ export default function Create() {
         );
     return (
         <Shell>
-            <Head title="New transfer" />
+            <Head title={t('New transfer')} />
             <main
                 className="grid flex-1 grid-cols-1 md:grid-cols-2"
                 onDragEnter={(event) => {
@@ -720,19 +751,19 @@ export default function Create() {
                             </span>
                             <h1 className="text-4xl md:text-5xl">
                                 <span className="md:hidden">
-                                    Drop files here
+                                    {t('Drop files here')}
                                 </span>
                                 <span className="hidden md:inline">
-                                    Drop files or folders here
+                                    {t('Drop files or folders here')}
                                 </span>
                             </h1>
                             <p className="text-base text-muted-foreground">
-                                Anywhere on this page works.
+                                {t('Anywhere on this page works.')}
                                 <span className="hidden md:inline">
                                     {' '}
-                                    Folders keep their structure.
+                                    {t('Folders keep their structure.')}
                                 </span>
-                                {festive && ' Under the tree too.'}
+                                {festive && ` ${t('Under the tree too.')}`}
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-3">
                                 <Button
@@ -746,7 +777,7 @@ export default function Create() {
                                         size={18}
                                         aria-hidden="true"
                                     />
-                                    Browse files
+                                    {t('Browse files')}
                                 </Button>
                                 {/* Phones can't pick a folder. */}
                                 <Button
@@ -761,7 +792,7 @@ export default function Create() {
                                         size={18}
                                         aria-hidden="true"
                                     />
-                                    Browse folder
+                                    {t('Browse folder')}
                                 </Button>
                             </div>
                         </div>
@@ -775,16 +806,16 @@ export default function Create() {
                                         className="text-3xl"
                                     >
                                         {busy
-                                            ? 'Uploading…'
+                                            ? t('Uploading…')
                                             : hasDraft
                                               ? entries.some(
                                                     (entry) =>
                                                         entry.status ===
                                                         'failed',
                                                 )
-                                                  ? 'Upload incomplete'
-                                                  : 'Ready to finish'
-                                              : 'Ready to send'}
+                                                  ? t('Upload incomplete')
+                                                  : t('Ready to finish')
+                                              : t('Ready to send')}
                                     </h1>
                                     {hasDraft && (
                                         <strong className="font-heading text-3xl text-primary">
@@ -795,22 +826,33 @@ export default function Create() {
                                 {hasDraft ? (
                                     <>
                                         <progress
-                                            aria-label="Overall upload progress"
+                                            aria-label={t(
+                                                'Overall upload progress',
+                                            )}
                                             value={percentage}
                                             max={100}
                                         />
                                         <div className="flex justify-between gap-2 text-sm text-muted-foreground">
                                             <span>
-                                                {bytes(loaded)} of{' '}
-                                                {bytes(totalSize)}
+                                                {t(':loaded of :total', {
+                                                    loaded: bytes(loaded),
+                                                    total: bytes(totalSize),
+                                                })}
                                             </span>
                                             {remaining !== null && (
                                                 <span>
-                                                    About{' '}
                                                     {remaining < 60
-                                                        ? `${remaining} ${remaining === 1 ? 'second' : 'seconds'}`
-                                                        : `${Math.ceil(remaining / 60)} ${Math.ceil(remaining / 60) === 1 ? 'minute' : 'minutes'}`}{' '}
-                                                    left
+                                                        ? tChoice(
+                                                              'About :count second left|About :count seconds left',
+                                                              remaining,
+                                                          )
+                                                        : tChoice(
+                                                              'About :count minute left|About :count minutes left',
+                                                              Math.ceil(
+                                                                  remaining /
+                                                                      60,
+                                                              ),
+                                                          )}
                                                 </span>
                                             )}
                                         </div>
@@ -862,9 +904,10 @@ export default function Create() {
                             </div>
                             {!hasDraft && skipped > 0 && (
                                 <p className="text-sm text-muted-foreground">
-                                    Left out {plural(skipped, 'item')}: system
-                                    files like .DS_Store and empty folders,
-                                    which can’t be sent.
+                                    {t(
+                                        'Left out :items: system files like .DS_Store and empty folders, which can’t be sent.',
+                                        { items: plural(skipped, 'item') },
+                                    )}
                                 </p>
                             )}
                             {!hasDraft && (
@@ -879,7 +922,7 @@ export default function Create() {
                                             size={16}
                                             aria-hidden="true"
                                         />
-                                        Add more files
+                                        {t('Add more files')}
                                     </Button>
                                     <Button
                                         variant="outline"
@@ -893,15 +936,16 @@ export default function Create() {
                                             size={16}
                                             aria-hidden="true"
                                         />
-                                        Add a folder
+                                        {t('Add a folder')}
                                     </Button>
                                 </div>
                             )}
                             {busy && hasDraft && (
                                 <p className="text-center text-sm text-muted-foreground">
-                                    Keep this tab open until the upload
-                                    finishes.
-                                    {festive && ' The elves are on it.'}
+                                    {t(
+                                        'Keep this tab open until the upload finishes.',
+                                    )}
+                                    {festive && ` ${t('The elves are on it.')}`}
                                 </p>
                             )}
                         </>
@@ -914,12 +958,12 @@ export default function Create() {
                         send(Date.now());
                     }}
                 >
-                    <h2>Transfer details</h2>
+                    <h2>{t('Transfer details')}</h2>
                     {hasDraft ? (
                         <>
                             <div className="flex flex-col gap-2">
                                 <span className="text-sm font-semibold">
-                                    Title
+                                    {t('Title')}
                                 </span>
                                 <div className="rounded-md border bg-muted px-3.5 py-3 text-base wrap-anywhere">
                                     {title ||
@@ -929,16 +973,16 @@ export default function Create() {
                             </div>
                             <div className="flex flex-col gap-2">
                                 <span className="text-sm font-semibold">
-                                    Message
+                                    {t('Message')}
                                 </span>
                                 <div className="rounded-md border bg-muted px-3.5 py-3 text-base wrap-anywhere whitespace-pre-wrap">
-                                    {message || 'No message'}
+                                    {message || t('No message')}
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                                 <div className="flex flex-col gap-2.5">
                                     <span className="text-sm font-semibold">
-                                        Who can download
+                                        {t('Who can download')}
                                     </span>
                                     {visibility === 'members' ? (
                                         <span className="flex w-fit items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
@@ -947,7 +991,10 @@ export default function Create() {
                                                 size={18}
                                                 aria-hidden="true"
                                             />
-                                            Members of {organization?.name}
+                                            {t('Members of :organization', {
+                                                organization:
+                                                    organization?.name ?? '',
+                                            })}
                                         </span>
                                     ) : (
                                         <span className="flex w-fit items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-slate-700">
@@ -956,16 +1003,19 @@ export default function Create() {
                                                 size={18}
                                                 aria-hidden="true"
                                             />
-                                            Public link
+                                            {t('Public link')}
                                         </span>
                                     )}
                                 </div>
                                 <div className="flex flex-col gap-2.5">
                                     <span className="text-sm font-semibold">
-                                        Link expires
+                                        {t('Link expires')}
                                     </span>
                                     <span className="rounded-md border bg-muted px-3.5 py-3 text-base">
-                                        {expiry} {expiry === 1 ? 'day' : 'days'}
+                                        {tChoice(
+                                            ':count day|:count days',
+                                            expiry,
+                                        )}
                                     </span>
                                 </div>
                             </div>
@@ -973,8 +1023,9 @@ export default function Create() {
                                 <div className="flex flex-col gap-2">
                                     <PasswordBadge />
                                     <p className="text-sm text-muted-foreground">
-                                        The password can’t be changed, removed
-                                        or recovered.
+                                        {t(
+                                            'The password can’t be changed, removed or recovered.',
+                                        )}
                                     </p>
                                 </div>
                             )}
@@ -986,14 +1037,14 @@ export default function Create() {
                                     className="text-sm font-semibold"
                                     htmlFor="transfer-title"
                                 >
-                                    Title{' '}
+                                    {t('Title')}{' '}
                                     <span className="font-normal text-muted-foreground">
-                                        (optional)
+                                        {t('(optional)')}
                                     </span>
                                 </label>
                                 <input
                                     id="transfer-title"
-                                    placeholder="What is this?"
+                                    placeholder={t('What is this?')}
                                     maxLength={255}
                                     value={title}
                                     onChange={(event) =>
@@ -1007,15 +1058,17 @@ export default function Create() {
                                     className="text-sm font-semibold"
                                     htmlFor="transfer-message"
                                 >
-                                    Message{' '}
+                                    {t('Message')}{' '}
                                     <span className="font-normal text-muted-foreground">
-                                        (optional)
+                                        {t('(optional)')}
                                     </span>
                                 </label>
                                 <textarea
                                     id="transfer-message"
                                     rows={3}
-                                    placeholder="A note for whoever opens the link"
+                                    placeholder={t(
+                                        'A note for whoever opens the link',
+                                    )}
                                     value={message}
                                     onChange={(event) =>
                                         setMessage(event.target.value)
@@ -1025,7 +1078,7 @@ export default function Create() {
                             </div>
                             <fieldset className="flex flex-col gap-2.5">
                                 <legend className="mb-2.5 text-sm font-semibold">
-                                    Who can download
+                                    {t('Who can download')}
                                 </legend>
                                 {organization && !organization.personal ? (
                                     <div className="grid grid-cols-2 gap-3">
@@ -1034,16 +1087,26 @@ export default function Create() {
                                                 {
                                                     value: 'public',
                                                     icon: Globe02Icon,
-                                                    label: 'Public link',
+                                                    label: t('Public link'),
                                                     text: passwordProtected
-                                                        ? 'Anyone with the link and the password.'
-                                                        : 'Anyone with the link. No account needed.',
+                                                        ? t(
+                                                              'Anyone with the link and the password.',
+                                                          )
+                                                        : t(
+                                                              'Anyone with the link. No account needed.',
+                                                          ),
                                                 },
                                                 {
                                                     value: 'members',
                                                     icon: UserGroupIcon,
-                                                    label: 'Members only',
-                                                    text: `Signed-in members of ${organization.name}.`,
+                                                    label: t('Members only'),
+                                                    text: t(
+                                                        'Signed-in members of :organization.',
+                                                        {
+                                                            organization:
+                                                                organization.name,
+                                                        },
+                                                    ),
                                                 },
                                             ] as const
                                         ).map((option) => (
@@ -1115,21 +1178,25 @@ export default function Create() {
                                         />
                                         <div className="flex flex-col gap-0.5">
                                             <strong className="text-sm">
-                                                Public link
+                                                {t('Public link')}
                                             </strong>
                                             <span className="text-sm text-muted-foreground">
-                                                Anyone with the link can
-                                                download. It shows your name,
-                                                with no organization.
+                                                {t(
+                                                    'Anyone with the link can download. It shows your name, with no organization.',
+                                                )}
                                             </span>
                                         </div>
                                     </div>
                                 )}
                                 {visibility === 'members' && (
                                     <p className="text-sm text-muted-foreground">
-                                        Only signed-in members of{' '}
-                                        {organization?.name} can open the link.
-                                        Anyone else is turned away.
+                                        {t(
+                                            'Only signed-in members of :organization can open the link. Anyone else is turned away.',
+                                            {
+                                                organization:
+                                                    organization?.name ?? '',
+                                            },
+                                        )}
                                     </p>
                                 )}
                                 {visibility === 'public' && (
@@ -1140,15 +1207,15 @@ export default function Create() {
                                                     id="protect-label"
                                                     className="font-semibold"
                                                 >
-                                                    Require a password
+                                                    {t('Require a password')}
                                                 </span>
                                                 <p
                                                     id="protect-hint"
                                                     className="text-sm text-muted-foreground"
                                                 >
-                                                    Anyone opening the link
-                                                    types it before they see any
-                                                    file.
+                                                    {t(
+                                                        'Anyone opening the link types it before they see any file.',
+                                                    )}
                                                 </p>
                                             </div>
                                             <Switch
@@ -1172,7 +1239,7 @@ export default function Create() {
                                                     className="text-sm font-semibold"
                                                     htmlFor="transfer-password"
                                                 >
-                                                    Password
+                                                    {t('Password')}
                                                 </label>
                                                 <div className="relative">
                                                     <input
@@ -1205,8 +1272,12 @@ export default function Create() {
                                                         className="absolute top-0 right-0 text-muted-foreground"
                                                         aria-label={
                                                             passwordVisible
-                                                                ? 'Hide password'
-                                                                : 'Show password'
+                                                                ? t(
+                                                                      'Hide password',
+                                                                  )
+                                                                : t(
+                                                                      'Show password',
+                                                                  )
                                                         }
                                                         aria-pressed={
                                                             passwordVisible
@@ -1233,12 +1304,9 @@ export default function Create() {
                                                     id="transfer-password-hint"
                                                     className="text-sm text-muted-foreground"
                                                 >
-                                                    At least 8 characters. Send
-                                                    it separately, by phone or
-                                                    chat, not in the same email
-                                                    as the link. The password
-                                                    can’t be changed, removed or
-                                                    recovered.
+                                                    {t(
+                                                        'At least 8 characters. Send it separately, by phone or chat, not in the same email as the link. The password can’t be changed, removed or recovered.',
+                                                    )}
                                                 </p>
                                             </div>
                                         )}
@@ -1247,7 +1315,7 @@ export default function Create() {
                             </fieldset>
                             <fieldset>
                                 <legend className="mb-2.5 text-sm font-semibold">
-                                    Link expires
+                                    {t('Link expires')}
                                 </legend>
                                 <div className="flex flex-wrap gap-2">
                                     {[1, 7, 14, 30].map((days) => (
@@ -1258,16 +1326,22 @@ export default function Create() {
                                             onChange={() => setExpiry(days)}
                                             disabled={busy || hasDraft}
                                         >
-                                            {days} {days === 1 ? 'day' : 'days'}
+                                            {tChoice(
+                                                ':count day|:count days',
+                                                days,
+                                            )}
                                         </RadioPill>
                                     ))}
                                 </div>
                                 <p className="mt-2.5 text-sm text-muted-foreground">
-                                    Available until{' '}
-                                    {dateTime(availableUntil.toISOString())}.
+                                    {t('Available until :date.', {
+                                        date: dateTime(
+                                            availableUntil.toISOString(),
+                                        ),
+                                    })}
                                     {festive &&
                                         expiry === 30 &&
-                                        ' Outlasts the panettone.'}
+                                        ` ${t('Outlasts the panettone.')}`}
                                 </p>
                             </fieldset>
                         </>
@@ -1282,10 +1356,10 @@ export default function Create() {
                             aria-describedby="submit-hint"
                         >
                             {busy
-                                ? 'Uploading…'
+                                ? t('Uploading…')
                                 : hasDraft
-                                  ? 'Retry and create link'
-                                  : 'Create transfer'}
+                                  ? t('Retry and create link')
+                                  : t('Create transfer')}
                         </Button>
                         {hasDraft && (
                             <Button
@@ -1295,7 +1369,7 @@ export default function Create() {
                                 disabled={removing}
                                 onClick={() => void cancel()}
                             >
-                                Cancel upload
+                                {t('Cancel upload')}
                             </Button>
                         )}
                         <p
@@ -1308,16 +1382,22 @@ export default function Create() {
                             )}
                         >
                             {!entries.length
-                                ? 'Add at least one file or folder to continue'
+                                ? t(
+                                      'Add at least one file or folder to continue',
+                                  )
                                 : busy
-                                  ? 'Your link appears as soon as the last file lands.'
-                                  : 'Your files stay private until your link is ready.'}
+                                  ? t(
+                                        'Your link appears as soon as the last file lands.',
+                                    )
+                                  : t(
+                                        'Your files stay private until your link is ready.',
+                                    )}
                         </p>
                     </div>
                 </form>
                 {dragging && !hasDraft && (
                     <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-accent/95 p-6 text-center font-heading text-4xl transition-opacity duration-150 ease-out starting:opacity-0">
-                        Drop to add your files and folders
+                        {t('Drop to add your files and folders')}
                     </div>
                 )}
             </main>
