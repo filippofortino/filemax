@@ -1143,6 +1143,15 @@ it('uploads a dropped folder with its structure, leaving out system files and em
         ->toBe([['Fiera/Foto', 'a.jpg'], ['Fiera/Foto', 'b.jpg'], ['Fiera', 'Liberatorie.pdf']]);
 });
 
+it('keeps dollar signs literal in filename button labels', function (): void {
+    $this->actingAs(User::factory()->create());
+    $page = visit('/')->assertSee('Drop files or folders here');
+    $page->script(dropFilesOnPage());
+    $page->script('() => window.dropFiles([["Tax $& $$Budget.pdf", 4]])');
+
+    $page->assertVisible('button[aria-label="Remove Tax $& $$Budget.pdf"]')->assertNoJavascriptErrors();
+});
+
 it('removes a whole dropped folder before sending', function (): void {
     $this->actingAs(User::factory()->create());
     $page = visit('/')->resize(1280, 940)->assertSee('Drop files or folders here');

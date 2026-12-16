@@ -3,6 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import switchAccount from '@/actions/App/Http/Controllers/SwitchAccountController';
 import {
+    AuthFooter,
     AuthLayout,
     Brand,
     ErrorMessage,
@@ -296,7 +297,7 @@ export default function AcceptInvitation({
                     </Link>
                 )}
             </section>
-            <p className="max-w-sm text-center text-sm text-muted-foreground">
+            <AuthFooter>
                 {invitation.state === 'register' && (
                     <>
                         {tx('Already have an account with this email? :link', {
@@ -311,7 +312,7 @@ export default function AcceptInvitation({
                         })}
                     </>
                 )}
-            </p>
+            </AuthFooter>
         </main>
     );
 }

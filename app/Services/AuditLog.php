@@ -37,6 +37,12 @@ final class AuditLog
     /** Change values that are Filemax's own words rather than someone's input, so they're shown in the reader's language. */
     public const array WORDS = ['On', 'Off', 'Admin', 'Member', 'Added', 'Removed', 'Replaced', 'Uploaded', 'Any', 'No limit', 'Members only', 'Anyone with the link', 'Anyone with the link and password'];
 
+    private const array TRANSLATABLE_FIELDS = [
+        'Who can open it', 'Role', 'Photo', 'Full logo', 'Largest file', 'Largest upload', 'File types',
+        'Ask senders for an email code', 'Email me about each upload', 'Show my name and photo',
+        'Email: transfer about to expire', 'Email: transfer downloaded', 'Email: files received through a Drop',
+    ];
+
     /**
      * PERIODS in the reader's language, for the period picker.
      *
@@ -331,7 +337,8 @@ final class AuditLog
         $changes = [];
         foreach ($new as $name => $after) {
             $before = $old[$name] ?? null;
-            $changes[] = ['name' => __((string) $name), 'before' => self::word($before), 'after' => self::word($after)];
+            $translate = in_array($name, self::TRANSLATABLE_FIELDS, true);
+            $changes[] = ['name' => __((string) $name), 'before' => self::word($before, $translate), 'after' => self::word($after, $translate)];
         }
 
         return $changes;
@@ -380,11 +387,11 @@ final class AuditLog
     }
 
     /** A change's value: Filemax's own words are translated; names, titles and dates are shown as they were. */
-    private static function word(mixed $value): string
+    private static function word(mixed $value, bool $translate): string
     {
         return match (true) {
             ! is_string($value) => '—',
-            in_array($value, self::WORDS, true) => __($value),
+            $translate && in_array($value, self::WORDS, true) => __($value),
             default => $value,
         };
     }

@@ -550,15 +550,16 @@ export function AuthLayout({
                 )}
                 {children}
             </section>
-            {footer && (
-                <p className="max-w-sm text-center text-sm text-muted-foreground">
-                    {footer}
-                </p>
-            )}
-            <span className="-mt-6 text-muted-foreground">
-                <LanguageSwitch />
-            </span>
+            <AuthFooter>{footer}</AuthFooter>
         </main>
+    );
+}
+export function AuthFooter({ children }: { children: ReactNode }) {
+    return (
+        <footer className="flex max-w-sm flex-col items-center gap-2 text-center text-sm text-muted-foreground">
+            {children && <p>{children}</p>}
+            <LanguageSwitch />
+        </footer>
     );
 }
 export function ErrorMessage({

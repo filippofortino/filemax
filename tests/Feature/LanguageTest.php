@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\AuditEvent;
+use App\Models\Drop;
+use App\Models\Secret;
 use App\Models\Transfer;
 use App\Models\TransferFile;
 use App\Models\TransferRecipient;
@@ -37,6 +39,25 @@ it('speaks the browser’s language to guests, until they pick one at the foot o
 it('speaks an account’s own language, whatever the browser says', function (): void {
     $this->actingAs(User::factory()->create(['locale' => 'it']))->withHeader('Accept-Language', 'en-GB')->get(route('transfers.index'))
         ->assertInertia(fn (Assert $page): Assert => $page->where('locale', 'it'));
+});
+
+it('finds unlabelled secrets by their displayed Italian title', function (): void {
+    $owner = User::factory()->create(['locale' => 'it']);
+    Secret::factory()->for($owner)->create(['label' => null]);
+    Secret::factory()->for($owner)->create(['label' => 'Wi-Fi']);
+
+    $this->actingAs($owner)->get(route('secrets.index', ['search' => 'senza etichetta']))
+        ->assertInertia(fn (Assert $page): Assert => $page->has('secrets.data', 1)->where('secrets.data.0.title', 'Secret senza etichetta'));
+});
+
+it('finds untitled transfers by their displayed Italian title only when there is no filename', function (): void {
+    $owner = User::factory()->create(['locale' => 'it']);
+    Transfer::factory()->for($owner)->create(['title' => null]);
+    $named = Transfer::factory()->for($owner)->create(['title' => null]);
+    TransferFile::factory()->for($named)->create(['original_name' => 'Brief.pdf']);
+
+    $this->actingAs($owner)->get(route('transfers.index', ['search' => 'senza titolo']))
+        ->assertInertia(fn (Assert $page): Assert => $page->has('transfers.data', 1)->where('transfers.data.0.title', 'Trasferimento senza titolo'));
 });
 
 it('gives accounts made before languages existed their browser’s language on their next visit', function (): void {
@@ -116,6 +137,18 @@ it('shows the audit log in the reader’s language, from the words each event wa
 
     app()->setLocale('en');
     expect(AuditLog::present($sent, $user))->toMatchArray(['before' => 'Made ', 'item' => 'Brief', 'after' => ' public']);
+});
+
+it('keeps literal titles alongside translated settings in the audit log and CSV', function (): void {
+    $link = Drop::factory()->personal()->create();
+    $event = Audit::event('droplink.updated')->on($link)->by($link->user)->with(['settings' => '2 settings'])
+        ->changes(['Title' => ['On', 'Off'], 'Email me about each upload' => [true, false]])->log();
+
+    app()->setLocale('it');
+    expect(AuditLog::present($event, $link->user)['changes'])->toBe([
+        ['name' => 'Titolo', 'before' => 'On', 'after' => 'Off'],
+        ['name' => 'Inviami un’email per ogni caricamento', 'before' => 'Attivo', 'after' => 'Disattivo'],
+    ])->and(AuditLog::row($event)[6])->toBe('Titolo: On → Off · Inviami un’email per ogni caricamento: Attivo → Disattivo');
 });
 
 it('has an Italian line for every text the app shows, with the same placeholders', function (): void {

@@ -2,7 +2,12 @@ import { LockKeyIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { AuthLayout, Brand, ErrorMessage } from '@/components/filemax';
+import {
+    AuthFooter,
+    AuthLayout,
+    Brand,
+    ErrorMessage,
+} from '@/components/filemax';
 import { Button } from '@/components/ui/button';
 import { passwordHint } from '@/lib/format';
 import { t, tx } from '@/lib/i18n';
@@ -92,9 +97,7 @@ export default function Register({ signupOpen }: { signupOpen: boolean }) {
                         )}
                     </Form>
                 </section>
-                <p className="max-w-sm text-center text-sm text-muted-foreground">
-                    {signIn()}
-                </p>
+                <AuthFooter>{signIn()}</AuthFooter>
             </main>
         );
 

@@ -88,10 +88,7 @@ function strip(segment: string): string {
 }
 
 function fill(line: string, replace: Replacements): string {
-    return Object.keys(replace)
-        .sort((a, b) => b.length - a.length)
-        .reduce(
-            (text, name) => text.replaceAll(`:${name}`, String(replace[name])),
-            line,
-        );
+    return line.replace(/:([a-zA-Z_]\w*)/g, (placeholder, name: string) =>
+        Object.hasOwn(replace, name) ? String(replace[name]) : placeholder,
+    );
 }

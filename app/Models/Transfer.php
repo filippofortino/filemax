@@ -129,9 +129,9 @@ final class Transfer extends Model
                         ORDER BY position
                         LIMIT 1
                     ),
-                    'Untitled transfer'
+                    ?
                 )) LIKE LOWER(?) ESCAPE '!'
-                SQL, [$pattern]);
+                SQL, [__('Untitled transfer'), $pattern]);
         }
 
         return $query;

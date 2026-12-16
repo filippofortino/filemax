@@ -122,6 +122,15 @@ it('shortens a long email in the account menu and keeps the full one on hover', 
     $page->assertNoJavascriptErrors();
 });
 
+it('keeps placeholder text inside an organization name literal', function (): void {
+    $admin = User::factory()->create();
+    $organization = joinOrganization($admin, 'admin', Organization::factory()->create(['name' => 'Studio :member']));
+    $organization->users()->attach(User::factory()->create(['name' => 'Anna Conti']));
+    $this->actingAs($admin);
+
+    visit('/organization/members')->assertVisible('button[aria-label="Remove Anna Conti from Studio :member"]');
+});
+
 it('lets an admin manage members, invites, domains and the name in organization settings', function (): void {
     Notification::fake();
     $admin = User::factory()->create(['name' => 'Giulia Rossi']);
@@ -238,6 +247,10 @@ it('keeps sign-up closed to everyone but people on an allowed domain', function 
 
     $page = visit('/register')->resize(1280, 940)
         ->assertSee('Sign-up is by invitation for now')
+        ->press('Italiano')
+        ->assertSee('Per ora la registrazione è su invito')
+        ->press('English')
+        ->assertSee('Sign-up is by invitation for now')
         ->assertMissing('#password')
         ->fill('email', 'luca@gmail.com')
         ->press('Continue')
@@ -255,6 +268,22 @@ it('keeps sign-up closed to everyone but people on an allowed domain', function 
         ->assertNoJavascriptErrors();
 
     expect(User::query()->where('email', 'anna@studioconti.it')->exists())->toBeTrue();
+});
+
+it('saves the language a guest chooses on a signed invitation', function (): void {
+    $invitation = OrganizationInvitation::factory()->create();
+
+    visit(URL::signedRoute('invitations.show', $invitation, absolute: false))
+        ->press('Italiano')
+        ->assertSee('Crea l’account e unisciti')
+        ->fill('name', 'Anna Conti')
+        ->fill('password', 'a-good-password')
+        ->fill('password_confirmation', 'a-good-password')
+        ->press('Crea l’account e unisciti')
+        ->assertSee('Ora fai parte di '.$invitation->organization->name)
+        ->assertNoJavascriptErrors();
+
+    expect(User::query()->where('email', $invitation->email)->sole()->locale)->toBe('it');
 });
 
 it('lets an invited person create an account and join, and a signed-in invitee join with one click', function (): void {
@@ -285,6 +314,7 @@ it('lets an invited person create an account and join, and a signed-in invitee j
     $this->flushSession()->actingAs($marta);
     visit(URL::signedRoute('invitations.show', $second, absolute: false))->resize(1280, 940)
         ->assertSee('Join Mediamax Communication?')
+        ->assertMissing('button[lang="it"]')
         ->assertSee('Giulia Rossi invited you as a member. You’re signed in as marta@studiobassi.it.')
         ->screenshot(fullPage: false, filename: 'organization-accept-invite-signed-in')
         ->press('Join Mediamax Communication')
