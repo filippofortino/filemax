@@ -39,10 +39,10 @@ final class StoreDropRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'title.required' => 'Add a title so people know what to send.',
-            'max_file_size.max' => 'Filemax accepts files up to 100 GB. Enter 100 GB or less.',
-            'max_submission_size.gte' => 'Make the total at least the size per file.',
-            'extensions.*.regex' => 'Use letters and numbers only for extensions, like .indd or .zip.',
+            'title.required' => __('Add a title so people know what to send.'),
+            'max_file_size.max' => __('Filemax accepts files up to 100 GB. Enter 100 GB or less.'),
+            'max_submission_size.gte' => __('Make the total at least the size per file.'),
+            'extensions.*.regex' => __('Use letters and numbers only for extensions, like .indd or .zip.'),
         ];
     }
 

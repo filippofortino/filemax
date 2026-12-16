@@ -23,12 +23,12 @@ final class EnsureCurrentOrganization
             $user = User::query()->lockForUpdate()->findOrFail($actor->id);
 
             if ($request->input('organization_id') !== $user->currentOrganization()->id) {
-                $message = 'Your organization changed. Reload the form and check the organization before submitting again.';
+                $message = __('Your organization changed. Reload the form and check the organization before submitting again.');
                 if ($request->expectsJson()) {
                     return response()->json(['message' => $message], 409);
                 }
 
-                Inertia::flash('toast', ['type' => 'error', 'title' => 'Organization changed', 'description' => $message]);
+                Inertia::flash('toast', ['type' => 'error', 'title' => __('Organization changed'), 'description' => $message]);
 
                 return to_route('home');
             }

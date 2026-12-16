@@ -27,17 +27,17 @@ final class DropSenderVerificationController
         $email = $request->session()->get('drop_sender_pending.'.$drop->id);
         $hash = is_string($email) ? Cache::get($drop->senderCodeKey($email)) : null;
         if (! is_string($email) || ! is_string($hash)) {
-            return response()->json(['message' => 'This code has expired. Request a new one.', 'reason' => 'expired'], 422);
+            return response()->json(['message' => __('This code has expired. Request a new one.'), 'reason' => 'expired'], 422);
         }
 
         $tries = 'drop-code-tries:'.$drop->id.':'.hash('sha256', $email);
         // Count the try before the slow hash check, so parallel requests can't exceed the limit.
         $attempts = RateLimiter::hit($tries, self::LOCK_SECONDS);
         if ($attempts > self::MAX_TRIES) {
-            return response()->json(['message' => 'Too many wrong codes. Try again in a few minutes.', 'reason' => 'too_many_tries'], 429);
+            return response()->json(['message' => __('Too many wrong codes. Try again in a few minutes.'), 'reason' => 'too_many_tries'], 429);
         }
         if (! Hash::check($code, $hash)) {
-            return response()->json(['message' => 'That code isn’t right.', 'reason' => 'wrong', 'tries_left' => self::MAX_TRIES - $attempts], 422);
+            return response()->json(['message' => __('That code isn’t right.'), 'reason' => 'wrong', 'tries_left' => self::MAX_TRIES - $attempts], 422);
         }
 
         Cache::forget($drop->senderCodeKey($email));

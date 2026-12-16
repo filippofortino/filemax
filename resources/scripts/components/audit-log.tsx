@@ -52,6 +52,8 @@ export type AuditEvent = {
     category_label: string;
     at: string;
     before: string;
+    /** The sentence names its own subject ("The invite expired"), so no person goes before it. */
+    subject_first: boolean;
     item: string | null;
     after: string;
     flagged: boolean;
@@ -934,7 +936,7 @@ function LoadingRows() {
 /** On "On your things" the sentence says who: "anna@client.com downloaded …". Sentences about Filemax's own work don't. */
 function actorInSentence(event: AuditEvent): string | null {
     return event.actor.type === 'system' ||
-        /^(A|The) /.test(event.before) ||
+        event.subject_first ||
         event.before === ''
         ? null
         : event.actor.name;

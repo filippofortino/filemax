@@ -21,7 +21,7 @@ final class TransferUploadPartController
     public function update(Request $request, Transfer $transfer, TransferFile $file, int $part, TransferStorage $storage, TransferUploadMutation $mutation): JsonResponse
     {
         return $mutation->run($transfer, $file, function (TransferFile $file) use ($request, $part, $storage): JsonResponse {
-            abort_if($file->status === 'ready', 409, 'This file is already complete.');
+            abort_if($file->status === 'ready', 409, __('This file is already complete.'));
             $stream = $request->getContent(true);
             try {
                 $storage->uploadPart($file, $part, $stream);

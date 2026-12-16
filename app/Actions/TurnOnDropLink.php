@@ -29,7 +29,7 @@ final readonly class TurnOnDropLink
 
                 // Member removal locks the same row, so a removal that landed after validation is seen here.
                 if (! $user->organizations()->whereKey($data['organization_id'])->exists()) {
-                    throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
+                    throw ValidationException::withMessages(['organization_id' => __('Pick an organization you belong to.')]);
                 }
 
                 // Turning off holds the handle too, so off-and-on under new names counts against the same cap.
@@ -66,7 +66,7 @@ final readonly class TurnOnDropLink
                 return $link;
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['handle' => "Someone already uses {$data['handle']}."]);
+            throw ValidationException::withMessages(['handle' => __('Someone already uses :handle.', ['handle' => $data['handle']])]);
         }
     }
 }

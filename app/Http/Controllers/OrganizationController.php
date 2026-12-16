@@ -62,8 +62,8 @@ final class OrganizationController
             'audit' => $section !== 'audit' ? null : fn (): array => [
                 'filters' => $filters,
                 'people' => AuditLog::people($organization, $user),
-                'categories' => Audit::CATEGORIES,
-                'periods' => AuditLog::PERIODS,
+                'categories' => AuditLog::categories(),
+                'periods' => AuditLog::periods(),
                 'period_label' => AuditLog::periodLabel($filters),
                 'total' => $events()->count(),
             ],
@@ -86,7 +86,7 @@ final class OrganizationController
             }
 
             if ($path === false) {
-                throw ValidationException::withMessages(['logo' => 'The logo could not be saved. Please try another image.']);
+                throw ValidationException::withMessages(['logo' => __('The logo could not be saved. Please try another image.')]);
             }
 
             $organization->forceFill(['logo_path' => $path]);
@@ -115,7 +115,7 @@ final class OrganizationController
             DB::afterCommit(fn (): bool => Storage::delete($oldPath));
         }
 
-        Inertia::flash('toast', ['title' => 'Organization updated']);
+        Inertia::flash('toast', ['title' => __('Organization updated')]);
 
         return back();
     }

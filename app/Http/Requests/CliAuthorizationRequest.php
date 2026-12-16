@@ -43,8 +43,8 @@ final class CliAuthorizationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'organization_ids.required' => 'Choose at least one organization.',
-            'organization_ids.*.exists' => 'Choose organizations you belong to.',
+            'organization_ids.required' => __('Choose at least one organization.'),
+            'organization_ids.*.exists' => __('Choose organizations you belong to.'),
         ];
     }
 

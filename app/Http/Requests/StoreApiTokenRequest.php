@@ -23,6 +23,6 @@ final class StoreApiTokenRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['organization_id.exists' => 'Choose an organization you belong to.'];
+        return ['organization_id.exists' => __('Choose an organization you belong to.')];
     }
 }

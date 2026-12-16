@@ -31,8 +31,8 @@ final class StoreOrganizationDomainRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'domain.regex' => 'Enter a domain like example.com, without @ or https://.',
-            'domain.unique' => 'This domain is already on the list.',
+            'domain.regex' => __('Enter a domain like example.com, without @ or https://.'),
+            'domain.unique' => __('This domain is already on the list.'),
         ];
     }
 

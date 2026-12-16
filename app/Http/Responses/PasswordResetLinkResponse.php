@@ -15,7 +15,7 @@ final class PasswordResetLinkResponse implements FailedPasswordResetLinkRequestR
     /** @param Request $request */
     public function toResponse(mixed $request): JsonResponse|RedirectResponse
     {
-        $status = 'If that account exists, a password reset link has been sent.';
+        $status = __('If that account exists, a password reset link has been sent.');
 
         return $request->wantsJson()
             ? response()->json(['message' => $status])

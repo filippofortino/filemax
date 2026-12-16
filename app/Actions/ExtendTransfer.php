@@ -23,11 +23,11 @@ final readonly class ExtendTransfer
             return $this->storage->withTransferLock($transfer, function (Transfer $transfer) use ($expectedExpiry): Transfer {
                 Gate::authorize('update', $transfer);
                 if ($transfer->expires_at?->equalTo($expectedExpiry) !== true) {
-                    throw ValidationException::withMessages(['expected_expires_at' => 'This transfer has changed. Refresh the page and try again.']);
+                    throw ValidationException::withMessages(['expected_expires_at' => __('This transfer has changed. Refresh the page and try again.')]);
                 }
 
                 if (! $transfer->canExtend()) {
-                    throw ValidationException::withMessages(['expected_expires_at' => 'This transfer cannot be extended. Extensions are available in the final 7 days and for 30 days after expiry, while the files are retained.']);
+                    throw ValidationException::withMessages(['expected_expires_at' => __('This transfer cannot be extended. Extensions are available in the final 7 days and for 30 days after expiry, while the files are retained.')]);
                 }
 
                 $this->expirations->catchUp($transfer);
@@ -38,7 +38,7 @@ final readonly class ExtendTransfer
                 return $transfer;
             });
         } catch (LockTimeoutException) {
-            throw ValidationException::withMessages(['expected_expires_at' => 'This transfer is busy. Please try extending it again shortly.']);
+            throw ValidationException::withMessages(['expected_expires_at' => __('This transfer is busy. Please try extending it again shortly.')]);
         }
     }
 }

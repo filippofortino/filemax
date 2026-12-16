@@ -22,8 +22,8 @@ final readonly class TransferUploadMutation
         Gate::authorize('upload', $transfer);
 
         return $this->storage->withTransferLock($transfer, function (Transfer $transfer) use ($file, $callback): JsonResponse {
-            abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, 'This transfer was cancelled.');
-            abort_unless($transfer->status === 'uploading', 409, 'This transfer has already been published.');
+            abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, __('This transfer was cancelled.'));
+            abort_unless($transfer->status === 'uploading', 409, __('This transfer has already been published.'));
             $transfer->touch();
 
             try {
@@ -31,7 +31,7 @@ final readonly class TransferUploadMutation
             } catch (TransferStorageException|AwsException|FilesystemException $exception) {
                 report($exception);
 
-                return response()->json(['message' => 'Storage is temporarily unavailable. Your completed files are safe; retry the missing files.'], 503);
+                return response()->json(['message' => __('Storage is temporarily unavailable. Your completed files are safe; retry the missing files.')], 503);
             }
         });
     }

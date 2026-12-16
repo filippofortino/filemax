@@ -106,6 +106,6 @@ final class AcceptInvitationController
             event(new Verified($user));
         }
 
-        Inertia::flash('toast', ['title' => "You joined {$organization->name}", 'description' => 'Switch between it and Personal in the header.']);
+        Inertia::flash('toast', ['title' => __('You joined :organization', ['organization' => $organization->name]), 'description' => __('Switch between it and Personal in the header.')]);
     }
 }

@@ -18,7 +18,7 @@ final class PauseDropLinkController
     {
         $this->setPaused($request, true);
 
-        Inertia::flash('toast', ['title' => 'Drop link paused', 'description' => 'People who open it see that it isn’t accepting files.']);
+        Inertia::flash('toast', ['title' => __('Drop link paused'), 'description' => __('People who open it see that it isn’t accepting files.')]);
 
         return back();
     }
@@ -27,7 +27,7 @@ final class PauseDropLinkController
     {
         $link = $this->setPaused($request, false);
 
-        Inertia::flash('toast', ['title' => 'Drop link is on again', 'description' => Config::string('filemax.drop_domain')."/{$link->handle} accepts files."]);
+        Inertia::flash('toast', ['title' => __('Drop link is on again'), 'description' => __(':address accepts files.', ['address' => Config::string('filemax.drop_domain')."/{$link->handle}"])]);
 
         return back();
     }

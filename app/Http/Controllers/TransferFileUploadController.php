@@ -28,7 +28,7 @@ final class TransferFileUploadController
     {
         return $mutation->run($transfer, $file, function (TransferFile $file) use ($storage): JsonResponse {
             $storage->abort($file);
-            abort_unless($storage->disk()->delete($file->path) && $storage->disk()->deleteDirectory($file->previewDirectory()), 503, 'Could not remove this file. Please retry.');
+            abort_unless($storage->disk()->delete($file->path) && $storage->disk()->deleteDirectory($file->previewDirectory()), 503, __('Could not remove this file. Please retry.'));
 
             $file->delete();
 

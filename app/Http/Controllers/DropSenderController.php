@@ -33,7 +33,9 @@ final class DropSenderController
         $request->session()->put('drop_sender_pending.'.$drop->id, $email);
         if ($deliverable) {
             // After the response, not queued: a queued job would keep the plaintext code in the jobs table.
-            dispatch(fn () => Notification::route('mail', $email)->notify(new DropSenderCode($drop, $code)))->afterResponse();
+            // In the language of the page the sender is on.
+            $locale = app()->getLocale();
+            dispatch(fn () => Notification::route('mail', $email)->notify(new DropSenderCode($drop, $code)->locale($locale)))->afterResponse();
         }
 
         return $this->sent();

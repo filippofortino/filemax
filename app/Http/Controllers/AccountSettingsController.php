@@ -55,8 +55,8 @@ final class AccountSettingsController
                 'activity' => fn (): array => [
                     'filters' => $filters,
                     'organizations' => $user->organizations()->orderBy('personal', 'desc')->orderBy('name')->get(['organizations.id', 'organizations.name', 'organizations.personal'])
-                        ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->personal ? 'Personal' : $organization->name]),
-                    'periods' => AuditLog::PERIODS,
+                        ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->personal ? __('Personal') : $organization->name]),
+                    'periods' => AuditLog::periods(),
                     'period_label' => AuditLog::periodLabel($filters),
                     'total' => $events()->count(),
                 ],

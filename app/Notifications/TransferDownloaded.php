@@ -27,9 +27,9 @@ final class TransferDownloaded extends Notification implements ShouldQueueAfterC
         $title = $this->transfer->displayTitle();
 
         return new MailMessage()
-            ->subject("“{$title}” was downloaded")
-            ->line("Someone downloaded your transfer “{$title}” for the first time.")
-            ->action('View transfer', route('transfers.show', $this->transfer))
-            ->line('We only email you about the first download of each transfer. You can turn these emails off in [Settings]('.route('account.settings.notifications').').');
+            ->subject(__('“:title” was downloaded', ['title' => $title]))
+            ->line(__('Someone downloaded your transfer “:title” for the first time.', ['title' => $title]))
+            ->action(__('View transfer'), route('transfers.show', $this->transfer))
+            ->line(__('We only email you about the first download of each transfer. You can turn these emails off in :settings.', ['settings' => '['.__('Settings').']('.route('account.settings.notifications').')']));
     }
 }

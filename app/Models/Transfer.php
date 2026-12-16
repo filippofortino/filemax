@@ -340,7 +340,7 @@ final class Transfer extends Model
     {
         $first = $this->files->first();
 
-        return $this->title ?? ($first?->folder !== null ? Str::before($first->folder, '/') : ($first->original_name ?? 'Untitled transfer'));
+        return $this->title ?? ($first?->folder !== null ? Str::before($first->folder, '/') : ($first->original_name ?? __('Untitled transfer')));
     }
 
     /** @return array<string, string> */

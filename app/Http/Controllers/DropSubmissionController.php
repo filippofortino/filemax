@@ -40,7 +40,7 @@ final class DropSubmissionController
             $drop->user()->sharedLock()->firstOrFail(['id']);
             // A personal Drop's daily cap is checked and filled under one exclusive lock, so concurrent senders can't slip past it.
             $drop = ($drop->personal ? Drop::query()->lockForUpdate() : Drop::query()->sharedLock())->findOrFail($drop->id);
-            abort_unless($drop->isOpen(), 410, 'This Drop is closed.');
+            abort_unless($drop->isOpen(), 410, __('This Drop is closed.'));
             $senderEmail = $drop->personal ? $this->enforceDailyLimits($drop, $request) : null;
             $transfer = $drop->submissions()->create([
                 'user_id' => $drop->user_id,
@@ -104,14 +104,14 @@ final class DropSubmissionController
                     return $transfer;
                 }
 
-                abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, 'This upload was cancelled.');
+                abort_if($transfer->revoked_at !== null || $transfer->purged_at !== null, 410, __('This upload was cancelled.'));
                 if ($transfer->status === 'ready') {
                     return $transfer;
                 }
 
                 $transfer->load('files');
                 if ($transfer->files->isEmpty() || $transfer->files->contains(fn (TransferFile $file): bool => $file->status !== 'ready')) {
-                    throw ValidationException::withMessages(['files' => 'Upload every file, or remove the ones that failed, before sending.']);
+                    throw ValidationException::withMessages(['files' => __('Upload every file, or remove the ones that failed, before sending.')]);
                 }
 
                 foreach ($transfer->files as $file) {
@@ -151,7 +151,7 @@ final class DropSubmissionController
         Gate::authorize('submit', $transfer);
 
         $storage->withTransferLock($transfer, function (Transfer $transfer): void {
-            abort_unless($transfer->status === 'uploading', 409, 'These files were already sent.');
+            abort_unless($transfer->status === 'uploading', 409, __('These files were already sent.'));
             if ($transfer->revoked_at === null) {
                 $transfer->update(['revoked_at' => now()]);
             }
@@ -175,15 +175,15 @@ final class DropSubmissionController
             // The page names the address it shows; another tab confirming a different one must not send under it.
             $shown = $request->string('sender_email')->lower()->value();
             if ($senderEmail === null || $shown !== $senderEmail || $drop->blockedSenders()->where('email', $senderEmail)->exists()) {
-                throw new HttpResponseException(response()->json(['message' => 'Confirm your email first.'], 403));
+                throw new HttpResponseException(response()->json(['message' => __('Confirm your email first.')], 403));
             }
         }
 
         if ($drop->daily_limit !== null && $drop->submissionsToday() >= $drop->daily_limit) {
-            $this->tooMany('link_limit', $firstName.' has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.');
+            $this->tooMany('link_limit', __(':name has received a lot of files today, so this link is taking a break. It opens again at midnight, Rome time.', ['name' => $firstName]));
         }
 
-        $tooManyFromSender = fn (int $limit): never => $this->tooMany('sender_limit', 'You’ve already sent '.$firstName.' files '.$limit.' '.Str::plural('time', $limit).' today. You can send more tomorrow, or ask '.$firstName.' for a Drop just for you.');
+        $tooManyFromSender = fn (int $limit): never => $this->tooMany('sender_limit', trans_choice('You’ve already sent :name files :count time today. You can send more tomorrow, or ask :name for a Drop just for you.|You’ve already sent :name files :count times today. You can send more tomorrow, or ask :name for a Drop just for you.', $limit, ['name' => $firstName]));
         if ($senderEmail !== null) {
             if ($drop->sender_daily_limit !== null && $drop->submissionsTodayFrom($senderEmail) >= $drop->sender_daily_limit) {
                 $tooManyFromSender($drop->sender_daily_limit);

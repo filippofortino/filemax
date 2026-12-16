@@ -24,11 +24,11 @@ final class CheckDropHandle
         $domain = Config::string('filemax.drop_domain');
 
         return match ($status) {
-            'available' => "{$domain}/{$handle} is available.",
-            'current' => 'This is your link now.',
-            'taken' => "Someone already uses {$handle}.",
-            'reserved' => "{$handle} is reserved. Pick another name.",
-            default => 'Use 3 to 30 lowercase letters, numbers or hyphens, starting with a letter.',
+            'available' => __(':address is available.', ['address' => "{$domain}/{$handle}"]),
+            'current' => __('This is your link now.'),
+            'taken' => __('Someone already uses :handle.', ['handle' => $handle]),
+            'reserved' => __(':handle is reserved. Pick another name.', ['handle' => $handle]),
+            default => __('Use 3 to 30 lowercase letters, numbers or hyphens, starting with a letter.'),
         };
     }
 
@@ -45,7 +45,7 @@ final class CheckDropHandle
 
         $next = (clone $holds)->oldest('expires_at')->firstOrFail()->expires_at->setTimezone(Config::string('filemax.timezone'));
 
-        throw ValidationException::withMessages(['handle' => 'You’ve changed your handle '.self::MAX_HOLDS.' times in the last 90 days. You can pick a new one on '.$next->format('j M Y').'.']);
+        throw ValidationException::withMessages(['handle' => __('You’ve changed your handle :count times in the last 90 days. You can pick a new one on :date.', ['count' => self::MAX_HOLDS, 'date' => $next->translatedFormat('j M Y')])]);
     }
 
     /** @return 'invalid'|'reserved'|'taken'|'current'|'available' */

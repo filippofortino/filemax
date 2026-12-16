@@ -133,7 +133,7 @@ final class Secret extends Model
 
     public function displayLabel(): string
     {
-        return $this->label ?? 'Unlabelled secret';
+        return $this->label ?? __('Unlabelled secret');
     }
 
     /** @return array<string, string> */

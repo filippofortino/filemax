@@ -55,7 +55,7 @@ final class ReceivedController
         Gate::authorize('viewReceived', $transfer);
         $transfer->revoke();
         $count = $transfer->files()->count();
-        Inertia::flash('toast', ['title' => 'Files deleted', 'description' => "{$transfer->sender_name}’s {$count} ".($count === 1 ? 'file is' : 'files are').' gone.']);
+        Inertia::flash('toast', ['title' => __('Files deleted'), 'description' => trans_choice(':name’s :count file is gone.|:name’s :count files are gone.', $count, ['name' => $transfer->sender_name])]);
 
         return to_route('received.index');
     }

@@ -53,7 +53,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { bytes, date, dateTime, passwordHint, relativeDay } from '@/lib/format';
-import { intlLocale, setLocale, t, tx } from '@/lib/i18n';
+import { intlLocale, languages, setLocale, t, tx } from '@/lib/i18n';
 import type { SharedProps, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { settings as profileSettings } from '@/routes/account';
@@ -561,11 +561,6 @@ function Profile({ user }: { user: User }) {
     );
 }
 
-/** English and Italian, each named in its own language. */
-const languages = [
-    { value: 'en', label: 'English' },
-    { value: 'it', label: 'Italiano' },
-] as const;
 
 function Language() {
     const { locale } = usePage<SharedProps>().props;

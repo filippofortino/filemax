@@ -37,9 +37,9 @@ final class TransferExpiring extends Notification implements ShouldQueue
         $remaining = $this->transfer->expires_at?->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE);
 
         return new MailMessage()
-            ->subject("“{$title}” expires in {$remaining}")
-            ->line("Your transfer “{$title}” expires in {$remaining}. After that, the download link stops working.")
-            ->action('Extend transfer', route('transfers.show', $this->transfer))
-            ->line('Extending it keeps it available for 7 more days. You can turn these emails off in [Settings]('.route('account.settings.notifications').').');
+            ->subject(__('“:title” expires in :time', ['title' => $title, 'time' => $remaining]))
+            ->line(__('Your transfer “:title” expires in :time. After that, the download link stops working.', ['title' => $title, 'time' => $remaining]))
+            ->action(__('Extend transfer'), route('transfers.show', $this->transfer))
+            ->line(__('Extending it keeps it available for 7 more days. You can turn these emails off in :settings.', ['settings' => '['.__('Settings').']('.route('account.settings.notifications').')']));
     }
 }

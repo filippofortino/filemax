@@ -30,9 +30,9 @@ final class StoreOrganizationInvitationsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'emails.required' => 'Enter at least one email address.',
-            'emails.max' => 'Invite up to 50 people at a time.',
-            'emails.*.email' => '“:input” isn’t a valid email address.',
+            'emails.required' => __('Enter at least one email address.'),
+            'emails.max' => __('Invite up to 50 people at a time.'),
+            'emails.*.email' => __('“:input” isn’t a valid email address.'),
         ];
     }
 

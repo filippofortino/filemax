@@ -12,6 +12,12 @@ let current: { locale: Locale; messages: Record<string, string> } = {
     messages: {},
 };
 
+/** English and Italian, each named in its own language. */
+export const languages = [
+    { value: 'en', label: 'English' },
+    { value: 'it', label: 'Italiano' },
+] as const;
+
 export function setLocale(
     locale: Locale,
     messages: Record<string, string> | undefined,

@@ -36,7 +36,7 @@ final class DropReceived extends Notification implements ShouldQueueAfterCommit
         $transfer = $this->transfer;
         $drop = $transfer->drop;
         $count = $transfer->files->count();
-        $headline = ($transfer->sender_name ?? 'Someone').' sent you '.$count.' '.($count === 1 ? 'file' : 'files');
+        $headline = trans_choice(':name sent you :count file|:name sent you :count files', $count, ['name' => $transfer->sender_name ?? __('Someone')]);
 
         $mail = new MailMessage()->subject($headline)->greeting($this->escape($headline));
 
@@ -44,17 +44,17 @@ final class DropReceived extends Notification implements ShouldQueueAfterCommit
             return $this->personalMail($mail, $transfer, $drop);
         }
 
-        $mail->line('Through your Drop “'.$this->escape($drop->title ?? $transfer->displayTitle()).'”.');
+        $mail->line(__('Through your Drop “:title”.', ['title' => $this->escape($drop->title ?? $transfer->displayTitle())]));
 
         $this->listFiles($this->quote($mail, $transfer->message), $transfer)
-            ->action('View files', route('received.show', $transfer))
-            ->line('Only you can see these files. They’re kept until '.$this->date($transfer->expires_at, 'j M Y').'.');
+            ->action(__('View files'), route('received.show', $transfer))
+            ->line(__('Only you can see these files. They’re kept until :date.', ['date' => $this->date($transfer->expires_at, 'j M Y')]));
 
         if ($drop?->isOpen() === true && $drop->closes_at !== null) {
-            $mail->line('The Drop stays open until '.$this->date($drop->closes_at, 'j M Y, H:i').'. To stop new uploads sooner, close it in Drops.');
+            $mail->line(__('The Drop stays open until :date. To stop new uploads sooner, close it in Drops.', ['date' => $this->date($drop->closes_at, 'j M Y, H:i')]));
         }
 
-        return $mail->line('You can turn these emails off in [Settings]('.route('account.settings.notifications').').');
+        return $mail->line(__('You can turn these emails off in :settings.', ['settings' => '['.__('Settings').']('.route('account.settings.notifications').')']));
     }
 
     /** The email for an upload through the owner's Drop link. */
@@ -62,16 +62,18 @@ final class DropReceived extends Notification implements ShouldQueueAfterCommit
     {
         $email = $transfer->sender_email;
         $address = Config::string('filemax.drop_domain').'/'.$drop->handle;
-        $mail->line('Through your Drop link, '.$address.'.'.($email === null ? '' : ' Their email, **'.$this->escape($email).'**, was confirmed with a code.'));
+        $mail->line($email === null
+            ? __('Through your Drop link, :address.', ['address' => $address])
+            : __('Through your Drop link, :address. Their email, :email, was confirmed with a code.', ['address' => $address, 'email' => '**'.$this->escape($email).'**']));
 
         $this->listFiles($this->quote($mail, $transfer->message), $transfer)
-            ->action('View files', route('received.show', $transfer))
-            ->line('Only you can see these files. They’re kept until '.$this->date($transfer->expires_at, 'j M Y').'.');
+            ->action(__('View files'), route('received.show', $transfer))
+            ->line(__('Only you can see these files. They’re kept until :date.', ['date' => $this->date($transfer->expires_at, 'j M Y')]));
 
         if ($email !== null) {
-            $mail->line('Not expecting this? ['.'Block '.$this->escape($email).']('.route('received.show', $transfer).') and nothing else they send will reach you.');
+            $mail->line(__('Not expecting this? :block and nothing else they send will reach you.', ['block' => '['.__('Block :email', ['email' => $this->escape($email)]).']('.route('received.show', $transfer).')']));
         }
 
-        return $mail->line('You get an email for each upload. To get one summary a day instead, or to pause the link, open ['.'Drop link settings]('.route('drops.link.edit').').');
+        return $mail->line(__('You get an email for each upload. To get one summary a day instead, or to pause the link, open :settings.', ['settings' => '['.__('Drop link settings').']('.route('drops.link.edit').')']));
     }
 }

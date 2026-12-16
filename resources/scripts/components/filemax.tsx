@@ -7,6 +7,7 @@ import {
     File01Icon,
     FileZipIcon,
     Folder01Icon,
+    Globe02Icon,
     Image01Icon,
     LockKeyIcon,
     Logout01Icon,
@@ -19,7 +20,7 @@ import {
     Video01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
     Fragment,
@@ -56,7 +57,7 @@ import {
 } from '@/components/ui/popover';
 import { plural, type FolderNode } from '@/lib/folders';
 import { bytes } from '@/lib/format';
-import { t, tChoice, tx } from '@/lib/i18n';
+import { languages, t, tChoice, tx } from '@/lib/i18n';
 import type { Branding, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { home, logout } from '@/routes';
@@ -66,6 +67,7 @@ import { members as organizationSettings } from '@/routes/organization';
 import { switchMethod as switchOrganization } from '@/routes/organizations';
 import { index as received } from '@/routes/received';
 import { create as newSecret, index as secrets } from '@/routes/secrets';
+import { update as updateLocale } from '@/routes/locale';
 import { index as transfers } from '@/routes/transfers';
 export function Brand({ large = false }: { large?: boolean }) {
     return (
@@ -394,7 +396,54 @@ export function RecipientFooter({
                 <FooterCredit verb={verb} />
                 {note && `. ${note}`}
             </span>
+            <LanguageSwitch />
         </footer>
+    );
+}
+/** For guests on public pages, whose browser picked the language; it's remembered in a cookie. Accounts change it in Settings. */
+export function LanguageSwitch() {
+    const { auth, locale } = usePage<SharedProps>().props;
+    if (auth.user) {
+        return null;
+    }
+    return (
+        <div
+            role="group"
+            aria-label="Language · Lingua"
+            className="inline-flex items-center gap-0.5 text-xs"
+        >
+            <HugeiconsIcon
+                icon={Globe02Icon}
+                size={14}
+                className="mr-1"
+                aria-hidden="true"
+            />
+            {languages.map((language, index) => (
+                <Fragment key={language.value}>
+                    {index > 0 && (
+                        <span className="text-slate-400" aria-hidden="true">
+                            ·
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        lang={language.value}
+                        aria-pressed={locale === language.value}
+                        className="inline-flex min-h-11 cursor-pointer items-center px-1.5 font-semibold text-primary underline underline-offset-3 hover:text-blue-900 aria-pressed:cursor-default aria-pressed:text-slate-900 aria-pressed:no-underline"
+                        onClick={() =>
+                            locale !== language.value &&
+                            router.put(
+                                updateLocale.url(),
+                                { locale: language.value },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        {language.label}
+                    </button>
+                </Fragment>
+            ))}
+        </div>
     );
 }
 /** Top right on recipient pages: the full logo, or the icon and name. */
@@ -506,6 +555,9 @@ export function AuthLayout({
                     {footer}
                 </p>
             )}
+            <span className="-mt-6 text-muted-foreground">
+                <LanguageSwitch />
+            </span>
         </main>
     );
 }

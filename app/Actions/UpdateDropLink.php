@@ -53,7 +53,7 @@ final readonly class UpdateDropLink
                 // Given an organization, a link that has moved out of it since it was loaded looks missing.
                 abort_if($link === null || $link->closed_at !== null || ($organization instanceof Organization && $link->organization_id !== $organization->id), 404);
                 if (! $user->organizations()->whereKey($data['organization_id'])->exists()) {
-                    throw ValidationException::withMessages(['organization_id' => 'Pick an organization you belong to.']);
+                    throw ValidationException::withMessages(['organization_id' => __('Pick an organization you belong to.')]);
                 }
                 if ($link->handle !== $data['handle']) {
                     $this->check->ensureCanHoldAnother($user, $data['handle']);
@@ -65,7 +65,7 @@ final readonly class UpdateDropLink
             // The write went to a copy read under lock; the caller's instance (and any relation caching it) should show it too.
             return $link->refresh();
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['handle' => "Someone already uses {$data['handle']}."]);
+            throw ValidationException::withMessages(['handle' => __('Someone already uses :handle.', ['handle' => $data['handle']])]);
         }
     }
 

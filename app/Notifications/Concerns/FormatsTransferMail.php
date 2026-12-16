@@ -38,7 +38,7 @@ trait FormatsTransferMail
 
         $more = $transfer->files->count() - self::LISTED_FILES;
         if ($more > 0) {
-            $mail->line('and '.$more.' more '.($more === 1 ? 'file' : 'files'));
+            $mail->line(trans_choice('and :count more file|and :count more files', $more));
         }
 
         return $mail;
@@ -56,17 +56,18 @@ trait FormatsTransferMail
         return (string) preg_replace('/([\\\\\[\]])/', '\\\\$1', $text);
     }
 
-    /** Matches lib/format.ts bytes(): 1000-based units, at most two decimals. */
+    /** Matches lib/format.ts bytes(): 1000-based units, at most two decimals, "1.68 GB" or in Italian "1,68 GB". */
     private function bytes(int $bytes): string
     {
         $unit = $bytes > 0 ? min((int) floor(log($bytes, 1000)), 5) : 0;
-        $value = mb_rtrim(mb_rtrim(number_format($bytes / 1000 ** $unit, 2, '.', ','), '0'), '.');
+        [$point, $thousands] = app()->getLocale() === 'it' ? [',', '.'] : ['.', ','];
+        $value = mb_rtrim(mb_rtrim(number_format($bytes / 1000 ** $unit, 2, $point, $thousands), '0'), $point);
 
         return $value.' '.['B', 'KB', 'MB', 'GB', 'TB', 'PB'][$unit];
     }
 
     private function date(?CarbonInterface $date, string $format): string
     {
-        return $date?->timezone(Config::string('filemax.timezone'))->format($format) ?? '';
+        return $date?->timezone(Config::string('filemax.timezone'))->translatedFormat($format) ?? '';
     }
 }

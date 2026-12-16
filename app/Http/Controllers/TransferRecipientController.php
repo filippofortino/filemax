@@ -20,8 +20,8 @@ final class TransferRecipientController
 
         $sent = count($emails);
         Inertia::flash('toast', [
-            'title' => $sent === 1 ? "Sent to {$emails[0]}" : "Sent to {$sent} people",
-            'description' => 'You’ll see who opens it on the transfer page.',
+            'title' => $sent === 1 ? __('Sent to :email', ['email' => $emails[0]]) : __('Sent to :count people', ['count' => $sent]),
+            'description' => __('You’ll see who opens it on the transfer page.'),
         ]);
 
         return back();

@@ -38,8 +38,8 @@ final class ApiTokenController
         Audit::event('token.revoked')->on($deleted)->details($deleted->expires_at?->isPast() ? 'It had already expired' : null)->log();
 
         Inertia::flash('toast', $deleted->expires_at?->isPast()
-            ? ['title' => 'Token removed']
-            : ['title' => 'Token revoked', 'description' => "“{$deleted->name}” no longer works."]);
+            ? ['title' => __('Token removed')]
+            : ['title' => __('Token revoked'), 'description' => __('“:name” no longer works.', ['name' => $deleted->name])]);
 
         return back();
     }
