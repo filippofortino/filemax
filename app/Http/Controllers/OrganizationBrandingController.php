@@ -36,7 +36,7 @@ final class OrganizationBrandingController
             }
 
             if ($path === false) {
-                throw ValidationException::withMessages(['wordmark' => 'The full logo could not be saved. Please try another image.']);
+                throw ValidationException::withMessages(['wordmark' => __('The full logo could not be saved. Please try another image.')]);
             }
 
             $organization->forceFill(['wordmark_path' => $path]);
@@ -73,7 +73,7 @@ final class OrganizationBrandingController
             DB::afterCommit(fn (): bool => Storage::delete($oldPath));
         }
 
-        Inertia::flash('toast', ['title' => 'Branding saved']);
+        Inertia::flash('toast', ['title' => __('Branding saved')]);
 
         return back();
     }

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Enums\Locale;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\App;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 final class HandleInertiaRequests extends Middleware
@@ -41,6 +44,8 @@ final class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $locale = Locale::from(App::getLocale());
+
         return [
             ...parent::share($request),
             'auth' => ['user' => fn (): ?array => $request->user() ? [
@@ -70,6 +75,9 @@ final class HandleInertiaRequests extends Middleware
             ],
             'passwordRequirements' => fn (): array => Arr::only(Password::defaults()->appliedRules(), ['min', 'mixedCase', 'numbers', 'symbols']),
             'status' => fn (): mixed => $request->session()->get('status'),
+            'locale' => $locale->value,
+            // Sent once per language: later visits reuse the copy the browser already has.
+            'translations' => Inertia::once(fn (): object => $locale->messages())->as('translations.'.$locale->value),
         ];
     }
 }

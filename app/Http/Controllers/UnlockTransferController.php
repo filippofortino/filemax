@@ -18,7 +18,7 @@ final class UnlockTransferController
         $key = 'transfer-unlock:'.$transfer->id.':'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['password' => 'Too many tries. Wait a minute, then try again.'])
+            throw ValidationException::withMessages(['password' => __('Too many tries. Wait a minute, then try again.')])
                 ->redirectTo(route('shared.show', $transfer->token));
         }
 
@@ -26,7 +26,7 @@ final class UnlockTransferController
             $attempt = RateLimiter::hit($key, 60);
             $transfer->audit($request, 'transfer.wrong_password', "Try {$attempt} of 5 this minute");
 
-            throw ValidationException::withMessages(['password' => 'That password isn’t right. Check it and try again.'])
+            throw ValidationException::withMessages(['password' => __('That password isn’t right. Check it and try again.')])
                 ->redirectTo(route('shared.show', $transfer->token));
         }
 

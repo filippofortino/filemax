@@ -40,6 +40,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { folderTree } from '@/lib/folders';
 import { bytes, date, dateTime, relativeDay } from '@/lib/format';
+import { t, tChoice } from '@/lib/i18n';
 import type { Transfer, TransferFile, TransferPerson } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { destroy, extend, index, update } from '@/routes/transfers';
@@ -103,7 +104,7 @@ export default function Show({
                         size={16}
                         aria-hidden="true"
                     />
-                    My transfers
+                    {t('My transfers')}
                 </Link>
                 <div className="mb-6 flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-3">
@@ -113,8 +114,12 @@ export default function Show({
                             title={
                                 transfer.visibility === 'public'
                                     ? transfer.password_protected
-                                        ? 'Anyone with the link and password. No account needed.'
-                                        : 'Anyone with the link. No account needed.'
+                                        ? t(
+                                              'Anyone with the link and password. No account needed.',
+                                          )
+                                        : t(
+                                              'Anyone with the link. No account needed.',
+                                          )
                                     : undefined
                             }
                         >
@@ -128,24 +133,36 @@ export default function Show({
                                 aria-hidden="true"
                             />
                             {transfer.visibility === 'members'
-                                ? 'Members only'
-                                : 'Public link'}
+                                ? t('Members only')
+                                : t('Public link')}
                         </span>
                         {transfer.password_protected && <PasswordBadge />}
                         {!transfer.available && (
                             <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                                {transfer.revoked_at ? 'Deleted' : 'Expired'}
+                                {transfer.revoked_at
+                                    ? t('Deleted')
+                                    : t('Expired')}
                             </span>
                         )}
                     </div>
                     <p className="text-muted-foreground">
-                        Created {date(transfer.created_at)} ·{' '}
+                        {t('Created :date', {
+                            date: date(transfer.created_at),
+                        })}{' '}
+                        ·{' '}
                         {transfer.available || transfer.revoked_at
-                            ? 'Expires'
-                            : 'Expired'}{' '}
-                        {dateTime(transfer.expires_at)} · {transfer.files_count}{' '}
-                        {transfer.files_count === 1 ? 'file' : 'files'} ·{' '}
-                        {bytes(transfer.total_size)}
+                            ? t('Expires :date', {
+                                  date: dateTime(transfer.expires_at),
+                              })
+                            : t('Expired :date', {
+                                  date: dateTime(transfer.expires_at),
+                              })}{' '}
+                        ·{' '}
+                        {tChoice(
+                            ':count file|:count files',
+                            transfer.files_count,
+                        )}{' '}
+                        · {bytes(transfer.total_size)}
                     </p>
                 </div>
                 <Form
@@ -154,8 +171,13 @@ export default function Show({
                     options={{ preserveScroll: true }}
                     onSuccess={(page) =>
                         toast.add({
-                            title: 'Transfer extended',
-                            description: `Now expires ${dateTime((page.props.transfer as Transfer).expires_at)}.`,
+                            title: t('Transfer extended'),
+                            description: t('Now expires :date.', {
+                                date: dateTime(
+                                    (page.props.transfer as Transfer)
+                                        .expires_at,
+                                ),
+                            }),
                         })
                     }
                 >
@@ -171,13 +193,28 @@ export default function Show({
                                     <div className="flex min-w-0 flex-col gap-1">
                                         <p className="font-semibold">
                                             {transfer.available
-                                                ? `Expires ${relativeDay(transfer.expires_at)}`
-                                                : 'This transfer has expired'}
+                                                ? t('Expires :day', {
+                                                      day: relativeDay(
+                                                          transfer.expires_at,
+                                                      ),
+                                                  })
+                                                : t(
+                                                      'This transfer has expired',
+                                                  )}
                                         </p>
                                         <p className="text-slate-700">
                                             {transfer.available
-                                                ? 'After that, recipients can no longer download. Extending keeps the same link.'
-                                                : `The link no longer works. Your files are kept until ${date(transfer.retained_until)}.`}
+                                                ? t(
+                                                      'After that, recipients can no longer download. Extending keeps the same link.',
+                                                  )
+                                                : t(
+                                                      'The link no longer works. Your files are kept until :date.',
+                                                      {
+                                                          date: date(
+                                                              transfer.retained_until,
+                                                          ),
+                                                      },
+                                                  )}
                                         </p>
                                     </div>
                                     <Button
@@ -192,8 +229,8 @@ export default function Show({
                                             aria-hidden="true"
                                         />
                                         {transfer.available
-                                            ? 'Extend by 7 days'
-                                            : 'Reactivate for 7 days'}
+                                            ? t('Extend by 7 days')
+                                            : t('Reactivate for 7 days')}
                                     </Button>
                                 </div>
                             )}
@@ -216,10 +253,9 @@ export default function Show({
                                 )}
                                 {transfer.password_protected && (
                                     <p className="text-sm text-muted-foreground">
-                                        Recipients need the password you set. It
-                                        can’t be changed, removed or recovered.
-                                        Filemax doesn’t keep a readable copy, so
-                                        it can’t show it again.
+                                        {t(
+                                            'Recipients need the password you set. It can’t be changed, removed or recovered. Filemax doesn’t keep a readable copy, so it can’t show it again.',
+                                        )}
                                     </p>
                                 )}
                             </div>
@@ -228,7 +264,7 @@ export default function Show({
                             <section className="flex flex-col gap-2">
                                 <div className="flex items-center justify-between gap-3">
                                     <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                        Shared with
+                                        {t('Shared with')}
                                     </h2>
                                     {canUpdate && !transfer.revoked_at && (
                                         <Dialog
@@ -243,22 +279,19 @@ export default function Show({
                                                     />
                                                 }
                                             >
-                                                Make public
+                                                {t('Make public')}
                                             </DialogTrigger>
                                             <DialogContent>
                                                 <DialogHeader>
                                                     <DialogTitle>
-                                                        Make this transfer
-                                                        public?
+                                                        {t(
+                                                            'Make this transfer public?',
+                                                        )}
                                                     </DialogTitle>
                                                     <DialogDescription>
-                                                        Anyone with the link
-                                                        will be able to
-                                                        download, without
-                                                        signing in. The link and
-                                                        expiry stay the same.
-                                                        You can’t make it
-                                                        members-only again.
+                                                        {t(
+                                                            'Anyone with the link will be able to download, without signing in. The link and expiry stay the same. You can’t make it members-only again.',
+                                                        )}
                                                     </DialogDescription>
                                                 </DialogHeader>
                                                 <ErrorMessage>
@@ -276,7 +309,7 @@ export default function Show({
                                                             )
                                                         }
                                                     >
-                                                        Cancel
+                                                        {t('Cancel')}
                                                     </Button>
                                                     <Button
                                                         disabled={
@@ -298,7 +331,7 @@ export default function Show({
                                                             )
                                                         }
                                                     >
-                                                        Make public
+                                                        {t('Make public')}
                                                     </Button>
                                                 </DialogFooter>
                                             </DialogContent>
@@ -308,25 +341,29 @@ export default function Show({
                                 <div className="flex flex-wrap gap-2">
                                     <span className="inline-flex flex-wrap items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-sm">
                                         <strong className="wrap-anywhere">
-                                            Members of {transfer.organization}
+                                            {t('Members of :organization', {
+                                                organization:
+                                                    transfer.organization ?? '',
+                                            })}
                                         </strong>
                                         <span className="text-xs text-muted-foreground">
-                                            {membersCount}{' '}
-                                            {membersCount === 1
-                                                ? 'member'
-                                                : 'members'}
+                                            {tChoice(
+                                                ':count member|:count members',
+                                                membersCount,
+                                            )}
                                         </span>
                                     </span>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    Members sign in to download. The link alone
-                                    is not enough.
+                                    {t(
+                                        'Members sign in to download. The link alone is not enough.',
+                                    )}
                                 </p>
                             </section>
                         )}
                         <section className="flex flex-col gap-2">
                             <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                Message
+                                {t('Message')}
                             </h2>
                             {transfer.message ? (
                                 <p className="rounded-lg bg-muted px-4 py-3 text-base wrap-anywhere whitespace-pre-wrap">
@@ -334,23 +371,26 @@ export default function Show({
                                 </p>
                             ) : (
                                 <p className="text-muted-foreground italic">
-                                    No message.
+                                    {t('No message.')}
                                 </p>
                             )}
                         </section>
                         <section>
                             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
                                 <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                    Files
+                                    {t('Files')}
                                     {tree.files.length > 4 && !allFiles && (
                                         <span className="font-normal text-muted-foreground">
                                             {' '}
-                                            · showing 4 of {tree.files.length}
+                                            ·{' '}
+                                            {t('showing 4 of :count', {
+                                                count: tree.files.length,
+                                            })}
                                         </span>
                                     )}
                                 </h2>
                                 <span className="text-sm text-muted-foreground">
-                                    previews · downloads per file
+                                    {t('previews · downloads per file')}
                                 </span>
                             </div>
                             <ul className="border-t">
@@ -381,7 +421,9 @@ export default function Show({
                                             />
                                             <span
                                                 className="min-w-3 text-right text-sm tabular-nums"
-                                                title="Times this folder was downloaded as a zip"
+                                                title={t(
+                                                    'Times this folder was downloaded as a zip',
+                                                )}
                                             >
                                                 {(Object.hasOwn(
                                                     folderDownloads,
@@ -415,13 +457,17 @@ export default function Show({
                                                 )}
                                                 <span
                                                     className="min-w-3 text-right text-sm text-muted-foreground tabular-nums"
-                                                    title="Times opened in the viewer"
+                                                    title={t(
+                                                        'Times opened in the viewer',
+                                                    )}
                                                 >
                                                     {file.preview_count || '—'}
                                                 </span>
                                                 <span
                                                     className="min-w-3 text-right text-sm tabular-nums"
-                                                    title="Download-button actions"
+                                                    title={t(
+                                                        'Download-button actions',
+                                                    )}
                                                 >
                                                     {file.download_count || '—'}
                                                 </span>
@@ -437,8 +483,10 @@ export default function Show({
                                     onClick={() => setAllFiles(!allFiles)}
                                 >
                                     {allFiles
-                                        ? 'Show fewer files'
-                                        : `Show all ${tree.files.length} files`}
+                                        ? t('Show fewer files')
+                                        : t('Show all :count files', {
+                                              count: tree.files.length,
+                                          })}
                                 </Button>
                             )}
                         </section>
@@ -453,9 +501,11 @@ export default function Show({
                         <div className="flex flex-col gap-3.5 rounded-lg border p-5">
                             <h2
                                 className="font-sans text-sm font-semibold tracking-normal text-muted-foreground"
-                                title="Counts download-button clicks, including your own."
+                                title={t(
+                                    'Counts download-button clicks, including your own.',
+                                )}
                             >
-                                Downloads
+                                {t('Downloads')}
                             </h2>
                             <div className="flex items-baseline gap-2">
                                 <strong
@@ -469,32 +519,47 @@ export default function Show({
                                 </strong>
                                 {transfer.download_count > 0 && (
                                     <span className="text-sm text-muted-foreground">
-                                        total
+                                        {t('total')}
                                     </span>
                                 )}
                             </div>
                             <div className="flex flex-col gap-1.5 border-t pt-2.5 text-sm text-muted-foreground">
                                 <p>
                                     {transfer.first_opened_at
-                                        ? `First opened ${date(transfer.first_opened_at)}`
-                                        : 'Not opened yet.'}
+                                        ? t('First opened :date', {
+                                              date: date(
+                                                  transfer.first_opened_at,
+                                              ),
+                                          })
+                                        : t('Not opened yet.')}
                                 </p>
                                 {transfer.last_downloaded_at ? (
                                     <p>
-                                        Last downloaded{' '}
-                                        {date(transfer.last_downloaded_at)}
+                                        {t('Last downloaded :date', {
+                                            date: date(
+                                                transfer.last_downloaded_at,
+                                            ),
+                                        })}
                                     </p>
                                 ) : (
                                     <p>
                                         {transfer.first_opened_at
-                                            ? 'Opened, but no downloads yet.'
-                                            : 'No download clicks yet.'}
+                                            ? t('Opened, but no downloads yet.')
+                                            : t('No download clicks yet.')}
                                     </p>
                                 )}
                                 <p>
                                     {transfer.preview_count > 0
-                                        ? `Previewed ${transfer.preview_count} ${transfer.preview_count === 1 ? 'time' : 'times'}, last ${date(transfer.last_previewed_at)}. Previews aren’t downloads and don’t email you.`
-                                        : 'Not previewed yet.'}
+                                        ? tChoice(
+                                              'Previewed :count time, last :date. Previews aren’t downloads and don’t email you.|Previewed :count times, last :date. Previews aren’t downloads and don’t email you.',
+                                              transfer.preview_count,
+                                              {
+                                                  date: date(
+                                                      transfer.last_previewed_at,
+                                                  ),
+                                              },
+                                          )
+                                        : t('Not previewed yet.')}
                                 </p>
                             </div>
                         </div>
@@ -528,18 +593,17 @@ export default function Show({
                                             size={18}
                                             aria-hidden="true"
                                         />
-                                        Delete transfer
+                                        {t('Delete transfer')}
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
                                             <DialogTitle>
-                                                Delete this transfer?
+                                                {t('Delete this transfer?')}
                                             </DialogTitle>
                                             <DialogDescription>
-                                                The Filemax link will stop
-                                                working immediately and the
-                                                files will be deleted. Your
-                                                transfer history will remain.
+                                                {t(
+                                                    'The Filemax link will stop working immediately and the files will be deleted. Your transfer history will remain.',
+                                                )}
                                             </DialogDescription>
                                         </DialogHeader>
                                         <Form
@@ -562,7 +626,7 @@ export default function Show({
                                                                 )
                                                             }
                                                         >
-                                                            Keep transfer
+                                                            {t('Keep transfer')}
                                                         </Button>
                                                         <Button
                                                             type="submit"
@@ -571,7 +635,9 @@ export default function Show({
                                                                 processing
                                                             }
                                                         >
-                                                            Delete transfer
+                                                            {t(
+                                                                'Delete transfer',
+                                                            )}
                                                         </Button>
                                                     </DialogFooter>
                                                 </>
@@ -582,8 +648,10 @@ export default function Show({
                             )}
                             <p className="px-1 pt-1 text-center text-xs text-muted-foreground">
                                 {transfer.revoked_at
-                                    ? 'This link is no longer available.'
-                                    : 'Deleting stops new access immediately. Downloads already started may finish.'}
+                                    ? t('This link is no longer available.')
+                                    : t(
+                                          'Deleting stops new access immediately. Downloads already started may finish.',
+                                      )}
                             </p>
                         </div>
                     </aside>

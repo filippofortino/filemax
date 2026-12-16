@@ -42,22 +42,20 @@ final class DropLinkSummary extends Notification implements ShouldQueue
         $count = $this->transfers->count();
         $files = $this->transfers->sum(fn (Transfer $transfer): int => $transfer->files->count());
         $size = $this->transfers->sum(fn (Transfer $transfer): int => $transfer->files->sum(fn (TransferFile $file): int => $file->size));
-        $headline = $count.' '.($count === 1 ? 'upload' : 'uploads');
-
-        $rows = $this->transfers->map(fn (Transfer $transfer): string => '| '.$this->cell(($transfer->sender_name ?? 'Someone').($transfer->sender_email === null ? '' : ' · '.$transfer->sender_email)).' | '
-            .'['.$transfer->files->count().' '.($transfer->files->count() === 1 ? 'file' : 'files').' · '.$this->bytes((int) $transfer->files->sum(fn (TransferFile $file): int => $file->size)).']('.route('received.show', $transfer).') | '
+        $rows = $this->transfers->map(fn (Transfer $transfer): string => '| '.$this->cell(($transfer->sender_name ?? __('Someone')).($transfer->sender_email === null ? '' : ' · '.$transfer->sender_email)).' | '
+            .'['.trans_choice(':count file|:count files', $transfer->files->count()).' · '.$this->bytes((int) $transfer->files->sum(fn (TransferFile $file): int => $file->size)).']('.route('received.show', $transfer).') | '
             .$this->date($transfer->received_at, 'H:i').' |');
 
         return new MailMessage()
-            ->subject($headline.' through your Drop link today')
-            ->greeting($headline.' today')
-            ->line('Through '.Config::string('filemax.drop_domain').'/'.$this->link->handle.' on '.$this->date(now(), 'l j F').': '.$files.' '.($files === 1 ? 'file' : 'files').', '.$this->bytes($size).' in all.')
+            ->subject(trans_choice(':count upload through your Drop link today|:count uploads through your Drop link today', $count))
+            ->greeting(trans_choice(':count upload today|:count uploads today', $count))
+            ->line(trans_choice('Through :address on :date: :count file, :size in all.|Through :address on :date: :count files, :size in all.', $files, ['address' => Config::string('filemax.drop_domain').'/'.$this->link->handle, 'date' => $this->date(now(), 'l j F'), 'size' => $this->bytes($size)]))
             ->line(new HtmlString("| | | |\n|:--|--:|--:|\n".$rows->implode("\n")))
             // Received lists only the current organization; the upload pages open whichever organization the link receives into.
-            ->action($count === 1 ? 'View upload' : 'View in Received', $count === 1 ? route('received.show', $this->transfers->first()) : route('received.index'))
+            ->action($count === 1 ? __('View upload') : __('View in Received'), $count === 1 ? route('received.show', $this->transfers->first()) : route('received.index'))
             ->line($this->retention())
-            ->line('More than you expected? Pause the link or lower the daily limit in ['.'Drop link settings]('.route('drops.link.edit').').')
-            ->line('This summary comes at 18:00 on days with uploads. You can switch to an email per upload in the same settings.');
+            ->line(__('More than you expected? Pause the link or lower the daily limit in :settings.', ['settings' => '['.__('Drop link settings').']('.route('drops.link.edit').')']))
+            ->line(__('This summary comes at 18:00 on days with uploads. You can switch to an email per upload in the same settings.'));
     }
 
     /** Each upload keeps the retention the link had when it arrived, which may differ from today's setting. */
@@ -66,7 +64,7 @@ final class DropLinkSummary extends Notification implements ShouldQueue
         $days = $this->transfers->map(fn (Transfer $transfer): int => $transfer->expires_in_days)->unique()->sort()->values();
 
         return $days->count() === 1
-            ? 'Files are kept for '.$days->first().' days after each upload.'
-            : 'Files are kept for '.$days->first().' to '.$days->last().' days after each upload, as set when each arrived.';
+            ? __('Files are kept for :count days after each upload.', ['count' => $days->first()])
+            : __('Files are kept for :from to :to days after each upload, as set when each arrived.', ['from' => $days->first(), 'to' => $days->last()]);
     }
 }

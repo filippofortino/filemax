@@ -40,9 +40,9 @@ import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { folderAt, folderTree, plural } from '@/lib/folders';
 import { bytes, dateTime } from '@/lib/format';
+import { t, tChoice } from '@/lib/i18n';
 import type { Branding } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
 type SharedTransfer = {
     token: string;
     url: string;
@@ -100,7 +100,7 @@ export default function SharedTransferPage({
         <Shell
             recipient
             branding={branding}
-            footerNote={festive ? 'Happy holidays!' : undefined}
+            footerNote={festive ? t('Happy holidays!') : undefined}
         >
             <Head title={transfer.title}>
                 <meta name="robots" content="noindex, nofollow" />
@@ -162,14 +162,16 @@ export default function SharedTransferPage({
                         />
                         <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
                             <span className="md:hidden">
-                                Need it on another phone?
+                                {t('Need it on another phone?')}
                             </span>
                             <span className="hidden md:inline">
-                                Need it on your phone?
+                                {t('Need it on your phone?')}
                             </span>
                             <QrCodeDialog
                                 url={transfer.url}
-                                description="This page opens on the phone, ready to download."
+                                description={t(
+                                    'This page opens on the phone, ready to download.',
+                                )}
                                 trigger={
                                     <Button
                                         variant="link"
@@ -183,7 +185,7 @@ export default function SharedTransferPage({
                                     strokeWidth={1.5}
                                     aria-hidden="true"
                                 />
-                                Show QR code
+                                {t('Show QR code')}
                             </QrCodeDialog>
                         </div>
                     </div>
@@ -204,7 +206,7 @@ export default function SharedTransferPage({
                                 )}
                                 {hasPreviews && (
                                     <ToggleGroup
-                                        aria-label="Show files as"
+                                        aria-label={t('Show files as')}
                                         value={[view]}
                                         variant="outline"
                                         spacing={0}
@@ -217,7 +219,7 @@ export default function SharedTransferPage({
                                     >
                                         <ToggleGroupItem
                                             value="grid"
-                                            aria-label="Thumbnails"
+                                            aria-label={t('Thumbnails')}
                                         >
                                             <HugeiconsIcon
                                                 icon={GridViewIcon}
@@ -227,7 +229,7 @@ export default function SharedTransferPage({
                                         </ToggleGroupItem>
                                         <ToggleGroupItem
                                             value="list"
-                                            aria-label="List"
+                                            aria-label={t('List')}
                                         >
                                             <HugeiconsIcon
                                                 icon={ListViewIcon}
@@ -339,8 +341,10 @@ export default function SharedTransferPage({
                                 onClick={() => setAllFiles(!allFiles)}
                             >
                                 {allFiles
-                                    ? 'Show fewer files'
-                                    : `Show all ${current.files.length} files`}
+                                    ? t('Show fewer files')
+                                    : t('Show all :count files', {
+                                          count: current.files.length,
+                                      })}
                             </Button>
                         )}
                     </div>
@@ -351,9 +355,14 @@ export default function SharedTransferPage({
                         onIndexChange={setViewing}
                     />
                     <p className="text-center text-sm text-muted-foreground">
-                        {transfer.files.length}{' '}
-                        {transfer.files.length === 1 ? 'file' : 'files'} ·
-                        available until {dateTime(transfer.expires_at)}
+                        {tChoice(
+                            ':count file|:count files',
+                            transfer.files.length,
+                        )}{' '}
+                        ·{' '}
+                        {t('available until :date', {
+                            date: dateTime(transfer.expires_at),
+                        })}
                     </p>
                 </section>
             </main>
@@ -374,7 +383,7 @@ function FolderBreadcrumb({
 }) {
     const names = path.split('/');
     return (
-        <Breadcrumb aria-label="Folder">
+        <Breadcrumb aria-label={t('Folder')}>
             <BreadcrumbList>
                 <BreadcrumbItem>
                     <BreadcrumbLink
@@ -382,7 +391,7 @@ function FolderBreadcrumb({
                         className={crumbClass}
                         onClick={() => onOpen('')}
                     >
-                        All files
+                        {t('All files')}
                     </BreadcrumbLink>
                 </BreadcrumbItem>
                 {names.map((name, index) => {

@@ -31,7 +31,7 @@ final class DropLinkController
             'organizations' => $user->organizations()->orderBy('name')->get(['organizations.id', 'organizations.name']),
             'defaults' => [
                 'organization_id' => $user->currentOrganization()->id,
-                'title' => 'Send files to '.(explode(' ', mb_trim($user->name))[0]),
+                'title' => __('Send files to :name', ['name' => explode(' ', mb_trim($user->name))[0]]),
                 'keep_days' => 14,
                 'max_file_size' => 2_000_000_000,
                 'max_submission_size' => 10_000_000_000,
@@ -50,7 +50,7 @@ final class DropLinkController
         $data = $request->validated();
         $drop = $turnOn->handle($request->user() ?? abort(403), $data);
 
-        Inertia::flash('toast', ['title' => 'Your Drop link is on', 'description' => 'People can send you files at '.Config::string('filemax.drop_domain')."/{$drop->handle}."]);
+        Inertia::flash('toast', ['title' => __('Your Drop link is on'), 'description' => __('People can send you files at :address.', ['address' => Config::string('filemax.drop_domain')."/{$drop->handle}"])]);
 
         return to_route('drops.index');
     }
@@ -75,7 +75,7 @@ final class DropLinkController
         $data = $request->validated();
         $update->handle($link, $data);
 
-        Inertia::flash('toast', ['title' => 'Settings saved']);
+        Inertia::flash('toast', ['title' => __('Settings saved')]);
 
         return back();
     }
@@ -86,7 +86,7 @@ final class DropLinkController
         $handle = $link->handle;
         $turnOff->handle($link);
 
-        Inertia::flash('toast', ['title' => 'Drop link turned off', 'description' => 'Files you’ve received stay in Received. '.Config::string('filemax.drop_domain')."/{$handle} stays reserved for you for 90 days."]);
+        Inertia::flash('toast', ['title' => __('Drop link turned off'), 'description' => __('Files you’ve received stay in Received. :address stays reserved for you for 90 days.', ['address' => Config::string('filemax.drop_domain')."/{$handle}"])]);
 
         return to_route('drops.index');
     }

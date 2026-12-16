@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\Locale;
 use App\Http\Requests\UpdateAccountSettingsRequest;
 use App\Models\AuditEvent;
 use App\Models\Organization;
@@ -54,8 +55,8 @@ final class AccountSettingsController
                 'activity' => fn (): array => [
                     'filters' => $filters,
                     'organizations' => $user->organizations()->orderBy('personal', 'desc')->orderBy('name')->get(['organizations.id', 'organizations.name', 'organizations.personal'])
-                        ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->personal ? 'Personal' : $organization->name]),
-                    'periods' => AuditLog::PERIODS,
+                        ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->personal ? __('Personal') : $organization->name]),
+                    'periods' => AuditLog::periods(),
                     'period_label' => AuditLog::periodLabel($filters),
                     'total' => $events()->count(),
                 ],
@@ -96,12 +97,16 @@ final class AccountSettingsController
     {
         $user = $request->user() ?? abort(403);
         $before = $user->settings;
-        $user->setRelation('settings', $user->settings()->updateOrCreate([], $request->validated()));
+        $locale = $user->locale;
+        $validated = $request->validated();
+        $user->update(array_intersect_key($validated, ['locale' => true]));
+        $user->setRelation('settings', $user->settings()->updateOrCreate([], array_diff_key($validated, ['locale' => true])));
 
         $audit = Audit::event('account.settings_changed')->on($user)->in(null);
         foreach (self::SETTINGS as $field => $label) {
             $audit->changes([$label => [$before->getAttribute($field), $user->settings->getAttribute($field)]]);
         }
+        $audit->changes(['Language' => [Locale::tryFrom((string) $locale)?->label(), Locale::tryFrom((string) $user->locale)?->label()]]);
         if ($audit->changed() > 0) {
             $audit->log();
         }

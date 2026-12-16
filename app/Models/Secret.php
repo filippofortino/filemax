@@ -92,7 +92,7 @@ final class Secret extends Model
 
         $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
 
-        return $query->whereRaw("LOWER(COALESCE(label, 'Unlabelled secret')) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+        return $query->whereRaw("LOWER(COALESCE(label, ?)) LIKE LOWER(?) ESCAPE '!'", [__('Unlabelled secret'), $pattern]);
     }
 
     /** @return BelongsTo<User, $this> */
@@ -133,7 +133,7 @@ final class Secret extends Model
 
     public function displayLabel(): string
     {
-        return $this->label ?? 'Unlabelled secret';
+        return $this->label ?? __('Unlabelled secret');
     }
 
     /** @return array<string, string> */

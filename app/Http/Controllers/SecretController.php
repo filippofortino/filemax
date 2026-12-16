@@ -95,7 +95,7 @@ final class SecretController
 
         $secret->revoke();
 
-        Inertia::flash('toast', ['title' => 'Secret deleted', 'description' => "The link to “{$secret->displayLabel()}” no longer works."]);
+        Inertia::flash('toast', ['title' => __('Secret deleted'), 'description' => __('The link to “:title” no longer works.', ['title' => $secret->displayLabel()])]);
 
         return to_route('secrets.index');
     }

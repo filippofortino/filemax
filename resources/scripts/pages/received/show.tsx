@@ -25,20 +25,20 @@ import {
 } from '@/components/ui/dialog';
 import { folderTree } from '@/lib/folders';
 import { bytes, dateTime } from '@/lib/format';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import type { ReceivedTransfer } from '@/lib/types';
 import { index as drops } from '@/routes/drops';
 import { block, destroy, index } from '@/routes/received';
-
 const dayMonth = (value: string | null) =>
     value
-        ? new Intl.DateTimeFormat('en-GB', {
+        ? new Intl.DateTimeFormat(intlLocale(), {
               day: 'numeric',
               month: 'short',
           }).format(new Date(value))
         : '—';
 const yearTime = (value: string | null) =>
     value
-        ? new Intl.DateTimeFormat('en-GB', {
+        ? new Intl.DateTimeFormat(intlLocale(), {
               year: 'numeric',
               hour: '2-digit',
               minute: '2-digit',
@@ -49,8 +49,11 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
     const [allFiles, setAllFiles] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [blockOpen, setBlockOpen] = useState(false);
-    const sender = transfer.sender_name ?? 'Someone';
-    const filesLabel = `${transfer.files_count} ${transfer.files_count === 1 ? 'file' : 'files'}`;
+    const sender = transfer.sender_name ?? t('Someone');
+    const filesLabel = tChoice(
+        ':count file|:count files',
+        transfer.files_count,
+    );
     const token = transfer.available ? transfer.token : null;
     const tree = folderTree(
         transfer.files,
@@ -73,7 +76,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                         size={16}
                         aria-hidden="true"
                     />
-                    Received
+                    {t('Received')}
                 </Link>
                 <div className="mb-6 flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-3">
@@ -84,20 +87,22 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                 size={13}
                                 aria-hidden="true"
                             />
-                            Received
+                            {t('Received')}
                         </span>
                     </div>
                     <p className="text-muted-foreground">
-                        From {sender} · received{' '}
-                        {dateTime(transfer.received_at)} · {filesLabel} ·{' '}
-                        {bytes(transfer.total_size)}
+                        {t('From :name · received :date', {
+                            name: sender,
+                            date: dateTime(transfer.received_at),
+                        })}{' '}
+                        · {filesLabel} · {bytes(transfer.total_size)}
                     </p>
                 </div>
                 <div className="grid grid-cols-1 items-start gap-7 md:grid-cols-3 md:gap-10">
                     <section className="flex min-w-0 flex-col gap-7 md:col-span-2">
                         <section className="flex flex-col gap-2">
                             <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                From
+                                {t('From')}
                             </h2>
                             <div className="flex items-center gap-3">
                                 <Avatar
@@ -110,13 +115,14 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                         {sender}
                                     </strong>
                                     <span className="text-sm text-muted-foreground">
-                                        The name they typed. Filemax doesn’t
-                                        check it.
+                                        {t(
+                                            'The name they typed. Filemax doesn’t check it.',
+                                        )}
                                     </span>
                                 </div>
                                 {transfer.blocked && (
                                     <span className="ml-auto text-sm text-muted-foreground">
-                                        Blocked
+                                        {t('Blocked')}
                                     </span>
                                 )}
                                 {transfer.can_block && (
@@ -133,19 +139,21 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                                 />
                                             }
                                         >
-                                            Block sender
+                                            {t('Block sender')}
                                         </DialogTrigger>
                                         <DialogContent>
                                             <DialogHeader>
                                                 <DialogTitle className="wrap-anywhere">
-                                                    Block{' '}
-                                                    {transfer.sender_email}?
+                                                    {t('Block :email?', {
+                                                        email:
+                                                            transfer.sender_email ??
+                                                            '',
+                                                    })}
                                                 </DialogTitle>
                                                 <DialogDescription>
-                                                    Nothing they send through
-                                                    your Drop link will reach
-                                                    you. You can unblock them in
-                                                    Drop link settings.
+                                                    {t(
+                                                        'Nothing they send through your Drop link will reach you. You can unblock them in Drop link settings.',
+                                                    )}
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <Form
@@ -167,7 +175,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                                                 )
                                                             }
                                                         >
-                                                            Cancel
+                                                            {t('Cancel')}
                                                         </Button>
                                                         <Button
                                                             type="submit"
@@ -176,7 +184,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                                                 processing
                                                             }
                                                         >
-                                                            Block sender
+                                                            {t('Block sender')}
                                                         </Button>
                                                     </DialogFooter>
                                                 )}
@@ -189,7 +197,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                         {transfer.message && (
                             <section className="flex flex-col gap-2">
                                 <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                    Message
+                                    {t('Message')}
                                 </h2>
                                 <p className="rounded-lg bg-muted px-4 py-3 text-base wrap-anywhere whitespace-pre-wrap">
                                     {transfer.message}
@@ -199,11 +207,14 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                         <section>
                             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
                                 <h2 className="font-sans text-sm font-semibold tracking-normal">
-                                    Files
+                                    {t('Files')}
                                     {tree.files.length > 4 && !allFiles && (
                                         <span className="font-normal text-muted-foreground">
                                             {' '}
-                                            · showing 4 of {tree.files.length}
+                                            ·{' '}
+                                            {t('showing 4 of :count', {
+                                                count: tree.files.length,
+                                            })}
                                         </span>
                                     )}
                                 </h2>
@@ -261,8 +272,10 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                     onClick={() => setAllFiles(!allFiles)}
                                 >
                                     {allFiles
-                                        ? 'Show fewer files'
-                                        : `Show all ${tree.files.length} files`}
+                                        ? t('Show fewer files')
+                                        : t('Show all :count files', {
+                                              count: tree.files.length,
+                                          })}
                                 </Button>
                             )}
                         </section>
@@ -271,8 +284,8 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                         <div className="flex flex-col gap-3.5 rounded-lg border p-5">
                             <h2 className="font-sans text-sm font-semibold tracking-normal text-muted-foreground">
                                 {transfer.available
-                                    ? 'Kept until'
-                                    : 'Files deleted'}
+                                    ? t('Kept until')
+                                    : t('Files deleted')}
                             </h2>
                             <div className="flex items-baseline gap-2">
                                 <strong className="font-heading text-4xl leading-none font-bold tracking-tight">
@@ -285,20 +298,23 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                             {transfer.available && (
                                 <div className="flex flex-col gap-1.5 border-t pt-2.5 text-sm text-muted-foreground">
                                     <p>
-                                        {transfer.keep_days}{' '}
-                                        {transfer.keep_days === 1
-                                            ? 'day'
-                                            : 'days'}{' '}
-                                        after the upload, as the Drop was set.
+                                        {tChoice(
+                                            ':count day after the upload, as the Drop was set.|:count days after the upload, as the Drop was set.',
+                                            transfer.keep_days,
+                                        )}
                                     </p>
-                                    <p>Closing the Drop doesn’t change this.</p>
+                                    <p>
+                                        {t(
+                                            'Closing the Drop doesn’t change this.',
+                                        )}
+                                    </p>
                                 </div>
                             )}
                         </div>
                         {transfer.drop && (
                             <div className="flex flex-col gap-1.5 rounded-lg border p-5">
                                 <h2 className="font-sans text-sm font-semibold tracking-normal text-muted-foreground">
-                                    Drop
+                                    {t('Drop')}
                                 </h2>
                                 <Link
                                     href={drops()}
@@ -308,12 +324,31 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                 </Link>
                                 <p className="text-sm text-muted-foreground">
                                     {transfer.drop.personal
-                                        ? 'Through your Drop link.'
+                                        ? t('Through your Drop link.')
                                         : transfer.drop.open
-                                          ? `Open until ${dateTime(transfer.drop.closes_at)}. New uploads arrive as separate items.`
+                                          ? t(
+                                                'Open until :date. New uploads arrive as separate items.',
+                                                {
+                                                    date: dateTime(
+                                                        transfer.drop.closes_at,
+                                                    ),
+                                                },
+                                            )
                                           : transfer.drop.closed_early
-                                            ? `Closed by you ${dateTime(transfer.drop.closed_at)}. Nobody can add files to it.`
-                                            : `Closed ${dateTime(transfer.drop.closed_at)}.`}
+                                            ? t(
+                                                  'Closed by you :date. Nobody can add files to it.',
+                                                  {
+                                                      date: dateTime(
+                                                          transfer.drop
+                                                              .closed_at,
+                                                      ),
+                                                  },
+                                              )
+                                            : t('Closed :date.', {
+                                                  date: dateTime(
+                                                      transfer.drop.closed_at,
+                                                  ),
+                                              })}
                                 </p>
                             </div>
                         )}
@@ -344,21 +379,24 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                             size={18}
                                             aria-hidden="true"
                                         />
-                                        Delete files
+                                        {t('Delete files')}
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
                                             <DialogTitle>
-                                                Delete these files?
+                                                {t('Delete these files?')}
                                             </DialogTitle>
                                             <DialogDescription>
-                                                {sender}’s {filesLabel}{' '}
-                                                {transfer.files_count === 1
-                                                    ? 'is'
-                                                    : 'are'}{' '}
-                                                deleted now instead of on{' '}
-                                                {dayMonth(transfer.expires_at)}.
-                                                The Drop stays as it is.
+                                                {tChoice(
+                                                    ':name’s :count file is deleted now instead of on :date. The Drop stays as it is.|:name’s :count files are deleted now instead of on :date. The Drop stays as it is.',
+                                                    transfer.files_count,
+                                                    {
+                                                        name: sender,
+                                                        date: dayMonth(
+                                                            transfer.expires_at,
+                                                        ),
+                                                    },
+                                                )}
                                             </DialogDescription>
                                         </DialogHeader>
                                         <Form
@@ -381,7 +419,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                                                 )
                                                             }
                                                         >
-                                                            Keep files
+                                                            {t('Keep files')}
                                                         </Button>
                                                         <Button
                                                             type="submit"
@@ -390,7 +428,7 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                                                 processing
                                                             }
                                                         >
-                                                            Delete files
+                                                            {t('Delete files')}
                                                         </Button>
                                                     </DialogFooter>
                                                 </>
@@ -399,8 +437,12 @@ export default function Show({ transfer }: { transfer: ReceivedTransfer }) {
                                     </DialogContent>
                                 </Dialog>
                                 <p className="px-1 pt-1 text-center text-xs text-muted-foreground">
-                                    Deleting removes the files now, not on{' '}
-                                    {dayMonth(transfer.expires_at)}.
+                                    {t(
+                                        'Deleting removes the files now, not on :date.',
+                                        {
+                                            date: dayMonth(transfer.expires_at),
+                                        },
+                                    )}
                                 </p>
                             </div>
                         )}

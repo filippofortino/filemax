@@ -17,7 +17,7 @@ final class StoreDropSubmissionRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->drop()->isOpen(), 410, 'This Drop is closed.');
+        abort_unless($this->drop()->isOpen(), 410, __('This Drop is closed.'));
 
         return true;
     }
@@ -42,11 +42,11 @@ final class StoreDropSubmissionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'sender_name.required' => 'Enter your name so the recipient knows who sent the files.',
-            'sender_name.not_regex' => 'Your name can’t contain line breaks or hidden characters.',
-            'files.*.name.not_regex' => 'A file name contains hidden characters. Rename the file and try again.',
-            'files.*.folder.not_regex' => 'A folder name contains hidden characters. Rename the folder and try again.',
-            'files.*.size.max' => 'A file is larger than this Drop accepts.',
+            'sender_name.required' => __('Enter your name so the recipient knows who sent the files.'),
+            'sender_name.not_regex' => __('Your name can’t contain line breaks or hidden characters.'),
+            'files.*.name.not_regex' => __('A file name contains hidden characters. Rename the file and try again.'),
+            'files.*.folder.not_regex' => __('A folder name contains hidden characters. Rename the folder and try again.'),
+            'files.*.size.max' => __('A file is larger than this Drop accepts.'),
         ];
     }
 
@@ -64,12 +64,12 @@ final class StoreDropSubmissionRequest extends FormRequest
                 $files = $validator->validated()['files'];
                 foreach ($files as $index => $file) {
                     if (! $drop->accepts($file['name'])) {
-                        $validator->errors()->add('files.'.$index.'.name', '“'.$file['name'].'” isn’t a file type this Drop accepts.');
+                        $validator->errors()->add('files.'.$index.'.name', __('“:name” isn’t a file type this Drop accepts.', ['name' => $file['name']]));
                     }
                 }
 
                 if ($drop->max_submission_size !== null && array_sum(array_column($files, 'size')) > $drop->max_submission_size) {
-                    $validator->errors()->add('files', 'These files add up to more than this Drop accepts at once.');
+                    $validator->errors()->add('files', __('These files add up to more than this Drop accepts at once.'));
                 }
             },
         ];

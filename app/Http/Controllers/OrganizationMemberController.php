@@ -32,7 +32,7 @@ final class OrganizationMemberController
             $audit->log();
         }
 
-        Inertia::flash('toast', ['title' => 'Role updated']);
+        Inertia::flash('toast', ['title' => __('Role updated')]);
 
         return back();
     }
@@ -71,7 +71,7 @@ final class OrganizationMemberController
             )->log();
         });
 
-        Inertia::flash('toast', ['title' => 'Member removed', 'description' => "{$user->name} can no longer send as {$organization->name} or open its members-only links."]);
+        Inertia::flash('toast', ['title' => __('Member removed'), 'description' => __(':name can no longer send as :organization or open its members-only links.', ['name' => $user->name, 'organization' => $organization->name])]);
 
         return back();
     }
@@ -81,7 +81,7 @@ final class OrganizationMemberController
     {
         $admin = $request->user() ?? abort(403);
         $organization = $admin->currentOrganization();
-        abort_if($member->is($admin), 403, 'You can’t change your own membership.');
+        abort_if($member->is($admin), 403, __('You can’t change your own membership.'));
         abort_unless($organization->hasMember($member), 404);
 
         return $organization;

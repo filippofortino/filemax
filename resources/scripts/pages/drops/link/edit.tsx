@@ -14,10 +14,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { t } from '@/lib/i18n';
 import type { DropLink } from '@/lib/types';
 import { index } from '@/routes/drops';
 import { destroy } from '@/routes/drops/link';
-
 type Props = {
     link: DropLink;
     organizations: { id: string; name: string }[];
@@ -29,11 +29,14 @@ export default function EditDropLink({
     organizations,
     dropDomain,
 }: Props) {
-    const turnOffText = `Deletes the link and these settings. Files you’ve received stay in Received. ${dropDomain}/${link.handle} stays reserved for you for 90 days.`;
+    const turnOffText = t(
+        'Deletes the link and these settings. Files you’ve received stay in Received. :address stays reserved for you for 90 days.',
+        { address: `${dropDomain}/${link.handle}` },
+    );
 
     return (
         <Shell active="drops">
-            <Head title="Drop link settings" />
+            <Head title={t('Drop link settings')} />
             <main className="flex flex-1 justify-center bg-muted px-5 py-6 md:p-10">
                 <div className="flex w-full max-w-2xl min-w-0 flex-col gap-6">
                     <Link
@@ -45,7 +48,7 @@ export default function EditDropLink({
                             size={16}
                             aria-hidden="true"
                         />
-                        Drops
+                        {t('Drops')}
                     </Link>
                     <DropLinkForm
                         initial={{
@@ -65,7 +68,7 @@ export default function EditDropLink({
                                 id="link-off"
                                 className="font-sans text-base font-semibold tracking-normal"
                             >
-                                Turn off Drop link
+                                {t('Turn off Drop link')}
                             </h2>
                             <p className="text-sm text-muted-foreground">
                                 {turnOffText}
@@ -75,12 +78,12 @@ export default function EditDropLink({
                             <DialogTrigger
                                 render={<Button variant="destructive" />}
                             >
-                                Turn off
+                                {t('Turn off')}
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
                                     <DialogTitle>
-                                        Turn off your Drop link?
+                                        {t('Turn off your Drop link?')}
                                     </DialogTitle>
                                     <DialogDescription>
                                         {turnOffText}
@@ -103,14 +106,14 @@ export default function EditDropLink({
                                                         <Button variant="outline" />
                                                     }
                                                 >
-                                                    Keep it on
+                                                    {t('Keep it on')}
                                                 </DialogClose>
                                                 <Button
                                                     type="submit"
                                                     variant="destructive"
                                                     disabled={processing}
                                                 >
-                                                    Turn off
+                                                    {t('Turn off')}
                                                 </Button>
                                             </DialogFooter>
                                         </>

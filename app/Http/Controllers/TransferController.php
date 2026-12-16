@@ -122,7 +122,7 @@ final class TransferController
             return response()->json(['updated' => true]);
         }
 
-        Inertia::flash('toast', ['title' => 'Transfer is now public', 'description' => 'Anyone with the link can download it.']);
+        Inertia::flash('toast', ['title' => __('Transfer is now public'), 'description' => __('Anyone with the link can download it.')]);
 
         return back();
     }
@@ -136,7 +136,7 @@ final class TransferController
             return response()->json(['revoked' => true]);
         }
 
-        Inertia::flash('toast', ['title' => 'Transfer deleted', 'description' => "The link to “{$transfer->displayTitle()}” no longer works."]);
+        Inertia::flash('toast', ['title' => __('Transfer deleted'), 'description' => __('The link to “:title” no longer works.', ['title' => $transfer->displayTitle()])]);
 
         return to_route('transfers.index');
     }

@@ -18,7 +18,7 @@ final class CloseDropController
 
         $drop->close();
 
-        Inertia::flash('toast', ['title' => 'Drop closed', 'description' => "“{$drop->title}” no longer accepts files. What you’ve received stays in Received."]);
+        Inertia::flash('toast', ['title' => __('Drop closed'), 'description' => __('“:title” no longer accepts files. What you’ve received stays in Received.', ['title' => $drop->title])]);
 
         return back();
     }

@@ -7,12 +7,12 @@ import { OrganizationMark } from '@/components/filemax';
 import { buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { bytes, date } from '@/lib/format';
+import { intlLocale, t, tChoice, tx } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { switchMethod as switchOrganization } from '@/routes/organizations';
 import { show as showReceived } from '@/routes/received';
 import { index as myTransfers } from '@/routes/transfers';
 import { show as showTransfer } from '@/routes/transfers';
-
 type Kind = 'transfer' | 'expired' | 'drop';
 type Part = { size: number; files: number };
 type Summary = {
@@ -61,11 +61,23 @@ export type MemberStorageUsage = {
     }[];
 };
 
-const kinds: Record<Kind, { label: string; swatch: string }> = {
-    transfer: { label: 'Transfer', swatch: 'bg-primary' },
-    expired: { label: 'Expired transfer', swatch: 'bg-blue-200' },
-    drop: { label: 'Drop', swatch: 'bg-amber-600' },
+const swatches: Record<Kind, string> = {
+    transfer: 'bg-primary',
+    expired: 'bg-blue-200',
+    drop: 'bg-amber-600',
 };
+const kindLabel = (kind: Kind) =>
+    ({
+        transfer: () => t('Transfer'),
+        expired: () => t('Expired transfer'),
+        drop: () => t('Drop'),
+    })[kind]();
+const kindPlural = (kind: Kind) =>
+    ({
+        transfer: () => t('Transfers'),
+        expired: () => t('Expired transfers'),
+        drop: () => t('Drops'),
+    })[kind]();
 const cardClass = 'flex flex-col gap-5 rounded-xl border bg-background p-6';
 const tableClass =
     'w-full min-w-135 border-separate border-spacing-0 text-[13px] sm:min-w-0 sm:text-sm [&_td]:border-b [&_td]:p-3 [&_th]:border-b [&_th]:p-3 [&_th]:text-left [&_th]:font-normal [&_tbody_tr:last-child>*]:border-slate-300 [&_tfoot_tr>*]:border-b-0 [&_tfoot_tr>*]:font-semibold [&_thead_th]:pt-0 [&_thead_th]:text-[13px] [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap [&_thead_th]:text-muted-foreground [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0';
@@ -80,10 +92,7 @@ function Swatch({ kind }: { kind: Kind }) {
     return (
         <span
             aria-hidden="true"
-            className={cn(
-                'size-2.5 shrink-0 rounded-[3px]',
-                kinds[kind].swatch,
-            )}
+            className={cn('size-2.5 shrink-0 rounded-[3px]', swatches[kind])}
         />
     );
 }
@@ -143,18 +152,23 @@ function SummaryCard({
                     {size(summary.total)}
                 </strong>
                 <span className="text-sm text-muted-foreground">
-                    in {summary.files.toLocaleString('en-GB')}{' '}
-                    {summary.files === 1 ? 'file' : 'files'}
-                    {summary.zips > 0 &&
-                        `, including ${size(summary.zips)} of zip downloads`}
+                    {summary.zips > 0
+                        ? tChoice(
+                              'in :count file, including :size of zip downloads|in :count files, including :size of zip downloads',
+                              summary.files,
+                              { size: size(summary.zips) },
+                          )
+                        : tChoice(
+                              'in :count file|in :count files',
+                              summary.files,
+                          )}
                 </span>
             </div>
             <div
                 role="img"
                 aria-label={parts
                     .map(
-                        (part) =>
-                            `${part.kind === 'expired' ? 'expired transfers' : kinds[part.kind].label + 's'} ${size(part.size)}`,
+                        (part) => `${kindPlural(part.kind)} ${size(part.size)}`,
                     )
                     .join(', ')}
                 className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted"
@@ -164,7 +178,7 @@ function SummaryCard({
                         part.size > 0 && (
                             <span
                                 key={part.kind}
-                                className={kinds[part.kind].swatch}
+                                className={swatches[part.kind]}
                                 style={{
                                     width: `${share(part.size, summary.total)}%`,
                                 }}
@@ -180,9 +194,7 @@ function SummaryCard({
                     >
                         <dt className="flex w-full items-center gap-2 text-sm font-semibold">
                             <Swatch kind={part.kind} />
-                            {part.kind === 'expired'
-                                ? 'Expired transfers'
-                                : `${kinds[part.kind].label}s`}
+                            {kindPlural(part.kind)}
                         </dt>
                         <dd>
                             <span className="text-xl font-semibold whitespace-nowrap tabular-nums">
@@ -193,8 +205,7 @@ function SummaryCard({
                             </span>
                         </dd>
                         <dd className="text-sm text-muted-foreground">
-                            {part.files.toLocaleString('en-GB')}{' '}
-                            {part.files === 1 ? 'file' : 'files'}
+                            {tChoice(':count file|:count files', part.files)}
                             {part.files > 0 && hints[part.kind]}
                         </dd>
                     </div>
@@ -233,7 +244,7 @@ function LargestItems<T extends Item>({
             </Heading>
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                    Nothing is stored right now.
+                    {t('Nothing is stored right now.')}
                 </p>
             ) : (
                 <div className="overflow-x-auto">
@@ -241,16 +252,16 @@ function LargestItems<T extends Item>({
                         <thead>
                             <tr>
                                 <th scope="col" className="w-[46%]">
-                                    Item
+                                    {t('Item')}
                                 </th>
                                 <th scope="col" className="w-[25%]">
-                                    Type
+                                    {t('Type')}
                                 </th>
                                 <th scope="col" className="w-[12%] text-right!">
-                                    Size
+                                    {t('Size')}
                                 </th>
                                 <th scope="col" className="w-[17%] text-right!">
-                                    Deleted on
+                                    {t('Deleted on')}
                                 </th>
                             </tr>
                         </thead>
@@ -265,7 +276,7 @@ function LargestItems<T extends Item>({
                                     <td>
                                         <span className="inline-flex items-center gap-2 whitespace-nowrap">
                                             <Swatch kind={item.kind} />
-                                            {kinds[item.kind].label}
+                                            {kindLabel(item.kind)}
                                         </span>
                                     </td>
                                     <td
@@ -301,7 +312,7 @@ function tickStep(peak: number): number {
 }
 
 const shortDate = (value: string) =>
-    new Intl.DateTimeFormat('en-GB', {
+    new Intl.DateTimeFormat(intlLocale(), {
         day: 'numeric',
         month: 'short',
         timeZone: 'UTC',
@@ -323,7 +334,8 @@ function Trend({ history }: { history: HistoryPoint[] }) {
     const first = totals[0] ?? 0;
     const now = totals.at(-1) ?? 0;
     const change = now - first;
-    const span = range === 365 ? 'a year' : `${range} days`;
+    const span =
+        range === 365 ? t('a year') : t(':count days', { count: range });
     const months = points.flatMap((point, i) => {
         const day = new Date(`${point.date}T00:00:00Z`);
         const left = (i / Math.max(points.length - 1, 1)) * 100;
@@ -339,7 +351,7 @@ function Trend({ history }: { history: HistoryPoint[] }) {
                       label:
                           range === 30
                               ? shortDate(point.date)
-                              : new Intl.DateTimeFormat('en-GB', {
+                              : new Intl.DateTimeFormat(intlLocale(), {
                                     month: 'short',
                                     timeZone: 'UTC',
                                 }).format(day),
@@ -359,16 +371,29 @@ function Trend({ history }: { history: HistoryPoint[] }) {
                     id="trend-title"
                     title={
                         change === 0
-                            ? `No change in ${span}`
-                            : `${change > 0 ? 'Up' : 'Down'} ${size(Math.abs(change))} in ${span}`
+                            ? t('No change in :span', { span })
+                            : change > 0
+                              ? t('Up :size in :span', {
+                                    size: size(Math.abs(change)),
+                                    span,
+                                })
+                              : t('Down :size in :span', {
+                                    size: size(Math.abs(change)),
+                                    span,
+                                })
                     }
                 >
-                    {size(now)} today, from {size(first)} on{' '}
-                    {points[0] ? shortDate(points[0].date) : '—'}. Stored at the
-                    end of each day.
+                    {t(
+                        ':now today, from :first on :date. Stored at the end of each day.',
+                        {
+                            now: size(now),
+                            first: size(first),
+                            date: points[0] ? shortDate(points[0].date) : '—',
+                        },
+                    )}
                 </Heading>
                 <ToggleGroup
-                    aria-label="Period"
+                    aria-label={t('Period')}
                     value={[String(range)]}
                     variant="status"
                     size="lg"
@@ -379,9 +404,9 @@ function Trend({ history }: { history: HistoryPoint[] }) {
                     }}
                 >
                     {[
-                        [30, '30 days'],
-                        [90, '90 days'],
-                        [365, '1 year'],
+                        [30, t('30 days')],
+                        [90, t('90 days')],
+                        [365, t('1 year')],
                     ].map(([value, label]) => (
                         <ToggleGroupItem
                             key={value}
@@ -395,7 +420,10 @@ function Trend({ history }: { history: HistoryPoint[] }) {
             </div>
             <div
                 role="img"
-                aria-label={`Storage over the last ${span}: from ${size(first)} to ${size(now)}.`}
+                aria-label={t(
+                    'Storage over the last :span: from :first to :now.',
+                    { span, first: size(first), now: size(now) },
+                )}
                 className="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[180px_auto] gap-x-3 gap-y-2 sm:grid-rows-[220px_auto]"
             >
                 <div
@@ -470,11 +498,11 @@ function Trend({ history }: { history: HistoryPoint[] }) {
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
                 <span className="inline-flex items-center gap-2">
                     <Swatch kind="transfer" />
-                    Transfers, expired ones included
+                    {t('Transfers, expired ones included')}
                 </span>
                 <span className="inline-flex items-center gap-2">
                     <Swatch kind="drop" />
-                    Drops
+                    {t('Drops')}
                 </span>
             </div>
         </section>
@@ -502,7 +530,7 @@ function ShareCell({ part, total }: { part: number; total: number }) {
 function Amount({ value }: { value: number }) {
     return (
         <td className={cn(numberClass, value === 0 && 'text-muted-foreground')}>
-            {value === 0 ? 'None' : size(value)}
+            {value === 0 ? t('None') : size(value)}
         </td>
     );
 }
@@ -521,30 +549,55 @@ function ByMember({ storage }: { storage: OrganizationStorageUsage }) {
 
     return (
         <section aria-labelledby="members-title" className={cardClass}>
-            <Heading id="members-title" title="By member">
+            <Heading id="members-title" title={t('By member')}>
                 {top && top.transfers + top.drops > 0
-                    ? `${top.you ? 'You keep' : `${top.name} keeps`} the most, ${Math.round(share(top.transfers + top.drops, total))}% of the total. `
+                    ? `${
+                          top.you
+                              ? t(
+                                    'You keep the most, :percent% of the total.',
+                                    {
+                                        percent: Math.round(
+                                            share(
+                                                top.transfers + top.drops,
+                                                total,
+                                            ),
+                                        ),
+                                    },
+                                )
+                              : t(
+                                    ':name keeps the most, :percent% of the total.',
+                                    {
+                                        name: top.name,
+                                        percent: Math.round(
+                                            share(
+                                                top.transfers + top.drops,
+                                                total,
+                                            ),
+                                        ),
+                                    },
+                                )
+                      } `
                     : ''}
-                People who left still count until their files expire.
+                {t('People who left still count until their files expire.')}
             </Heading>
             <div className="overflow-x-auto">
                 <table className={tableClass}>
                     <thead>
                         <tr>
                             <th scope="col" className="w-[38%]">
-                                Member
+                                {t('Member')}
                             </th>
                             <th scope="col" className="w-[15%] text-right!">
-                                Transfers
+                                {t('Transfers')}
                             </th>
                             <th scope="col" className="w-[13%] text-right!">
-                                Drops
+                                {t('Drops')}
                             </th>
                             <th scope="col" className="w-[14%] text-right!">
-                                Total
+                                {t('Total')}
                             </th>
                             <th scope="col" className="w-[20%] text-right!">
-                                Share
+                                {t('Share')}
                             </th>
                         </tr>
                     </thead>
@@ -563,7 +616,7 @@ function ByMember({ storage }: { storage: OrganizationStorageUsage }) {
                                             {member.you && (
                                                 <span className="text-muted-foreground">
                                                     {' '}
-                                                    (you)
+                                                    {t('(you)')}
                                                 </span>
                                             )}
                                         </span>
@@ -596,12 +649,12 @@ function ByMember({ storage }: { storage: OrganizationStorageUsage }) {
                                             />
                                         </span>
                                         <span>
-                                            {storage.former.count}{' '}
-                                            {storage.former.count === 1
-                                                ? 'former member'
-                                                : 'former members'}
+                                            {tChoice(
+                                                ':count former member|:count former members',
+                                                storage.former.count,
+                                            )}
                                             <span className="block text-[13px] text-muted-foreground">
-                                                Until their files expire
+                                                {t('Until their files expire')}
                                             </span>
                                         </span>
                                     </div>
@@ -628,7 +681,7 @@ function ByMember({ storage }: { storage: OrganizationStorageUsage }) {
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th scope="row">Total</th>
+                            <th scope="row">{t('Total')}</th>
                             <td className={numberClass}>
                                 {size(totals.transfers)}
                             </td>
@@ -655,29 +708,40 @@ export function OrganizationStorage({
     return (
         <>
             <SummaryCard
-                title="Storage"
-                description={`Everything ${name} keeps on Filemax right now. Sent transfers count for their sender, Drop uploads for the Drop’s owner.`}
+                title={t('Storage')}
+                description={t(
+                    'Everything :name keeps on Filemax right now. Sent transfers count for their sender, Drop uploads for the Drop’s owner.',
+                    { name },
+                )}
                 summary={storage.summary}
                 hints={{
                     transfer: '',
-                    expired: ', still extendable',
-                    drop: ', Drops and Drop links',
+                    expired: t(', still extendable'),
+                    drop: t(', Drops and Drop links'),
                 }}
-                note={
-                    <>
-                        <strong>{size(storage.summary.freeing.week)}</strong>{' '}
-                        will be deleted on its own in the next 7 days, and{' '}
-                        <strong>{size(storage.summary.freeing.month)}</strong>{' '}
-                        within 30 days. Expired transfers go 30 days after they
-                        expire, Drop uploads when their keep period ends.
-                    </>
-                }
+                note={tx(
+                    ':week will be deleted on its own in the next 7 days, and :month within 30 days. Expired transfers go 30 days after they expire, Drop uploads when their keep period ends.',
+                    {
+                        week: (
+                            <strong>
+                                {size(storage.summary.freeing.week)}
+                            </strong>
+                        ),
+                        month: (
+                            <strong>
+                                {size(storage.summary.freeing.month)}
+                            </strong>
+                        ),
+                    },
+                )}
             />
             <Trend history={storage.history} />
             <ByMember storage={storage} />
             <LargestItems
-                title="Largest items"
-                description="The 10 biggest transfers and Drop uploads. Only their owners can open them. “Deleted on” is when the files leave storage, unless the owner extends a transfer."
+                title={t('Largest items')}
+                description={t(
+                    'The 10 biggest transfers and Drop uploads. Only their owners can open them. “Deleted on” is when the files leave storage, unless the owner extends a transfer.',
+                )}
                 items={storage.largest}
                 describe={(item) => (
                     <>
@@ -686,7 +750,7 @@ export function OrganizationStorage({
                         </strong>
                         <span className="text-[13px] text-muted-foreground">
                             {item.owner}
-                            {item.former && ', former member'}
+                            {item.former && t(', former member')}
                         </span>
                     </>
                 )}
@@ -701,36 +765,49 @@ export function MemberStorage({ storage }: { storage: MemberStorageUsage }) {
             <SummaryCard
                 title={
                     storage.organization.personal
-                        ? 'Your personal storage'
-                        : `Your storage in ${storage.organization.name}`
+                        ? t('Your personal storage')
+                        : t('Your storage in :name', {
+                              name: storage.organization.name,
+                          })
                 }
-                description="The transfers you sent and the files your Drops received, as they’re kept right now."
+                description={t(
+                    'The transfers you sent and the files your Drops received, as they’re kept right now.',
+                )}
                 summary={storage.summary}
                 hints={{
                     transfer: '',
-                    expired: ', you can still extend them',
-                    drop: ', Drops and your Drop link',
+                    expired: t(', you can still extend them'),
+                    drop: t(', Drops and your Drop link'),
                 }}
-                note={
-                    <>
-                        <strong>{size(storage.summary.freeing.week)}</strong> of
-                        yours will be deleted on its own in the next 7 days, and{' '}
-                        <strong>{size(storage.summary.freeing.month)}</strong>{' '}
-                        within 30 days. To keep an expired transfer, extend it
-                        from{' '}
-                        <Link
-                            href={myTransfers()}
-                            className="font-semibold text-primary underline hover:text-primary/90"
-                        >
-                            My transfers
-                        </Link>{' '}
-                        before it’s deleted.
-                    </>
-                }
+                note={tx(
+                    ':week of yours will be deleted on its own in the next 7 days, and :month within 30 days. To keep an expired transfer, extend it from :link before it’s deleted.',
+                    {
+                        week: (
+                            <strong>
+                                {size(storage.summary.freeing.week)}
+                            </strong>
+                        ),
+                        month: (
+                            <strong>
+                                {size(storage.summary.freeing.month)}
+                            </strong>
+                        ),
+                        link: (
+                            <Link
+                                href={myTransfers()}
+                                className="font-semibold text-primary underline hover:text-primary/90"
+                            >
+                                {t('My transfers')}
+                            </Link>
+                        ),
+                    },
+                )}
             />
             <LargestItems
-                title="Your largest items"
-                description="Open one to extend or delete it. “Deleted on” is when its files leave storage."
+                title={t('Your largest items')}
+                description={t(
+                    'Open one to extend or delete it. “Deleted on” is when its files leave storage.',
+                )}
                 items={storage.largest}
                 describe={(row) => (
                     <>
@@ -746,8 +823,18 @@ export function MemberStorage({ storage }: { storage: MemberStorageUsage }) {
                         </Link>
                         <span className="text-[13px] text-muted-foreground">
                             {row.kind === 'drop'
-                                ? `From ${row.sender_name ?? 'an unnamed sender'}`
-                                : `${row.kind === 'expired' ? 'Expired' : 'Expires'} ${date(row.expires_at)}`}
+                                ? t('From :name', {
+                                      name:
+                                          row.sender_name ??
+                                          t('an unnamed sender'),
+                                  })
+                                : row.kind === 'expired'
+                                  ? t('Expired :date', {
+                                        date: date(row.expires_at),
+                                    })
+                                  : t('Expires :date', {
+                                        date: date(row.expires_at),
+                                    })}
                         </span>
                     </>
                 )}
@@ -757,9 +844,13 @@ export function MemberStorage({ storage }: { storage: MemberStorageUsage }) {
                     aria-labelledby="other-title"
                     className="flex flex-col gap-4 rounded-xl border bg-background p-6"
                 >
-                    <Heading id="other-title" title="Your other organizations">
-                        Each organization counts its own storage. Switch to see
-                        the details there.
+                    <Heading
+                        id="other-title"
+                        title={t('Your other organizations')}
+                    >
+                        {t(
+                            'Each organization counts its own storage. Switch to see the details there.',
+                        )}
                     </Heading>
                     {storage.others.map((other) => (
                         <div
@@ -784,12 +875,14 @@ export function MemberStorage({ storage }: { storage: MemberStorageUsage }) {
                                     href={switchOrganization(other.id)}
                                     as="button"
                                     preserveState={false}
-                                    aria-label={`Switch to ${other.name}`}
+                                    aria-label={t('Switch to :name', {
+                                        name: other.name,
+                                    })}
                                     className={cn(
                                         buttonVariants({ variant: 'outline' }),
                                     )}
                                 >
-                                    Switch
+                                    {t('Switch')}
                                 </Link>
                             </div>
                         </div>

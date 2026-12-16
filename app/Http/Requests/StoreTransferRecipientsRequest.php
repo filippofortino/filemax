@@ -36,9 +36,9 @@ final class StoreTransferRecipientsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'emails.required' => 'Enter at least one email address.',
-            'emails.max' => 'Send to up to '.self::MAX_EMAILS.' people at a time.',
-            'emails.*.email' => '“:input” isn’t a valid email address.',
+            'emails.required' => __('Enter at least one email address.'),
+            'emails.max' => __('Send to up to :count people at a time.', ['count' => self::MAX_EMAILS]),
+            'emails.*.email' => __('“:input” isn’t a valid email address.'),
         ];
     }
 

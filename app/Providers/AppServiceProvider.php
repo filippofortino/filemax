@@ -75,9 +75,9 @@ final class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('drop-submissions', fn (Request $request): Limit => Limit::perHour(30)
             ->by(Network::of((string) $request->ip()))
-            ->response(fn (): JsonResponse => response()->json(['message' => 'Too many uploads from your network. Try again later.'], 429)));
+            ->response(fn (): JsonResponse => response()->json(['message' => __('Too many uploads from your network. Try again later.')], 429)));
 
-        $tooManyCodes = fn (): JsonResponse => response()->json(['message' => 'Too many codes requested. Try again later.'], 429);
+        $tooManyCodes = fn (): JsonResponse => response()->json(['message' => __('Too many codes requested. Try again later.')], 429);
         RateLimiter::for('drop-sender-codes', function (Request $request) use ($tooManyCodes): array {
             $network = Network::of((string) $request->ip());
             // A malformed request without an email is keyed by network, so it can't use up a shared bucket.

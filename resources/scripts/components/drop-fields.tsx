@@ -8,15 +8,16 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { ErrorMessage } from '@/components/filemax';
 import { acceptedList, MAX_FILE_SIZE } from '@/lib/drop';
 import { bytes } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { DropFileType, DropRules } from '@/lib/types';
-
 export type Unit = 'MB' | 'GB';
 
-const presets = [
-    { type: 'documents', label: 'Documents', icon: File01Icon },
-    { type: 'images', label: 'Images', icon: Image01Icon },
-    { type: 'videos', label: 'Videos', icon: Video01Icon },
-] as const;
+const presets = () =>
+    [
+        { type: 'documents', label: t('Documents'), icon: File01Icon },
+        { type: 'images', label: t('Images'), icon: Image01Icon },
+        { type: 'videos', label: t('Videos'), icon: Video01Icon },
+    ] as const;
 
 function toBytes(value: string, unit: Unit): number | null {
     return value.trim() === ''
@@ -58,17 +59,19 @@ export function useDropRules(initial?: DropRules) {
         perFile === null
             ? ''
             : !(perFile > 0)
-              ? 'Enter a size above 0.'
+              ? t('Enter a size above 0.')
               : perFile > MAX_FILE_SIZE
-                ? 'Filemax accepts files up to 100 GB. Enter 100 GB or less.'
+                ? t('Filemax accepts files up to 100 GB. Enter 100 GB or less.')
                 : '';
     const totalError =
         total === null
             ? ''
             : !(total > 0)
-              ? 'Enter a size above 0.'
+              ? t('Enter a size above 0.')
               : perFile !== null && !fileError && total < perFile
-                ? `Make it at least the size per file, ${bytes(perFile)}.`
+                ? t('Make it at least the size per file, :size.', {
+                      size: bytes(perFile),
+                  })
                 : '';
     const rules: DropRules = {
         max_file_size: fileError ? null : perFile,
@@ -89,9 +92,9 @@ export function useDropRules(initial?: DropRules) {
     const extensionsError = rules.extensions.some(
         (extension) => !/^[a-z0-9]{1,16}$/.test(extension),
     )
-        ? 'Use letters and numbers only for extensions, like .indd or .zip.'
+        ? t('Use letters and numbers only for extensions, like .indd or .zip.')
         : rules.extensions.length > 20
-          ? 'Add up to 20 extensions.'
+          ? t('Add up to 20 extensions.')
           : '';
 
     return {
@@ -159,7 +162,9 @@ export function SizeField({
                     disabled={disabled}
                 />
                 <select
-                    aria-label={`Unit for ${label.toLowerCase()}`}
+                    aria-label={t('Unit for :field', {
+                        field: label.toLowerCase(),
+                    })}
                     className="w-21 shrink-0"
                     value={unit}
                     onChange={(event) =>
@@ -167,8 +172,8 @@ export function SizeField({
                     }
                     disabled={disabled}
                 >
-                    <option value="MB">MB</option>
-                    <option value="GB">GB</option>
+                    <option value="MB">{t('MB')}</option>
+                    <option value="GB">{t('GB')}</option>
                 </select>
             </div>
             {error ? (
@@ -198,10 +203,10 @@ export function FileTypeFields({
     return (
         <fieldset aria-describedby="types-note">
             <legend className="mb-2.5 text-sm font-semibold">
-                Allowed file types
+                {t('Allowed file types')}
             </legend>
             <div className="flex flex-wrap gap-2">
-                {presets.map((preset) => (
+                {presets().map((preset) => (
                     <label
                         key={preset.type}
                         className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-input px-3 has-checked:border-primary has-checked:bg-primary/5 has-checked:font-semibold has-checked:text-primary has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary has-disabled:cursor-not-allowed"
@@ -240,8 +245,10 @@ export function FileTypeFields({
                     className="mt-2.5 text-sm wrap-anywhere text-muted-foreground"
                 >
                     {accepted.length
-                        ? `Accepts ${accepted.join(', ')}.`
-                        : 'Any file type is accepted. Pick a preset or add extensions to narrow it.'}
+                        ? t('Accepts :types.', { types: accepted.join(', ') })
+                        : t(
+                              'Any file type is accepted. Pick a preset or add extensions to narrow it.',
+                          )}
                 </p>
             )}
         </fieldset>
@@ -264,12 +271,12 @@ export function ExtensionsField({
     return (
         <div className="flex flex-col gap-2">
             <label className="text-sm font-semibold" htmlFor="custom-types">
-                Other extensions
+                {t('Other extensions')}
             </label>
             <input
                 ref={ref}
                 id="custom-types"
-                placeholder=".indd, .zip"
+                placeholder={t('.indd, .zip')}
                 autoComplete="off"
                 spellCheck={false}
                 aria-describedby="custom-note"
@@ -282,8 +289,9 @@ export function ExtensionsField({
                 <ErrorMessage id="custom-note">{error}</ErrorMessage>
             ) : (
                 <p id="custom-note" className="text-sm text-muted-foreground">
-                    Separate them with commas. They’re added to the types you
-                    picked.
+                    {t(
+                        'Separate them with commas. They’re added to the types you picked.',
+                    )}
                 </p>
             )}
         </div>

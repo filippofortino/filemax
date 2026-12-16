@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreOrganizationInvitationsRequest;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
+use App\Models\User;
 use App\Notifications\OrganizationInvite;
 use App\Services\Audit;
 use App\Services\Expirations;
@@ -40,7 +41,7 @@ final class OrganizationInvitationController
                 'invited_by' => $user->id,
                 'expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS),
             ]);
-            Notification::route('mail', $email)->notify(new OrganizationInvite($invitation));
+            Notification::route('mail', $email)->notify(new OrganizationInvite($invitation)->locale($this->localeFor($email)));
             Audit::event('invite.sent')->on($invitation)->in($organization)
                 ->with(['role' => $data['role'] === 'admin' ? 'an Admin' : 'a Member'])
                 ->details('The invite works until '.Audit::date($invitation->expires_at))
@@ -49,8 +50,8 @@ final class OrganizationInvitationController
 
         $sent = count($emails);
         Inertia::flash('toast', $sent === 0
-            ? ['type' => 'error', 'title' => 'No invites sent', 'description' => 'Everyone you entered is already a member.']
-            : ['title' => $sent === 1 ? 'Invite sent' : "{$sent} invites sent", 'description' => $members === [] ? null : 'People who are already members were skipped.']);
+            ? ['type' => 'error', 'title' => __('No invites sent'), 'description' => __('Everyone you entered is already a member.')]
+            : ['title' => trans_choice('Invite sent|:count invites sent', $sent), 'description' => $members === [] ? null : __('People who are already members were skipped.')]);
 
         return back();
     }
@@ -64,9 +65,9 @@ final class OrganizationInvitationController
             $invitation->update(['expires_at' => now()->addDays(OrganizationInvitation::VALID_DAYS)]);
             Audit::event('invite.resent')->on($invitation)->details('The invite works until '.Audit::date($invitation->expires_at))->log();
         });
-        Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation));
+        Notification::route('mail', $invitation->email)->notify(new OrganizationInvite($invitation)->locale($this->localeFor($invitation->email)));
 
-        Inertia::flash('toast', ['title' => 'Invite sent again', 'description' => "{$invitation->email} has 7 more days to join."]);
+        Inertia::flash('toast', ['title' => __('Invite sent again'), 'description' => __(':email has 7 more days to join.', ['email' => $invitation->email])]);
 
         return back();
     }
@@ -80,9 +81,17 @@ final class OrganizationInvitationController
             Audit::event('invite.cancelled')->on($invitation)->log();
         });
 
-        Inertia::flash('toast', ['title' => 'Invite cancelled', 'description' => "The link sent to {$invitation->email} no longer works."]);
+        Inertia::flash('toast', ['title' => __('Invite cancelled'), 'description' => __('The link sent to :email no longer works.', ['email' => $invitation->email])]);
 
         return back();
+    }
+
+    /** Someone who already has an account reads the invite in their language; anyone else in the inviter's. */
+    private function localeFor(string $email): string
+    {
+        $locale = User::query()->where('email', $email)->value('locale');
+
+        return is_string($locale) ? $locale : app()->getLocale();
     }
 
     private function organization(Request $request, OrganizationInvitation $invitation): Organization

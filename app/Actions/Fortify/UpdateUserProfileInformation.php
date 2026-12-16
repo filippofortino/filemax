@@ -43,7 +43,7 @@ final class UpdateUserProfileInformation implements UpdatesUserProfileInformatio
             }
 
             if ($path === false) {
-                throw ValidationException::withMessages(['avatar' => 'Your photo could not be saved. Please try another image.'])
+                throw ValidationException::withMessages(['avatar' => __('Your photo could not be saved. Please try another image.')])
                     ->errorBag('updateProfileInformation');
             }
         }

@@ -21,7 +21,7 @@ final class DropBlockedSenderController
         Gate::authorize('viewReceived', $transfer);
         $email = $block->handle($transfer);
 
-        Inertia::flash('toast', ['title' => 'Sender blocked', 'description' => "Nothing {$email} sends through your Drop link will reach you."]);
+        Inertia::flash('toast', ['title' => __('Sender blocked'), 'description' => __('Nothing :email sends through your Drop link will reach you.', ['email' => $email])]);
 
         return back();
     }
@@ -34,7 +34,7 @@ final class DropBlockedSenderController
         $blockedSender->delete();
         Audit::event('drop.sender_unblocked')->on($blockedSender)->in($blockedSender->drop->organization_id)->owner($user)->log();
 
-        Inertia::flash('toast', ['title' => 'Sender unblocked', 'description' => "{$blockedSender->email} can send through your Drop link again."]);
+        Inertia::flash('toast', ['title' => __('Sender unblocked'), 'description' => __(':email can send through your Drop link again.', ['email' => $blockedSender->email])]);
 
         return back();
     }

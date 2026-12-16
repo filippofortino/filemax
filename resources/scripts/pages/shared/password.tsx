@@ -4,9 +4,9 @@ import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { ErrorMessage, Shell } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 import type { Branding } from '@/lib/types';
 import { unlock } from '@/routes/shared';
-
 export default function Password({
     token,
     sender,
@@ -20,7 +20,7 @@ export default function Password({
 
     return (
         <Shell recipient branding={branding}>
-            <Head title="Password required">
+            <Head title={t('Password required')}>
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
             <main className="flex flex-1 justify-center px-5 py-6 md:items-center md:px-10 md:pb-2">
@@ -34,13 +34,16 @@ export default function Password({
                                 aria-hidden="true"
                             />
                         </span>
-                        <h1>This transfer needs a password</h1>
+                        <h1>{t('This transfer needs a password')}</h1>
                         <p className="text-base text-muted-foreground">
                             {sender
-                                ? `${sender.name} protected these files.`
-                                : 'These files are password protected.'}{' '}
-                            If you don’t have the password, ask{' '}
-                            {sender ? 'them' : 'the sender'} for it.
+                                ? t(
+                                      ':name protected these files. If you don’t have the password, ask them for it.',
+                                      { name: sender.name },
+                                  )
+                                : t(
+                                      'These files are password protected. If you don’t have the password, ask the sender for it.',
+                                  )}
                         </p>
                     </div>
                     <Form
@@ -55,7 +58,7 @@ export default function Password({
                                         className="text-sm font-semibold"
                                         htmlFor="unlock-password"
                                     >
-                                        Password
+                                        {t('Password')}
                                     </label>
                                     <div className="relative">
                                         <input
@@ -89,8 +92,8 @@ export default function Password({
                                             className="absolute top-0 right-0 text-muted-foreground"
                                             aria-label={
                                                 passwordVisible
-                                                    ? 'Hide password'
-                                                    : 'Show password'
+                                                    ? t('Hide password')
+                                                    : t('Show password')
                                             }
                                             aria-pressed={passwordVisible}
                                             disabled={processing}
@@ -121,7 +124,9 @@ export default function Password({
                                     disabled={processing}
                                     aria-busy={processing}
                                 >
-                                    {processing ? 'Unlocking…' : 'Unlock files'}
+                                    {processing
+                                        ? t('Unlocking…')
+                                        : t('Unlock files')}
                                 </Button>
                             </>
                         )}

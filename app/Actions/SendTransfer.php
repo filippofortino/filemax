@@ -30,12 +30,16 @@ final class SendTransfer
         if (RateLimiter::increment($budget, 3600, count($emails)) > self::EMAILS_PER_HOUR) {
             RateLimiter::decrement($budget, 3600, count($emails));
 
-            throw ValidationException::withMessages(['emails' => 'You’ve sent a lot of emails in the last hour. Try again later, or copy the link instead.']);
+            throw ValidationException::withMessages(['emails' => __('You’ve sent a lot of emails in the last hour. Try again later, or copy the link instead.')]);
         }
 
+        // People with an account read it in their language; everyone else in the sender's.
+        /** @var array<string, string|null> $locales */
+        $locales = User::query()->whereIn('email', $emails)->pluck('locale', 'email')->all();
         foreach ($emails as $email) {
             $recipient = $transfer->recipients()->updateOrCreate(['email' => $email], ['sent_at' => now()]);
-            Notification::route('mail', $email)->notify(new TransferShared($recipient->setRelation('transfer', $transfer)));
+            Notification::route('mail', $email)->notify(new TransferShared($recipient->setRelation('transfer', $transfer))
+                ->locale($locales[$email] ?? $sender->locale ?? app()->getLocale()));
         }
 
         Audit::event('transfer.emailed')->on($transfer)->by($sender)->details('To '.implode(', ', $emails))->log();

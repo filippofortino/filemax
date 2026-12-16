@@ -4,10 +4,10 @@ import { usePage } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { ErrorMessage } from '@/components/filemax';
 import { Button } from '@/components/ui/button';
+import { t, tx } from '@/lib/i18n';
 import { home } from '@/routes';
 import { security } from '@/routes/account/settings';
 import { confirm, confirmOptions, login, loginOptions } from '@/routes/passkey';
-
 export function sessionExpired(error: string | null): boolean {
     return (
         error === 'CSRF token mismatch.' ||
@@ -20,17 +20,15 @@ export function PasskeyFeedback({ error }: { error: string | null }) {
     const { url } = usePage();
     return (
         <ErrorMessage>
-            {sessionExpired(error) ? (
-                <>
-                    Your session expired.{' '}
-                    <a className="underline" href={url}>
-                        Reload this page
-                    </a>{' '}
-                    and try again.
-                </>
-            ) : (
-                error
-            )}
+            {sessionExpired(error)
+                ? tx('Your session expired. :reload and try again.', {
+                      reload: (
+                          <a className="underline" href={url}>
+                              {t('Reload this page')}
+                          </a>
+                      ),
+                  })
+                : error}
         </ErrorMessage>
     );
 }
@@ -67,15 +65,16 @@ export function PasskeyButton({
                     aria-hidden="true"
                 />
                 {isLoading
-                    ? 'Waiting for your passkey…'
+                    ? t('Waiting for your passkey…')
                     : confirmation
-                      ? 'Confirm with passkey'
-                      : 'Sign in with passkey'}
+                      ? t('Confirm with passkey')
+                      : t('Sign in with passkey')}
             </Button>
             {!isSupported && (
                 <p className="text-sm text-muted-foreground">
-                    Passkeys aren’t supported in this browser. You can use your
-                    password.
+                    {t(
+                        'Passkeys aren’t supported in this browser. You can use your password.',
+                    )}
                 </p>
             )}
             <PasskeyFeedback error={error} />

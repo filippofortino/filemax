@@ -29,10 +29,39 @@ final class AuditLog
     public const array PERIODS = ['1' => 'Today', '7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days', '365' => 'Last year'];
 
     /** @var array<string, string> */
-    private const array VIA = [
+    public const array VIA = [
         'web' => 'Web', 'cli' => 'CLI', 'api' => 'API', 'link' => 'Public link', 'email' => 'Email link',
         'secret' => 'Secret link', 'drop' => 'Drop page', 'system' => 'Automatic',
     ];
+
+    /** Change values that are Filemax's own words rather than someone's input, so they're shown in the reader's language. */
+    public const array WORDS = ['On', 'Off', 'Admin', 'Member', 'Added', 'Removed', 'Replaced', 'Uploaded', 'Any', 'No limit', 'Members only', 'Anyone with the link', 'Anyone with the link and password'];
+
+    private const array TRANSLATABLE_FIELDS = [
+        'Who can open it', 'Role', 'Photo', 'Full logo', 'Largest file', 'Largest upload', 'File types',
+        'Ask senders for an email code', 'Email me about each upload', 'Show my name and photo',
+        'Email: transfer about to expire', 'Email: transfer downloaded', 'Email: files received through a Drop',
+    ];
+
+    /**
+     * PERIODS in the reader's language, for the period picker.
+     *
+     * @return array<int, string>
+     */
+    public static function periods(): array
+    {
+        return array_map(fn (string $label): string => __($label), self::PERIODS);
+    }
+
+    /**
+     * Audit::CATEGORIES in the reader's language, for the category filter.
+     *
+     * @return array<string, string>
+     */
+    public static function categories(): array
+    {
+        return array_map(fn (string $label): string => __($label), Audit::CATEGORIES);
+    }
 
     /**
      * The filters in the URL. Anything unknown falls back to its default, so an old or edited link still opens.
@@ -149,10 +178,16 @@ final class AuditLog
     public static function periodLabel(array $filters): string
     {
         if ($filters['period'] === 'custom' && $filters['from'] !== null && $filters['to'] !== null) {
-            return Audit::date(CarbonImmutable::parse($filters['from'])).' to '.Audit::date(CarbonImmutable::parse($filters['to']));
+            return __(':from to :to', ['from' => Audit::date(CarbonImmutable::parse($filters['from'])), 'to' => Audit::date(CarbonImmutable::parse($filters['to']))]);
         }
 
-        return $filters['period'] === '1' ? 'today' : 'the '.mb_lcfirst(self::PERIODS[(int) $filters['period']] ?? self::PERIODS[30]);
+        return match ((int) $filters['period']) {
+            1 => __('today'),
+            7 => __('the last 7 days'),
+            90 => __('the last 90 days'),
+            365 => __('the last year'),
+            default => __('the last 30 days'),
+        };
     }
 
     /**
@@ -168,8 +203,8 @@ final class AuditLog
             ->groupBy('causer_id')->selectRaw('causer_id, max(actor_name) as actor_name')->orderBy('actor_name')->get();
 
         return [
-            ...$members->map(fn (User $member): array => ['id' => $member->id, 'name' => $member->is($viewer) ? "{$member->name} (you)" : $member->name])->all(),
-            ...$former->map(fn (AuditEvent $event): array => ['id' => (string) $event->causer_id, 'name' => "{$event->actor_name} (former member)"])->all(),
+            ...$members->map(fn (User $member): array => ['id' => $member->id, 'name' => $member->is($viewer) ? __(':name (you)', ['name' => $member->name]) : $member->name])->all(),
+            ...$former->map(fn (AuditEvent $event): array => ['id' => (string) $event->causer_id, 'name' => __(':name (former member)', ['name' => $event->actor_name])])->all(),
         ];
     }
 
@@ -182,8 +217,7 @@ final class AuditLog
      */
     public static function present(AuditEvent $event, User $viewer, ?Collection $memberIds = null): array
     {
-        $label = $event->subject_label;
-        $position = $label === null || $label === '' ? false : mb_strpos($event->description, $label);
+        [$before, $item, $after] = self::sentence($event);
         $changes = self::changes($event);
         $details = $event->properties?->get('details');
         $causer = $event->causer;
@@ -194,11 +228,13 @@ final class AuditLog
             'id' => $event->id,
             'event' => $event->event,
             'category' => $event->log_name,
-            'category_label' => Audit::CATEGORIES[$event->log_name] ?? $event->log_name,
+            'category_label' => isset(Audit::CATEGORIES[$event->log_name]) ? __(Audit::CATEGORIES[$event->log_name]) : $event->log_name,
             'at' => $event->created_at->toIso8601String(),
-            'before' => $position === false ? $event->description : mb_substr($event->description, 0, $position),
-            'item' => $position === false ? null : $label,
-            'after' => $position === false ? '' : mb_substr($event->description, $position + mb_strlen((string) $label)),
+            'before' => $before,
+            'item' => $item,
+            'after' => $after,
+            // "A sign-in failed", "The invite expired": these name their own subject, so the log doesn't put a person first.
+            'subject_first' => preg_match('/^(A |The |\{item\})/', Audit::EVENTS[$event->event][1] ?? '') === 1,
             'flagged' => isset(Audit::EVENTS[$event->event][2]),
             'details' => is_array($details) ? array_values(array_filter($details, is_string(...))) : [],
             'owner' => $event->owner_id !== null && $event->owner_id !== $event->causer_id ? $event->owner?->name : null,
@@ -207,23 +243,23 @@ final class AuditLog
                 'type' => $event->actor_type,
                 'id' => $event->actor_type === 'user' ? $event->causer_id : null,
                 'name' => match ($event->actor_type) {
-                    'user', 'guest' => $event->actor_name ?? $event->actor_email ?? 'Someone',
-                    'anonymous' => 'Someone with the link',
+                    'user', 'guest' => $event->actor_name ?? $event->actor_email ?? __('Someone'),
+                    'anonymous' => __('Someone with the link'),
                     'system' => 'Filemax',
                 },
                 'email' => $event->actor_email,
-                'role' => $event->actor_role === null ? null : ucfirst($event->actor_role),
+                'role' => $event->actor_role === null ? null : __(ucfirst($event->actor_role)),
                 'avatar_url' => $causer instanceof User ? $causer->avatarUrl() : null,
                 'you' => $you,
                 'former' => $former,
             ],
-            'via' => self::VIA[$event->via],
+            'via' => __(self::VIA[$event->via]),
             'token_name' => $event->token_name,
             'ip_address' => $event->ip_address,
             'device' => $event->device,
             'organization' => $event->organization === null ? null : [
                 'id' => $event->organization->id,
-                'name' => $event->organization->personal ? 'Personal' : $event->organization->name,
+                'name' => $event->organization->personal ? __('Personal') : $event->organization->name,
             ],
             'subject_id' => $event->subject_id,
         ];
@@ -243,16 +279,16 @@ final class AuditLog
             $event->created_at->timezone(Config::string('filemax.timezone'))->format('Y-m-d H:i:s'),
             match ($event->actor_type) {
                 'user', 'guest' => (string) ($event->actor_name ?? $event->actor_email),
-                'anonymous' => 'Someone with the link',
+                'anonymous' => __('Someone with the link'),
                 'system' => 'Filemax',
             },
             (string) $event->actor_email,
-            $event->actor_role === null ? '' : ucfirst($event->actor_role),
-            $event->description,
+            $event->actor_role === null ? '' : __(ucfirst($event->actor_role)),
+            implode('', self::sentence($event)),
             (string) $event->subject_label,
             implode(' · ', [...(is_array($details) ? array_filter($details, is_string(...)) : []), ...$changes]),
-            $event->organization === null ? 'Your account' : ($event->organization->personal ? 'Personal' : $event->organization->name),
-            implode(' · ', array_filter([self::VIA[$event->via], $event->token_name])),
+            $event->organization === null ? __('Your account') : ($event->organization->personal ? __('Personal') : $event->organization->name),
+            implode(' · ', array_filter([__(self::VIA[$event->via]), $event->token_name])),
             (string) $event->ip_address,
             (string) $event->device,
             $event->id,
@@ -286,7 +322,7 @@ final class AuditLog
     /** @return list<string> */
     public static function header(): array
     {
-        return ['Time (Rome)', 'Person', 'Email', 'Role', 'Event', 'Item', 'Details', 'Organization', 'Via', 'IP address', 'Device', 'Event ID'];
+        return [__('Time (Rome)'), __('Person'), __('Email'), __('Role'), __('Event'), __('Item'), __('Details'), __('Organization'), __('Via'), __('IP address'), __('Device'), __('Event ID')];
     }
 
     /** @return list<array{name: string, before: string, after: string}> */
@@ -301,10 +337,63 @@ final class AuditLog
         $changes = [];
         foreach ($new as $name => $after) {
             $before = $old[$name] ?? null;
-            $changes[] = ['name' => (string) $name, 'before' => is_string($before) ? $before : '—', 'after' => is_string($after) ? $after : '—'];
+            $translate = in_array($name, self::TRANSLATABLE_FIELDS, true);
+            $changes[] = ['name' => __((string) $name), 'before' => self::word($before, $translate), 'after' => self::word($after, $translate)];
         }
 
         return $changes;
+    }
+
+    /**
+     * The event's sentence in the reader's language, split around the bold item. It's rebuilt from the event's template
+     * and the values it was logged with; an event Filemax no longer knows keeps the English it was logged with.
+     *
+     * @return array{0: string, 1: ?string, 2: string}
+     */
+    private static function sentence(AuditEvent $event): array
+    {
+        $label = $event->subject_label;
+        $template = Audit::EVENTS[$event->event][1] ?? null;
+        if ($template === null) {
+            $position = $label === null || $label === '' ? false : mb_strpos($event->description, $label);
+
+            return $position === false
+                ? [$event->description, null, '']
+                : [mb_substr($event->description, 0, $position), $label, mb_substr($event->description, $position + mb_strlen($label))];
+        }
+
+        $sentence = (string) preg_replace_callback('/\{(\w+)\}/', fn (array $match): string => $match[1] === 'item'
+            ? ($label === null || $label === '' ? '' : '{item}')
+            : self::placeholder($event->properties?->get($match[1])), is_string($translated = __($template)) ? $translated : $template);
+        $parts = explode('{item}', mb_trim((string) preg_replace('/\s{2,}/', ' ', $sentence)), 2);
+
+        return [$parts[0], isset($parts[1]) ? $label : null, $parts[1] ?? ''];
+    }
+
+    /** A value logged for a sentence: "3 files", "an Admin", "public". Counts keep their number, in the reader's language. */
+    private static function placeholder(mixed $value): string
+    {
+        if (! is_scalar($value)) {
+            return '';
+        }
+
+        if (preg_match('/^(\d+) (file|setting)s?$/', (string) $value, $count) !== 1) {
+            return __((string) $value);
+        }
+
+        return $count[2] === 'file'
+            ? trans_choice(':count file|:count files', (int) $count[1])
+            : trans_choice(':count setting|:count settings', (int) $count[1]);
+    }
+
+    /** A change's value: Filemax's own words are translated; names, titles and dates are shown as they were. */
+    private static function word(mixed $value, bool $translate): string
+    {
+        return match (true) {
+            ! is_string($value) => '—',
+            $translate && in_array($value, self::WORDS, true) => __($value),
+            default => $value,
+        };
     }
 
     /** A spreadsheet runs a cell that starts like a formula, so those get a leading apostrophe. */

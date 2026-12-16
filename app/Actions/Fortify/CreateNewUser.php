@@ -30,13 +30,13 @@ final class CreateNewUser implements CreatesNewUsers
             'email' => ['required', 'string', 'email:filter', 'max:255', Rule::unique(User::class),
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (is_string($value) && ! self::allows($value)) {
-                        $fail('Sign-up is by invitation for now. Ask an admin of your organization to invite you.');
+                        $fail(__('Sign-up is by invitation for now. Ask an admin of your organization to invite you.'));
                     }
                 },
             ],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ])->validate();
 
-        return User::query()->create($validated);
+        return User::query()->create([...$validated, 'locale' => app()->getLocale()]);
     }
 }

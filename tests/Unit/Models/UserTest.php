@@ -24,5 +24,6 @@ test('to array', function (): void {
             'is_admin',
             'onboarded_at',
             'current_organization_id',
+            'locale',
         ]);
 });

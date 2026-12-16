@@ -20,7 +20,7 @@ final class OrganizationDomainController
         $domain = $organization->domains()->create($request->validated());
         Audit::event('domain.added')->on($domain)->details("People who verify an @{$domain->domain} email join as Members")->log();
 
-        Inertia::flash('toast', ['title' => 'Domain added', 'description' => "People who verify an @{$domain->domain} email now join {$organization->name}."]);
+        Inertia::flash('toast', ['title' => __('Domain added'), 'description' => __('People who verify an @:domain email now join :organization.', ['domain' => $domain->domain, 'organization' => $organization->name])]);
 
         return back();
     }
@@ -33,7 +33,7 @@ final class OrganizationDomainController
         $domain->delete();
         Audit::event('domain.removed')->on($domain)->log();
 
-        Inertia::flash('toast', ['title' => 'Domain removed', 'description' => 'Members who already joined with it stay.']);
+        Inertia::flash('toast', ['title' => __('Domain removed'), 'description' => __('Members who already joined with it stay.')]);
 
         return back();
     }

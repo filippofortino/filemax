@@ -19,7 +19,7 @@ final class SignupEligibilityController
         $data = $request->validate(['email' => ['required', 'string', 'email:filter', 'max:255']]);
 
         if (! CreateNewUser::allows($data['email'])) {
-            throw ValidationException::withMessages(['email' => 'No organization on Filemax uses '.OrganizationDomain::of($data['email']).'. Ask an admin of yours to invite you.']);
+            throw ValidationException::withMessages(['email' => __('No organization on Filemax uses :domain. Ask an admin of yours to invite you.', ['domain' => OrganizationDomain::of($data['email'])])]);
         }
 
         return back();

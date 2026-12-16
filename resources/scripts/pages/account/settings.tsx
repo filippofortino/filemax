@@ -1,5 +1,6 @@
 import {
     Add01Icon,
+    ArrowDown01Icon,
     AnonymousIcon,
     ApiIcon,
     Calendar01Icon,
@@ -51,7 +52,8 @@ import {
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
-import { date, passwordHint, relativeDay } from '@/lib/format';
+import { bytes, date, dateTime, passwordHint, relativeDay } from '@/lib/format';
+import { intlLocale, languages, setLocale, t, tx } from '@/lib/i18n';
 import type { SharedProps, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { settings as profileSettings } from '@/routes/account';
@@ -70,7 +72,6 @@ import { destroy, registrationOptions, store } from '@/routes/passkey';
 import { confirm as confirmPassword } from '@/routes/password';
 import { update as updatePassword } from '@/routes/user-password';
 import { update as updateProfile } from '@/routes/user-profile-information';
-
 type Passkey = {
     id: number;
     name: string;
@@ -101,34 +102,39 @@ type AccountSettings = {
 };
 
 const sections = [
-    { id: 'profile', label: 'Profile', icon: UserIcon, href: profileSettings },
+    {
+        id: 'profile',
+        label: () => t('Profile'),
+        icon: UserIcon,
+        href: profileSettings,
+    },
     {
         id: 'notifications',
-        label: 'Notifications',
+        label: () => t('Notifications'),
         icon: Notification01Icon,
         href: notificationSettings,
     },
     {
         id: 'storage',
-        label: 'Storage',
+        label: () => t('Storage'),
         icon: Database02Icon,
         href: storageSettings,
     },
     {
         id: 'security',
-        label: 'Security',
+        label: () => t('Security'),
         icon: LockKeyIcon,
         href: securitySettings,
     },
     {
         id: 'tokens',
-        label: 'API tokens',
+        label: () => t('API tokens'),
         icon: CodeXmlIcon,
         href: tokenSettings,
     },
     {
         id: 'activity',
-        label: 'Activity',
+        label: () => t('Activity'),
         icon: Task01Icon,
         href: activitySettings,
     },
@@ -159,20 +165,23 @@ export default function Settings(
 
     return (
         <Shell active="account">
-            <Head title={`${current.label} · Settings`} />
+            <Head
+                title={t(':section · Settings', { section: current.label() })}
+            />
             <main className="flex-1 bg-muted">
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-12 sm:px-8">
                     <div className="flex flex-col gap-2">
-                        <h1>Settings</h1>
+                        <h1>{t('Settings')}</h1>
                         <p className="text-muted-foreground">
-                            Your profile, privacy, notifications, storage,
-                            password, and the devices you sign in with.
+                            {t(
+                                'Your profile, language, privacy, notifications, storage, password, and the devices you sign in with.',
+                            )}
                         </p>
                     </div>
                     <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-10">
                         <nav
                             ref={nav}
-                            aria-label="Settings"
+                            aria-label={t('Settings')}
                             className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] md:w-48 md:shrink-0 md:flex-col md:gap-0 md:shadow-[inset_1px_0_0_var(--color-border)]"
                         >
                             {sections.map((section) => (
@@ -193,7 +202,7 @@ export default function Settings(
                                         size={18}
                                         aria-hidden="true"
                                     />
-                                    {section.label}
+                                    {section.label()}
                                 </Link>
                             ))}
                         </nav>
@@ -201,6 +210,7 @@ export default function Settings(
                             {props.section === 'profile' && auth.user && (
                                 <>
                                     <Profile user={auth.user} />
+                                    <Language />
                                     <Privacy
                                         user={auth.user}
                                         settings={props.settings}
@@ -253,10 +263,10 @@ function Password() {
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="password-title" className="text-xl">
-                    Password
+                    {t('Password')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Used when you sign in without a passkey.
+                    {t('Used when you sign in without a passkey.')}
                 </p>
             </div>
             <Form
@@ -267,8 +277,8 @@ function Password() {
                 resetOnSuccess
                 onSuccess={() =>
                     toast.add({
-                        title: 'Password updated',
-                        description: 'You’re signed out everywhere else.',
+                        title: t('Password updated'),
+                        description: t('You’re signed out everywhere else.'),
                     })
                 }
                 className="flex flex-col gap-5"
@@ -281,7 +291,7 @@ function Password() {
                                     htmlFor="password-current"
                                     className="text-sm font-semibold"
                                 >
-                                    Current password
+                                    {t('Current password')}
                                 </label>
                                 <input
                                     id="password-current"
@@ -302,7 +312,7 @@ function Password() {
                                     htmlFor="password-new"
                                     className="text-sm font-semibold"
                                 >
-                                    New password
+                                    {t('New password')}
                                 </label>
                                 <input
                                     id="password-new"
@@ -321,7 +331,7 @@ function Password() {
                                     htmlFor="password-repeat"
                                     className="text-sm font-semibold"
                                 >
-                                    Repeat new password
+                                    {t('Repeat new password')}
                                 </label>
                                 <input
                                     id="password-repeat"
@@ -343,16 +353,17 @@ function Password() {
                             id="password-requirements"
                             className="text-sm text-muted-foreground"
                         >
-                            {passwordHint(passwordRequirements)} Changing it
-                            keeps your passkeys and signs you out everywhere
-                            else.
+                            {passwordHint(passwordRequirements)}{' '}
+                            {t(
+                                'Changing it keeps your passkeys and signs you out everywhere else.',
+                            )}
                         </p>
                         <Button
                             type="submit"
                             className="self-start"
                             disabled={processing}
                         >
-                            {processing ? 'Updating…' : 'Update password'}
+                            {processing ? t('Updating…') : t('Update password')}
                         </Button>
                     </>
                 )}
@@ -385,11 +396,12 @@ function Profile({ user }: { user: User }) {
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="profile-title" className="text-xl">
-                    Profile
+                    {t('Profile')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    This is the name and picture people see on the transfers you
-                    send.
+                    {t(
+                        'This is the name and picture people see on the transfers you send.',
+                    )}
                 </p>
             </div>
             <form
@@ -406,7 +418,7 @@ function Profile({ user }: { user: User }) {
                             setPreview(null);
                             if (photoInput.current)
                                 photoInput.current.value = '';
-                            toast.add({ title: 'Profile saved' });
+                            toast.add({ title: t('Profile saved') });
                         },
                     });
                 }}
@@ -453,7 +465,7 @@ function Profile({ user }: { user: User }) {
                                 aria-describedby="avatar-requirements"
                                 onClick={() => photoInput.current?.click()}
                             >
-                                Upload photo
+                                {t('Upload photo')}
                             </Button>
                             <Button
                                 type="button"
@@ -479,15 +491,16 @@ function Profile({ user }: { user: User }) {
                                         photoInput.current.value = '';
                                 }}
                             >
-                                Remove
+                                {t('Remove')}
                             </Button>
                         </div>
                         <p
                             id="avatar-requirements"
                             className="text-sm text-muted-foreground"
                         >
-                            JPG or PNG, up to 5 MB and 200–4096 px per side.
-                            Without one we use your initials.
+                            {t(
+                                'JPG or PNG, up to 5 MB and 200–4096 px per side. Without one we use your initials.',
+                            )}
                         </p>
                         <ErrorMessage>{profile.errors.avatar}</ErrorMessage>
                         <ErrorMessage>
@@ -501,7 +514,7 @@ function Profile({ user }: { user: User }) {
                             htmlFor="full-name"
                             className="text-sm font-semibold"
                         >
-                            Full name
+                            {t('Full name')}
                         </label>
                         <input
                             id="full-name"
@@ -522,9 +535,9 @@ function Profile({ user }: { user: User }) {
                             htmlFor="account-email"
                             className="text-sm font-semibold"
                         >
-                            Email{' '}
+                            {t('Email')}{' '}
                             <span className="font-normal text-muted-foreground">
-                                (cannot be changed)
+                                {t('(cannot be changed)')}
                             </span>
                         </label>
                         <input
@@ -541,9 +554,110 @@ function Profile({ user }: { user: User }) {
                     className="self-start"
                     disabled={profile.processing}
                 >
-                    {profile.processing ? 'Saving…' : 'Save profile'}
+                    {profile.processing ? t('Saving…') : t('Save profile')}
                 </Button>
             </form>
+        </section>
+    );
+}
+
+function Language() {
+    const { locale } = usePage<SharedProps>().props;
+    // A fixed moment, built in local time, so the sample reads the same on the server and in the browser.
+    const sample = `${dateTime(new Date(2026, 11, 16, 14, 30).toISOString())} · ${bytes(1_680_000_000)}`;
+
+    return (
+        <section
+            aria-labelledby="language-title"
+            className="flex flex-col gap-5 rounded-xl border bg-background p-6"
+        >
+            <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 id="language-title" className="text-xl">
+                        {t('Language')}
+                    </h2>
+                    <NewBadge />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                    {t(
+                        'The language of Filemax’s pages and of the emails we send you.',
+                    )}
+                </p>
+            </div>
+            <div className="flex flex-col gap-2.5">
+                <span className="relative inline-flex w-60 max-w-full">
+                    <select
+                        aria-labelledby="language-title"
+                        aria-describedby="language-hint"
+                        className="w-full appearance-none pr-9"
+                        value={locale}
+                        onChange={(event) =>
+                            router.put(
+                                updateSettings.url(),
+                                { locale: event.target.value },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: (page) => {
+                                        const props =
+                                            page.props as unknown as SharedProps;
+                                        // The page re-renders in the new language after this; the toast speaks it now.
+                                        setLocale(
+                                            props.locale,
+                                            props.translations,
+                                        );
+                                        toast.add({
+                                            title: t('Language saved'),
+                                            description: t(
+                                                'Filemax is now in English.',
+                                            ),
+                                        });
+                                    },
+                                },
+                            )
+                        }
+                    >
+                        {languages.map((language) => (
+                            <option
+                                key={language.value}
+                                value={language.value}
+                                lang={language.value}
+                            >
+                                {language.label}
+                            </option>
+                        ))}
+                    </select>
+                    <HugeiconsIcon
+                        icon={ArrowDown01Icon}
+                        size={16}
+                        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                </span>
+                <p id="language-hint" className="text-sm text-muted-foreground">
+                    {t(
+                        'When you email a transfer or an invite to someone without a Filemax account, that email is in English too. People with an account get it in their own language.',
+                    )}
+                </p>
+            </div>
+            <div className="flex items-center gap-3 rounded-lg bg-muted px-4 py-3">
+                <span
+                    aria-hidden="true"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground"
+                >
+                    <HugeiconsIcon icon={Calendar01Icon} size={18} />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">
+                        {t('Dates and sizes look like this')}
+                    </span>
+                    <span
+                        className="text-sm font-semibold tabular-nums"
+                        lang={intlLocale()}
+                    >
+                        {sample}
+                    </span>
+                </div>
+            </div>
         </section>
     );
 }
@@ -564,25 +678,26 @@ function Privacy({
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="privacy-title" className="text-xl">
-                    Privacy
+                    {t('Privacy')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Choose what people see about you on the transfers, secrets
-                    and Drops you share.
+                    {t(
+                        'Choose what people see about you on the transfers, secrets and Drops you share.',
+                    )}
                 </p>
             </div>
             <div className="flex items-start justify-between gap-6">
                 <div className="flex flex-col gap-1">
                     <span id="show-name-label" className="font-semibold">
-                        Show my name and photo
+                        {t('Show my name and photo')}
                     </span>
                     <p
                         id="show-name-hint"
                         className="text-sm text-muted-foreground"
                     >
-                        When off, download pages, secret links and Drop upload
-                        pages don’t say who you are: no name, no photo. This
-                        applies to links you’ve already shared too.
+                        {t(
+                            'When off, download pages, secret links and Drop upload pages don’t say who you are: no name, no photo. This applies to links you’ve already shared too.',
+                        )}
                     </p>
                 </div>
                 <Switch
@@ -595,10 +710,12 @@ function Privacy({
                             'show_name_on_transfers',
                             checked,
                             {
-                                title: 'Privacy saved',
+                                title: t('Privacy saved'),
                                 description: checked
-                                    ? 'People see your name and photo again.'
-                                    : 'People no longer see your name or photo.',
+                                    ? t('People see your name and photo again.')
+                                    : t(
+                                          'People no longer see your name or photo.',
+                                      ),
                             },
                         )
                     }
@@ -621,12 +738,12 @@ function Privacy({
                 )}
                 <div className="flex flex-col gap-0.5" aria-live="polite">
                     <span className="text-xs text-muted-foreground">
-                        What people see
+                        {t('What people see')}
                     </span>
                     <span className="text-sm font-semibold">
                         {showName
-                            ? `Sent by ${user.name}`
-                            : 'No name or photo, only what you share'}
+                            ? t('Sent by :name', { name: user.name })
+                            : t('No name or photo, only what you share')}
                     </span>
                 </div>
             </div>
@@ -634,32 +751,45 @@ function Privacy({
     );
 }
 
-const notificationSwitches = [
-    {
-        key: 'notify_transfer_expiring',
-        id: 'notify-expiry',
-        label: 'Transfer about to expire',
-        hint: '24 hours before one of your transfers expires, so you still have time to extend it.',
-        enabled: 'We’ll email you 24 hours before a transfer expires.',
-        disabled: 'You won’t get an email before a transfer expires.',
-    },
-    {
-        key: 'notify_transfer_downloaded',
-        id: 'notify-download',
-        label: 'Transfer downloaded',
-        hint: 'The first time someone downloads your transfer, whether a single file or all of it. Once per transfer.',
-        enabled: 'We’ll email you the first time someone downloads a transfer.',
-        disabled: 'You won’t get an email when a transfer is downloaded.',
-    },
-    {
-        key: 'notify_drop_received',
-        id: 'notify-drop',
-        label: 'Files received through a Drop',
-        hint: 'When someone sends you files through one of your Drops.',
-        enabled: 'We’ll email you when someone sends you files through a Drop.',
-        disabled: 'You won’t get an email when files arrive through a Drop.',
-    },
-] as const;
+const notificationSwitches = () =>
+    [
+        {
+            key: 'notify_transfer_expiring',
+            id: 'notify-expiry',
+            label: t('Transfer about to expire'),
+            hint: t(
+                '24 hours before one of your transfers expires, so you still have time to extend it.',
+            ),
+            enabled: t('We’ll email you 24 hours before a transfer expires.'),
+            disabled: t('You won’t get an email before a transfer expires.'),
+        },
+        {
+            key: 'notify_transfer_downloaded',
+            id: 'notify-download',
+            label: t('Transfer downloaded'),
+            hint: t(
+                'The first time someone downloads your transfer, whether a single file or all of it. Once per transfer.',
+            ),
+            enabled: t(
+                'We’ll email you the first time someone downloads a transfer.',
+            ),
+            disabled: t(
+                'You won’t get an email when a transfer is downloaded.',
+            ),
+        },
+        {
+            key: 'notify_drop_received',
+            id: 'notify-drop',
+            label: t('Files received through a Drop'),
+            hint: t('When someone sends you files through one of your Drops.'),
+            enabled: t(
+                'We’ll email you when someone sends you files through a Drop.',
+            ),
+            disabled: t(
+                'You won’t get an email when files arrive through a Drop.',
+            ),
+        },
+    ] as const;
 
 function Notifications({
     user,
@@ -675,14 +805,16 @@ function Notifications({
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="notifications-title" className="text-xl">
-                    Notifications
+                    {t('Notifications')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Emails about your transfers, sent to {user.email}.
+                    {t('Emails about your transfers, sent to :email.', {
+                        email: user.email,
+                    })}
                 </p>
             </div>
             <ul className="divide-y divide-slate-100 border-t border-slate-100">
-                {notificationSwitches.map((option) => (
+                {notificationSwitches().map((option) => (
                     <li
                         key={option.key}
                         className="flex items-start justify-between gap-6 py-5"
@@ -707,7 +839,7 @@ function Notifications({
                             aria-describedby={`${option.id}-hint`}
                             onCheckedChange={(checked) =>
                                 saveSetting(settings, option.key, checked, {
-                                    title: 'Notifications saved',
+                                    title: t('Notifications saved'),
                                     description: checked
                                         ? option.enabled
                                         : option.disabled,
@@ -746,8 +878,8 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
         onSuccess: () => {
             setName('');
             toast.add({
-                title: 'Passkey added',
-                description: 'You can now use it to sign in.',
+                title: t('Passkey added'),
+                description: t('You can now use it to sign in.'),
             });
             router.reload();
         },
@@ -760,14 +892,14 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
             toast.add({
                 id: 'passkey-error',
                 type: 'error',
-                title: 'Passkey not added',
+                title: t('Passkey not added'),
                 description: expired
-                    ? 'Your session expired. Reload this page and try again.'
+                    ? t('Your session expired. Reload this page and try again.')
                     : error.message,
                 timeout: 0,
                 priority: 'high',
                 actionProps: {
-                    children: expired ? 'Reload page' : 'Try again',
+                    children: expired ? t('Reload page') : t('Try again'),
                     onClick: () => {
                         toast.close('passkey-error');
                         if (expired) {
@@ -788,12 +920,12 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="passkeys-title" className="text-xl">
-                    Passkeys
+                    {t('Passkeys')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Sign in with your fingerprint, face, or device lock. Your
-                    password stays available. Give each key a name you’ll
-                    recognize, such as “Work MacBook”.
+                    {t(
+                        'Sign in with your fingerprint, face, or device lock. Your password stays available. Give each key a name you’ll recognize, such as “Work MacBook”.',
+                    )}
                 </p>
             </div>
             <form
@@ -810,13 +942,13 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                         htmlFor="passkey-name"
                         className="text-sm font-semibold"
                     >
-                        Passkey name
+                        {t('Passkey name')}
                     </label>
                     <input
                         id="passkey-name"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        placeholder="Work MacBook"
+                        placeholder={t('Work MacBook')}
                         required
                         maxLength={255}
                         disabled={isLoading}
@@ -827,18 +959,21 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                     variant="outline"
                     disabled={isLoading || !isSupported || !name.trim()}
                 >
-                    {isLoading ? 'Waiting for your device…' : 'Add passkey'}
+                    {isLoading
+                        ? t('Waiting for your device…')
+                        : t('Add passkey')}
                 </Button>
             </form>
             {!isSupported && (
                 <p className="text-sm text-muted-foreground">
-                    Passkeys aren’t supported in this browser. You can still
-                    sign in with your password.
+                    {t(
+                        'Passkeys aren’t supported in this browser. You can still sign in with your password.',
+                    )}
                 </p>
             )}
             {passkeys.length === 0 ? (
                 <p className="border-t py-6 text-center text-muted-foreground">
-                    You haven’t added any passkeys yet.
+                    {t('You haven’t added any passkeys yet.')}
                 </p>
             ) : (
                 <ul className="divide-y divide-slate-100 border-t border-slate-100">
@@ -859,10 +994,15 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                                     {passkey.name}
                                 </strong>
                                 <p className="text-sm text-muted-foreground">
-                                    Added {date(passkey.created_at)} ·{' '}
+                                    {t('Added :date', {
+                                        date: date(passkey.created_at),
+                                    })}{' '}
+                                    ·{' '}
                                     {passkey.last_used_at
-                                        ? `Last used ${date(passkey.last_used_at)}`
-                                        : 'Not used yet'}
+                                        ? t('Last used :date', {
+                                              date: date(passkey.last_used_at),
+                                          })
+                                        : t('Not used yet')}
                                 </p>
                             </div>
                             <Form
@@ -876,8 +1016,11 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                                     }
 
                                     toast.add({
-                                        title: 'Passkey removed',
-                                        description: `“${passkey.name}” can no longer sign you in.`,
+                                        title: t('Passkey removed'),
+                                        description: t(
+                                            '“:name” can no longer sign you in.',
+                                            { name: passkey.name },
+                                        ),
                                     });
                                 }}
                             >
@@ -887,9 +1030,13 @@ function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                                         variant="outline"
                                         size="sm"
                                         disabled={processing || isLoading}
-                                        aria-label={`Remove ${passkey.name}`}
+                                        aria-label={t('Remove :name', {
+                                            name: passkey.name,
+                                        })}
                                     >
-                                        {processing ? 'Removing…' : 'Remove'}
+                                        {processing
+                                            ? t('Removing…')
+                                            : t('Remove')}
                                     </Button>
                                 )}
                             </Form>
@@ -914,7 +1061,9 @@ function CommandLine() {
             setError('');
         } catch {
             setError(
-                'Copy is unavailable. Select the command and copy it manually.',
+                t(
+                    'Copy is unavailable. Select the command and copy it manually.',
+                ),
             );
         }
     }
@@ -935,19 +1084,19 @@ function CommandLine() {
                         />
                     </span>
                     <h2 id="cli-title" className="text-xl">
-                        Filemax in your terminal
+                        {t('Filemax in your terminal')}
                     </h2>
                     <NewBadge />
                 </div>
                 <p className="max-w-lg text-sm text-muted-foreground">
-                    The Filemax CLI sends files and whole folders, lists your
-                    transfers and what you’ve received, sets up Drops and your
-                    Drop link, and creates Secrets, all from the command line.
+                    {t(
+                        'The Filemax CLI sends files and whole folders, lists your transfers and what you’ve received, sets up Drops and your Drop link, and creates Secrets, all from the command line.',
+                    )}
                 </p>
             </div>
             <div className="flex flex-col gap-2">
                 <span id="cli-install-label" className="text-sm font-semibold">
-                    Install
+                    {t('Install')}
                 </span>
                 <div className="flex flex-wrap gap-2 md:flex-nowrap">
                     <pre
@@ -979,40 +1128,45 @@ function CommandLine() {
                                     : undefined
                             }
                         />
-                        {copied ? 'Copied' : 'Copy'}
+                        {copied ? t('Copied') : t('Copy')}
                     </Button>
                 </div>
                 <span role="status" className="sr-only">
-                    {copied ? 'Install command copied to clipboard' : ''}
+                    {copied ? t('Install command copied to clipboard') : ''}
                 </span>
                 <ErrorMessage>{error}</ErrorMessage>
             </div>
             <p className="text-sm text-muted-foreground">
-                Then run{' '}
-                <code className="rounded-md bg-muted px-1 font-mono text-sm whitespace-nowrap text-foreground">
-                    filemax login
-                </code>{' '}
-                and approve it in your browser. The CLI adds its own token
-                below, so there’s nothing to copy. Needs Node.js 22.18 or newer.{' '}
+                {tx(
+                    'Then run :command and approve it in your browser. The CLI adds its own token below, so there’s nothing to copy. Needs Node.js 22.18 or newer.',
+                    {
+                        command: (
+                            <code className="rounded-md bg-muted px-1 font-mono text-sm whitespace-nowrap text-foreground">
+                                filemax login
+                            </code>
+                        ),
+                    },
+                )}{' '}
                 <a
                     href="https://github.com/filippofortino/filemax-cli#readme"
                     target="_blank"
                     rel="noopener"
                     className="font-semibold text-primary underline hover:text-primary/90"
                 >
-                    All commands
+                    {t('All commands')}
                 </a>
             </p>
         </section>
     );
 }
 
-const tokenExpiries = [
-    { value: '30', label: '30 days' },
-    { value: '90', label: '90 days' },
-    { value: '365', label: '1 year' },
-    { value: 'never', label: 'No expiry' },
-] as const;
+const tokenExpiries = () =>
+    [
+        { value: '30', label: t('30 days') },
+        { value: '90', label: t('90 days') },
+        { value: '365', label: t('1 year') },
+        { value: 'never', label: t('No expiry') },
+    ] as const;
 
 function isExpired(token: ApiToken): boolean {
     return (
@@ -1045,17 +1199,17 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex max-w-lg flex-col gap-1.5">
                     <h2 id="tokens-title" className="text-xl">
-                        API tokens
+                        {t('API tokens')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        Let your own scripts and tools act as you. Each token
-                        works in one organization, and you can revoke it at any
-                        time.{' '}
+                        {t(
+                            'Let your own scripts and tools act as you. Each token works in one organization, and you can revoke it at any time.',
+                        )}{' '}
                         <a
                             href="/docs/api"
                             className="font-semibold text-primary underline hover:text-primary/90"
                         >
-                            API reference
+                            {t('API reference')}
                         </a>
                     </p>
                 </div>
@@ -1066,7 +1220,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                             size={16}
                             aria-hidden="true"
                         />
-                        Create token
+                        {t('Create token')}
                     </Button>
                 )}
             </div>
@@ -1079,11 +1233,11 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                             aria-hidden="true"
                         />
                     </span>
-                    <strong className="text-lg">No tokens yet</strong>
+                    <strong className="text-lg">{t('No tokens yet')}</strong>
                     <p className="max-w-sm text-sm text-muted-foreground">
-                        Create one to connect Filemax to your own scripts and
-                        tools. The CLI doesn’t need one: it signs in from the
-                        browser.
+                        {t(
+                            'Create one to connect Filemax to your own scripts and tools. The CLI doesn’t need one: it signs in from the browser.',
+                        )}
                     </p>
                     <Button className="mt-2" onClick={openCreate}>
                         <HugeiconsIcon
@@ -1091,7 +1245,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                             size={16}
                             aria-hidden="true"
                         />
-                        Create token
+                        {t('Create token')}
                     </Button>
                 </div>
             ) : (
@@ -1124,20 +1278,22 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                         </strong>
                                         {token.access === 'full' ? (
                                             <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-primary">
-                                                Full access
+                                                {t('Full access')}
                                             </span>
                                         ) : (
                                             <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                                                Read only
+                                                {t('Read only')}
                                             </span>
                                         )}
                                         {expired && (
                                             <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                                                Expired
+                                                {t('Expired')}
                                             </span>
                                         )}
                                         {created?.token?.id === token.id && (
-                                            <NewBadge>Just created</NewBadge>
+                                            <NewBadge>
+                                                {t('Just created')}
+                                            </NewBadge>
                                         )}
                                     </div>
                                     <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
@@ -1157,16 +1313,30 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                         <span aria-hidden="true">·</span>
                                         <span>
                                             {token.last_used_at
-                                                ? `Last used ${relativeDay(token.last_used_at)}`
+                                                ? t('Last used :date', {
+                                                      date: relativeDay(
+                                                          token.last_used_at,
+                                                      ),
+                                                  })
                                                 : expired
-                                                  ? 'Never used'
-                                                  : 'Not used yet'}
+                                                  ? t('Never used')
+                                                  : t('Not used yet')}
                                         </span>
                                         <span aria-hidden="true">·</span>
                                         <span>
                                             {token.expires_at === null
-                                                ? 'No expiry'
-                                                : `${expired ? 'Expired' : 'Expires'} ${date(token.expires_at)}`}
+                                                ? t('No expiry')
+                                                : expired
+                                                  ? t('Expired :date', {
+                                                        date: date(
+                                                            token.expires_at,
+                                                        ),
+                                                    })
+                                                  : t('Expires :date', {
+                                                        date: date(
+                                                            token.expires_at,
+                                                        ),
+                                                    })}
                                         </span>
                                     </p>
                                 </div>
@@ -1181,11 +1351,13 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                                 variant="outline"
                                                 size="sm"
                                                 disabled={processing}
-                                                aria-label={`Remove ${token.name}`}
+                                                aria-label={t('Remove :name', {
+                                                    name: token.name,
+                                                })}
                                             >
                                                 {processing
-                                                    ? 'Removing…'
-                                                    : 'Remove'}
+                                                    ? t('Removing…')
+                                                    : t('Remove')}
                                             </Button>
                                         )}
                                     </Form>
@@ -1193,10 +1365,12 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`Revoke ${token.name}`}
+                                        aria-label={t('Revoke :name', {
+                                            name: token.name,
+                                        })}
                                         onClick={() => setRevoking(token)}
                                     >
-                                        Revoke
+                                        {t('Revoke')}
                                     </Button>
                                 )}
                             </li>
@@ -1208,10 +1382,11 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             <Dialog open={creating} onOpenChange={setCreating}>
                 <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle>Create an API token</DialogTitle>
+                        <DialogTitle>{t('Create an API token')}</DialogTitle>
                         <DialogDescription>
-                            The token can do what you can do in the organization
-                            you pick, and nothing outside it.
+                            {t(
+                                'The token can do what you can do in the organization you pick, and nothing outside it.',
+                            )}
                         </DialogDescription>
                     </DialogHeader>
                     <Form
@@ -1238,12 +1413,12 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             className="text-sm font-semibold"
                                             htmlFor="token-name"
                                         >
-                                            Name
+                                            {t('Name')}
                                         </label>
                                         <input
                                             id="token-name"
                                             name="name"
-                                            placeholder="Deploy script"
+                                            placeholder={t('Deploy script')}
                                             required
                                             maxLength={100}
                                             aria-invalid={!!errors.name}
@@ -1253,7 +1428,9 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             id="token-name-hint"
                                             className="text-sm text-muted-foreground"
                                         >
-                                            So you can tell your tokens apart.
+                                            {t(
+                                                'So you can tell your tokens apart.',
+                                            )}
                                         </p>
                                         <ErrorMessage>
                                             {errors.name}
@@ -1264,7 +1441,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             className="text-sm font-semibold"
                                             htmlFor="token-organization"
                                         >
-                                            Organization
+                                            {t('Organization')}
                                         </label>
                                         <select
                                             id="token-organization"
@@ -1295,7 +1472,9 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             id="token-organization-hint"
                                             className="text-sm text-muted-foreground"
                                         >
-                                            Where its transfers and Drops live.
+                                            {t(
+                                                'Where its transfers and Drops live.',
+                                            )}
                                         </p>
                                         <ErrorMessage>
                                             {errors.organization_id}
@@ -1304,20 +1483,24 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 </div>
                                 <fieldset>
                                     <legend className="mb-2.5 text-sm font-semibold">
-                                        Access
+                                        {t('Access')}
                                     </legend>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         {(
                                             [
                                                 [
                                                     'read',
-                                                    'Read only',
-                                                    'Lists and downloads. Can’t send, change or delete anything.',
+                                                    t('Read only'),
+                                                    t(
+                                                        'Lists and downloads. Can’t send, change or delete anything.',
+                                                    ),
                                                 ],
                                                 [
                                                     'full',
-                                                    'Full access',
-                                                    'Also uploads, shares, extends and deletes.',
+                                                    t('Full access'),
+                                                    t(
+                                                        'Also uploads, shares, extends and deletes.',
+                                                    ),
                                                 ],
                                             ] as const
                                         ).map(([value, label, hint]) => (
@@ -1348,10 +1531,10 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 </fieldset>
                                 <fieldset className="flex flex-col gap-2.5">
                                     <legend className="mb-2.5 text-sm font-semibold">
-                                        Expires
+                                        {t('Expires')}
                                     </legend>
                                     <div className="flex flex-wrap gap-2">
-                                        {tokenExpiries.map((option) => (
+                                        {tokenExpiries().map((option) => (
                                             <RadioPill
                                                 key={option.value}
                                                 name="expires_in_days"
@@ -1377,8 +1560,18 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                             aria-hidden="true"
                                         />
                                         {expiry === 'never'
-                                            ? 'Never expires. Revoke it when you stop using it.'
-                                            : `Expires on ${date(new Date(Date.now() + expiryDays * 86_400_000).toISOString())}.`}
+                                            ? t(
+                                                  'Never expires. Revoke it when you stop using it.',
+                                              )
+                                            : t('Expires on :date.', {
+                                                  date: date(
+                                                      new Date(
+                                                          Date.now() +
+                                                              expiryDays *
+                                                                  86_400_000,
+                                                      ).toISOString(),
+                                                  ),
+                                              })}
                                     </p>
                                     <ErrorMessage>
                                         {errors.expires_in_days}
@@ -1389,12 +1582,12 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                         disabled={processing}
                                         render={<Button variant="outline" />}
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </DialogClose>
                                     <Button type="submit" disabled={processing}>
                                         {processing
-                                            ? 'Creating…'
-                                            : 'Create token'}
+                                            ? t('Creating…')
+                                            : t('Create token')}
                                     </Button>
                                 </DialogFooter>
                             </>
@@ -1412,18 +1605,20 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             >
                 <DialogContent className="max-w-xl" showCloseButton={false}>
                     <DialogHeader>
-                        <DialogTitle>Your token is ready</DialogTitle>
+                        <DialogTitle>{t('Your token is ready')}</DialogTitle>
                         {created?.token && (
                             <DialogDescription>
                                 {created.token.name} ·{' '}
                                 {created.token.organization.name} ·{' '}
                                 {created.token.access === 'full'
-                                    ? 'Full access'
-                                    : 'Read only'}{' '}
+                                    ? t('Full access')
+                                    : t('Read only')}{' '}
                                 ·{' '}
                                 {created.token.expires_at
-                                    ? `expires ${date(created.token.expires_at)}`
-                                    : 'no expiry'}
+                                    ? t('expires :date', {
+                                          date: date(created.token.expires_at),
+                                      })
+                                    : t('no expiry')}
                             </DialogDescription>
                         )}
                     </DialogHeader>
@@ -1434,12 +1629,12 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 size={16}
                                 aria-hidden="true"
                             />
-                            Copy it now
+                            {t('Copy it now')}
                         </strong>
                         <p className="text-sm">
-                            Filemax only keeps a fingerprint of the token, so
-                            this is the only time you’ll see it. Lost it? Revoke
-                            it and create a new one.
+                            {t(
+                                'Filemax only keeps a fingerprint of the token, so this is the only time you’ll see it. Lost it? Revoke it and create a new one.',
+                            )}
                         </p>
                     </div>
                     {created && (
@@ -1448,27 +1643,31 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                     {created && (
                         <div className="flex min-w-0 flex-col gap-2">
                             <span className="text-sm font-semibold">
-                                Try it
+                                {t('Try it')}
                             </span>
                             <pre className="m-0 overflow-x-auto rounded-lg bg-slate-900 px-4 py-3 font-mono text-[13px] leading-relaxed text-slate-100">
                                 {`curl ${window.location.origin}/api/v1/user \\\n  -H "Authorization: Bearer ${created.plainText}"`}
                             </pre>
                             <p className="text-sm text-muted-foreground">
-                                Everything else is in the{' '}
-                                <a
-                                    href="/docs/api"
-                                    target="_blank"
-                                    rel="noopener"
-                                    className="font-semibold text-primary underline hover:text-primary/90"
-                                >
-                                    API reference
-                                </a>
-                                .
+                                {tx('Everything else is in the :link.', {
+                                    link: (
+                                        <a
+                                            href="/docs/api"
+                                            target="_blank"
+                                            rel="noopener"
+                                            className="font-semibold text-primary underline hover:text-primary/90"
+                                        >
+                                            {t('API reference')}
+                                        </a>
+                                    ),
+                                })}
                             </p>
                         </div>
                     )}
                     <DialogFooter>
-                        <Button onClick={() => setCreated(null)}>Done</Button>
+                        <Button onClick={() => setCreated(null)}>
+                            {t('Done')}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1481,11 +1680,15 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
             >
                 <DialogContent className="max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Revoke “{revoking?.name}”?</DialogTitle>
+                        <DialogTitle>
+                            {t('Revoke “:name”?', {
+                                name: revoking?.name ?? '',
+                            })}
+                        </DialogTitle>
                         <DialogDescription>
-                            Anything using it stops working right away: the
-                            command line, scripts, other tools. This can’t be
-                            undone.
+                            {t(
+                                'Anything using it stops working right away: the command line, scripts, other tools. This can’t be undone.',
+                            )}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -1493,7 +1696,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                             disabled={busy}
                             render={<Button variant="outline" />}
                         >
-                            Keep it
+                            {t('Keep it')}
                         </DialogClose>
                         <Button
                             variant="destructive"
@@ -1515,7 +1718,7 @@ function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
                                 size={16}
                                 aria-hidden="true"
                             />
-                            {busy ? 'Revoking…' : 'Revoke token'}
+                            {busy ? t('Revoking…') : t('Revoke token')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

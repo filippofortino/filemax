@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 function xsrfHeaders(url: string): Record<string, string> {
     if (new URL(url, window.location.href).origin !== window.location.origin)
         return {};
@@ -29,7 +30,7 @@ export async function request<T>(
         )
             throw cause;
         throw new Error(
-            'Connection lost. Check your connection and try again.',
+            t('Connection lost. Check your connection and try again.'),
         );
     });
     const body: unknown = await response.json().catch((cause: unknown) => {
@@ -44,14 +45,18 @@ export async function request<T>(
     if (response.status === 401 || response.status === 419) {
         throw Object.assign(
             new Error(
-                'Your session expired. Open Filemax in another tab, sign in if needed, then retry here. Keep this tab open.',
+                t(
+                    'Your session expired. Open Filemax in another tab, sign in if needed, then retry here. Keep this tab open.',
+                ),
             ),
             { status: response.status },
         );
     }
     if (response.status >= 500 && response.status < 600) {
         throw new Error(
-            'Filemax is temporarily unavailable. Please try again in a moment.',
+            t(
+                'Filemax is temporarily unavailable. Please try again in a moment.',
+            ),
         );
     }
     const error =
@@ -79,7 +84,7 @@ export async function request<T>(
         new Error(
             validation ||
                 message ||
-                'This request could not be completed. Please try again.',
+                t('This request could not be completed. Please try again.'),
         ),
         { status: response.status, body: error },
     );
@@ -103,8 +108,8 @@ export function uploadPart(
         xhr.onload = () =>
             xhr.status >= 200 && xhr.status < 300
                 ? resolve()
-                : reject(new Error('Upload interrupted.'));
-        xhr.onerror = () => reject(new Error('Connection lost.'));
+                : reject(new Error(t('Upload interrupted.')));
+        xhr.onerror = () => reject(new Error(t('Connection lost.')));
         xhr.onabort = () =>
             reject(new DOMException('Upload cancelled', 'AbortError'));
         xhr.onloadend = () => signal.removeEventListener('abort', abort);

@@ -14,12 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 final class OpenSecretController
 {
-    private const string TOO_MANY_TRIES = 'Too many tries. Wait a minute, then try again.';
-
     public function __invoke(OpenSecretRequest $request, Secret $secret): JsonResponse
     {
         $throttle = 'secret:'.$secret->id.'|'.$request->ip();
-        abort_if(RateLimiter::tooManyAttempts($throttle, 5), 429, self::TOO_MANY_TRIES);
+        abort_if(RateLimiter::tooManyAttempts($throttle, 5), 429, __('Too many tries. Wait a minute, then try again.'));
         abort_unless($secret->isAvailable(), 410);
 
         /** @var string $verifier */
@@ -29,9 +27,9 @@ final class OpenSecretController
             $secret->increment('wrong_key_count', 1, ['last_wrong_key_at' => now()]);
             $attempt = RateLimiter::hit($throttle, 60);
             Audit::event('secret.wrong_key')->on($secret)->via('secret')->details("Try {$attempt} of 5 this minute")->log();
-            abort_if(RateLimiter::tooManyAttempts($throttle, 5), 429, self::TOO_MANY_TRIES);
+            abort_if(RateLimiter::tooManyAttempts($throttle, 5), 429, __('Too many tries. Wait a minute, then try again.'));
 
-            throw ValidationException::withMessages(['key' => 'That key doesn’t open this secret. Check it and try again.']);
+            throw ValidationException::withMessages(['key' => __('That key doesn’t open this secret. Check it and try again.')]);
         }
 
         $payload = $secret->payload;

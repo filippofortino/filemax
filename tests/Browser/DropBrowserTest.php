@@ -100,7 +100,7 @@ it('fits the uploader on a phone', function (): void {
     $page->script(dropFilesOnPage());
     $page->script("() => window.dropFiles([['IMG_2041.HEIC', 3], ['IMG_2047.MOV', 5], ['Preventivo_definitivo_firmato.pdf', 4]])");
     $page->assertSee('Add more files')
-        ->assertSee('Not an image or video')
+        ->assertSee('Not an image or a video')
         ->assertScript('() => document.querySelector(\'li:has(button[aria-label="Remove Preventivo_definitivo_firmato.pdf"]) [title="Preventivo_definitivo_firmato.pdf"]\').getBoundingClientRect().width > 100')
         ->screenshot(filename: 'drop-upload-phone');
 

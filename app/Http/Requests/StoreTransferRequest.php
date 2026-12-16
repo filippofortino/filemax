@@ -40,7 +40,7 @@ final class StoreTransferRequest extends FormRequest
                 'min:8',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (is_string($value) && (mb_strlen($value, '8bit') > 72 || str_contains($value, "\0"))) {
-                        $fail('The password must not exceed 72 bytes or contain null characters.');
+                        $fail(__('The password must not exceed 72 bytes or contain null characters.'));
                     }
                 },
             ],

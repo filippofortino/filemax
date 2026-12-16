@@ -28,12 +28,12 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { exportMethod as exportActivity } from '@/routes/account/activity';
 import { activity as activitySettings } from '@/routes/account/settings';
 import { audit as organizationAudit } from '@/routes/organization';
 import { exportMethod as exportOrganizationAudit } from '@/routes/organization/audit';
-
 export type AuditFilters = {
     q: string;
     person: string;
@@ -52,6 +52,8 @@ export type AuditEvent = {
     category_label: string;
     at: string;
     before: string;
+    /** The sentence names its own subject ("The invite expired"), so no person goes before it. */
+    subject_first: boolean;
     item: string | null;
     after: string;
     flagged: boolean;
@@ -103,10 +105,11 @@ const defaults: AuditFilters = {
 const cardClass = 'flex flex-col gap-5 rounded-xl border bg-background p-6';
 const tableClass =
     'w-full min-w-135 border-separate border-spacing-0 text-sm [&_td]:border-b [&_td]:p-3 [&_td]:align-top [&_th]:border-b [&_th]:p-3 [&_th]:text-left [&_th]:font-normal [&_tbody_tr:last-child>*]:border-b-0 [&_thead_th]:pt-0 [&_thead_th]:text-[13px] [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap [&_thead_th]:text-muted-foreground [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0';
-const time = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-});
+const time = () =>
+    new Intl.DateTimeFormat(intlLocale(), {
+        hour: '2-digit',
+        minute: '2-digit',
+    });
 
 /** Only the filters that differ from their defaults go in the URL. */
 function query(filters: AuditFilters): Record<string, string> {
@@ -175,16 +178,17 @@ export function OrganizationAuditLog({
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
                     <h2 id="audit-title" className="text-xl">
-                        Audit log
+                        {t('Audit log')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        What happened in {name}, who did it and from where:
-                        members, guests who received or sent files, and Filemax
-                        on its own. Kept for one year.
+                        {t(
+                            'What happened in :name, who did it and from where: members, guests who received or sent files, and Filemax on its own. Kept for one year.',
+                            { name },
+                        )}
                     </p>
                 </div>
                 <ExportDialog
-                    title="Export the audit log"
+                    title={t('Export the audit log')}
                     url={(options) => exportOrganizationAudit.url(options)}
                     filters={filters}
                     total={audit.total}
@@ -195,28 +199,28 @@ export function OrganizationAuditLog({
             <div className="flex flex-wrap gap-3">
                 <SearchBox
                     id="audit-search"
-                    label="Search the audit log"
-                    placeholder="Search people, files, emails"
+                    label={t('Search the audit log')}
+                    placeholder={t('Search people, files, emails')}
                     value={search}
                     onChange={onSearch}
                 />
                 <Select
                     id="audit-person"
-                    label="Person"
+                    label={t('Person')}
                     value={filters.person}
                     onChange={(person) => visit({ person })}
                     className="md:w-46"
                 >
-                    <option value="all">Everyone</option>
+                    <option value="all">{t('Everyone')}</option>
                     {audit.people.map((person) => (
                         <option key={person.id} value={person.id}>
                             {person.name}
                         </option>
                     ))}
                     <option value="guests">
-                        Guests: recipients and senders
+                        {t('Guests: recipients and senders')}
                     </option>
-                    <option value="system">Filemax (automatic)</option>
+                    <option value="system">{t('Filemax (automatic)')}</option>
                 </Select>
                 <Period
                     id="audit-period"
@@ -227,10 +231,10 @@ export function OrganizationAuditLog({
             </div>
             <div
                 role="radiogroup"
-                aria-label="Category"
+                aria-label={t('Category')}
                 className="-mx-6 flex [scrollbar-width:none] gap-2 overflow-x-auto px-6 py-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
             >
-                {Object.entries({ all: 'All', ...audit.categories })
+                {Object.entries({ all: t('All'), ...audit.categories })
                     .filter(([id]) => id !== 'account')
                     .map(([id, label]) => (
                         <span key={id} className="shrink-0">
@@ -266,11 +270,15 @@ export function OrganizationAuditLog({
                 onClose={() => setOpen(null)}
                 pivots={(event) => [
                     event.actor.id && {
-                        label: `All of ${event.actor.name}’s activity`,
+                        label: t('All of :name’s activity', {
+                            name: event.actor.name ?? '',
+                        }),
                         filters: { person: event.actor.id },
                     },
                     event.subject_id && {
-                        label: `Everything on ${event.item ?? 'this item'}`,
+                        label: event.item
+                            ? t('Everything on :item', { item: event.item })
+                            : t('Everything on this item'),
                         filters: { subject: event.subject_id },
                     },
                 ]}
@@ -310,17 +318,16 @@ export function ActivityLog({
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
                     <h2 id="activity-title" className="text-xl">
-                        Your activity
+                        {t('Your activity')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        What you did in Filemax: in Personal, in each
-                        organization you’re in, and on your account. Only you
-                        see this page. Admins of an organization see what you do
-                        there in its audit log.
+                        {t(
+                            'What you did in Filemax: in Personal, in each organization you’re in, and on your account. Only you see this page. Admins of an organization see what you do there in its audit log.',
+                        )}
                     </p>
                 </div>
                 <ExportDialog
-                    title="Export your activity"
+                    title={t('Export your activity')}
                     url={(options) => exportActivity.url(options)}
                     filters={filters}
                     total={activity.total}
@@ -328,7 +335,7 @@ export function ActivityLog({
                 />
             </div>
             <ToggleGroup
-                aria-label="Show"
+                aria-label={t('Show')}
                 value={[filters.mode]}
                 variant="status"
                 size="lg"
@@ -340,34 +347,34 @@ export function ActivityLog({
                 }}
             >
                 <ToggleGroupItem value="mine" className="h-10 px-3 md:h-9">
-                    Done by you
+                    {t('Done by you')}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="things" className="h-10 px-3 md:h-9">
-                    On your things
+                    {t('On your things')}
                 </ToggleGroupItem>
             </ToggleGroup>
             <div className="flex flex-wrap gap-3">
                 <SearchBox
                     id="activity-search"
-                    label="Search your activity"
-                    placeholder="Search titles, people, emails"
+                    label={t('Search your activity')}
+                    placeholder={t('Search titles, people, emails')}
                     value={search}
                     onChange={onSearch}
                 />
                 <Select
                     id="activity-where"
-                    label="Where"
+                    label={t('Where')}
                     value={filters.where}
                     onChange={(where) => visit({ where })}
                     className="md:w-50"
                 >
-                    <option value="all">Everywhere</option>
+                    <option value="all">{t('Everywhere')}</option>
                     {activity.organizations.map((organization) => (
                         <option key={organization.id} value={organization.id}>
                             {organization.name}
                         </option>
                     ))}
-                    <option value="account">Your account</option>
+                    <option value="account">{t('Your account')}</option>
                 </Select>
                 <Period
                     id="activity-period"
@@ -381,7 +388,9 @@ export function ActivityLog({
                 visit={visit}
                 intro={
                     filters.mode === 'things'
-                        ? 'What other people, and Filemax on its own, did to your transfers, Drops, Drop link and Secrets.'
+                        ? t(
+                              'What other people, and Filemax on its own, did to your transfers, Drops, Drop link and Secrets.',
+                          )
                         : undefined
                 }
             />
@@ -406,7 +415,9 @@ export function ActivityLog({
                 onClose={() => setOpen(null)}
                 pivots={(event) => [
                     event.subject_id && {
-                        label: `Everything on ${event.item ?? 'this item'}`,
+                        label: event.item
+                            ? t('Everything on :item', { item: event.item })
+                            : t('Everything on this item'),
                         filters: { subject: event.subject_id },
                     },
                 ]}
@@ -544,7 +555,7 @@ function Period({
         <>
             <Select
                 id={id}
-                label="Period"
+                label={t('Period')}
                 value={choosing ? 'custom' : filters.period}
                 onChange={(period) => {
                     setChoosing(period === 'custom');
@@ -561,12 +572,12 @@ function Period({
                         {label}
                     </option>
                 ))}
-                <option value="custom">Choose dates…</option>
+                <option value="custom">{t('Choose dates…')}</option>
             </Select>
             {choosing && (
                 <div className="flex basis-full flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-sm">
-                        From
+                        {t('From')}
                         <input
                             type="date"
                             value={from}
@@ -575,7 +586,7 @@ function Period({
                         />
                     </label>
                     <label className="flex items-center gap-2 text-sm">
-                        to
+                        {t('to')}
                         <input
                             type="date"
                             value={to}
@@ -600,24 +611,30 @@ function Status({
     intro?: string;
 }) {
     const { filters, total } = meta;
-    const count = `${total.toLocaleString('en-GB')} ${total === 1 ? 'event' : 'events'}`;
+    const count = tChoice(':count event|:count events', total);
 
     return (
         <p role="status" className="m-0 text-sm text-muted-foreground">
             {intro ? `${intro} ` : ''}
             {filters.subject ? (
                 <>
-                    {count} on one item in {meta.period_label}.{' '}
+                    {t(':count on one item in :period.', {
+                        count,
+                        period: meta.period_label,
+                    })}{' '}
                     <button
                         type="button"
                         className="font-semibold text-primary underline-offset-4 hover:underline"
                         onClick={() => visit({ subject: null })}
                     >
-                        Show everything
+                        {t('Show everything')}
                     </button>
                 </>
             ) : (
-                `${count} in ${meta.period_label}, newest first.`
+                t(':count in :period, newest first.', {
+                    count,
+                    period: meta.period_label,
+                })
             )}
         </p>
     );
@@ -650,7 +667,7 @@ function groupByDay(events: AuditEvent[]) {
 }
 
 function dayLabel(at: Date): string {
-    const day = new Intl.DateTimeFormat('en-GB', {
+    const day = new Intl.DateTimeFormat(intlLocale(), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -664,9 +681,9 @@ function dayLabel(at: Date): string {
     );
 
     return days === 0
-        ? `Today, ${day}`
+        ? t('Today, :day', { day })
         : days === -1
-          ? `Yesterday, ${day}`
+          ? t('Yesterday, :day', { day })
           : day;
 }
 
@@ -690,18 +707,20 @@ function EventList({
     if (events.data.length === 0) {
         return isFiltered(meta.filters) ? (
             <Empty
-                title="No events match"
-                text="Try another person or category, or a longer period."
+                title={t('No events match')}
+                text={t('Try another person or category, or a longer period.')}
                 action={
                     <Button variant="outline" onClick={onClear}>
-                        Clear filters
+                        {t('Clear filters')}
                     </Button>
                 }
             />
         ) : (
             <Empty
-                title={`Nothing in ${meta.period_label}`}
-                text="Events show up here as people use Filemax. Try a longer period."
+                title={t('Nothing in :period', { period: meta.period_label })}
+                text={t(
+                    'Events show up here as people use Filemax. Try a longer period.',
+                )}
             />
         );
     }
@@ -717,7 +736,9 @@ function EventList({
             next={({ hasMore }) =>
                 hasMore ? null : (
                     <p className="m-0 text-center text-sm text-muted-foreground">
-                        That’s everything from {meta.period_label}.
+                        {t('That’s everything from :period.', {
+                            period: meta.period_label,
+                        })}
                     </p>
                 )
             }
@@ -734,7 +755,9 @@ function EventList({
                                 <button
                                     type="button"
                                     className="flex w-full items-start gap-3 py-3.5 text-left"
-                                    aria-label={`Details: ${sentence(event)}`}
+                                    aria-label={t('Details: :event', {
+                                        event: sentence(event),
+                                    })}
                                     onClick={() => onOpen(event)}
                                 >
                                     {withActor !== 'none' && (
@@ -747,10 +770,10 @@ function EventList({
                                                     ? event.actor.name
                                                     : (event.organization
                                                           ?.name ??
-                                                      'Your account')}
+                                                      t('Your account'))}
                                             </span>
                                             <span className="text-muted-foreground tabular-nums">
-                                                {time.format(
+                                                {time().format(
                                                     new Date(event.at),
                                                 )}
                                             </span>
@@ -772,21 +795,23 @@ function EventList({
                         <thead>
                             <tr>
                                 <th scope="col" className="w-[9%]">
-                                    Time
+                                    {t('Time')}
                                 </th>
                                 {withActor === 'column' && (
                                     <th scope="col" className="w-[29%]">
-                                        Who
+                                        {t('Who')}
                                     </th>
                                 )}
-                                <th scope="col">What happened</th>
+                                <th scope="col">{t('What happened')}</th>
                                 {withActor !== 'column' && (
                                     <th scope="col" className="w-[24%]">
-                                        Where
+                                        {t('Where')}
                                     </th>
                                 )}
                                 <th scope="col" className="w-12">
-                                    <span className="sr-only">Details</span>
+                                    <span className="sr-only">
+                                        {t('Details')}
+                                    </span>
                                 </th>
                             </tr>
                         </thead>
@@ -794,7 +819,7 @@ function EventList({
                             {group.events.map((event) => (
                                 <tr key={event.id}>
                                     <td className="pt-3.5! text-muted-foreground tabular-nums">
-                                        {time.format(new Date(event.at))}
+                                        {time().format(new Date(event.at))}
                                     </td>
                                     {withActor === 'column' && (
                                         <td>
@@ -828,7 +853,7 @@ function EventList({
                                     {withActor !== 'column' && (
                                         <td className="wrap-anywhere">
                                             {event.organization?.name ??
-                                                'Your account'}
+                                                t('Your account')}
                                         </td>
                                     )}
                                     <td className="pt-1.5!">
@@ -836,7 +861,9 @@ function EventList({
                                             variant="ghost"
                                             size="icon-sm"
                                             className="size-9 text-muted-foreground"
-                                            aria-label={`Details: ${sentence(event)}`}
+                                            aria-label={t('Details: :event', {
+                                                event: sentence(event),
+                                            })}
                                             onClick={() => onOpen(event)}
                                         >
                                             <HugeiconsIcon
@@ -883,7 +910,10 @@ function Empty({
 
 function LoadingRows() {
     return (
-        <div className="flex flex-col gap-1" aria-label="Loading older events">
+        <div
+            className="flex flex-col gap-1"
+            aria-label={t('Loading older events')}
+        >
             {[0, 1].map((row) => (
                 <div
                     key={row}
@@ -897,7 +927,7 @@ function LoadingRows() {
                 </div>
             ))}
             <p className="m-0 pt-2 text-center text-sm text-muted-foreground">
-                Loading older events as you scroll
+                {t('Loading older events as you scroll')}
             </p>
         </div>
     );
@@ -906,7 +936,7 @@ function LoadingRows() {
 /** On "On your things" the sentence says who: "anna@client.com downloaded …". Sentences about Filemax's own work don't. */
 function actorInSentence(event: AuditEvent): string | null {
     return event.actor.type === 'system' ||
-        /^(A|The) /.test(event.before) ||
+        event.subject_first ||
         event.before === ''
         ? null
         : event.actor.name;
@@ -928,7 +958,7 @@ function Line({ event, withActor }: { event: AuditEvent; withActor: boolean }) {
         <span className="block wrap-anywhere">
             {event.flagged && (
                 <span
-                    title="Worth a look"
+                    title={t('Worth a look')}
                     className="mr-1.5 inline-flex align-[-3px] text-amber-600"
                 >
                     <HugeiconsIcon
@@ -936,7 +966,7 @@ function Line({ event, withActor }: { event: AuditEvent; withActor: boolean }) {
                         size={16}
                         aria-hidden="true"
                     />
-                    <span className="sr-only">Worth a look: </span>
+                    <span className="sr-only">{t('Worth a look:')} </span>
                 </span>
             )}
             {actor
@@ -956,7 +986,7 @@ function Meta({ event, owner }: { event: AuditEvent; owner: boolean }) {
         ...event.changes.map(
             (change) => `${change.name} ${change.before} → ${change.after}`,
         ),
-        owner && event.owner ? `Owner ${event.owner}` : null,
+        owner && event.owner ? t('Owner :name', { name: event.owner }) : null,
     ].filter(Boolean);
 
     return (
@@ -977,16 +1007,18 @@ function actorNote(event: AuditEvent): string {
     switch (actor.type) {
         case 'user':
             return actor.former
-                ? 'Former member'
-                : [actor.role, actor.you && 'you'].filter(Boolean).join(' · ');
+                ? t('Former member')
+                : [actor.role, actor.you && t('you')]
+                      .filter(Boolean)
+                      .join(' · ');
         case 'guest':
             return actor.email && actor.email !== actor.name
-                ? `Guest · ${actor.email}`
-                : 'Guest';
+                ? `${t('Guest')} · ${actor.email}`
+                : t('Guest');
         case 'anonymous':
-            return event.ip_address ?? 'Guest';
+            return event.ip_address ?? t('Guest');
         default:
-            return 'Automatic';
+            return t('Automatic');
     }
 }
 
@@ -1065,14 +1097,14 @@ function EventDialog({
         ? (
               [
                   [
-                      'When',
-                      new Intl.DateTimeFormat('en-GB', {
+                      t('When'),
+                      new Intl.DateTimeFormat(intlLocale(), {
                           dateStyle: 'full',
                           timeStyle: 'medium',
                       }).format(new Date(shown.at)),
                   ],
                   [
-                      'Who',
+                      t('Who'),
                       [
                           shown.actor.name,
                           shown.actor.email !== shown.actor.name &&
@@ -1082,23 +1114,26 @@ function EventDialog({
                           .filter(Boolean)
                           .join(' · '),
                   ],
-                  ['Organization', shown.organization?.name ?? 'Your account'],
-                  shown.owner ? ['Owner', shown.owner] : null,
                   [
-                      'Via',
+                      t('Organization'),
+                      shown.organization?.name ?? t('Your account'),
+                  ],
+                  shown.owner ? [t('Owner'), shown.owner] : null,
+                  [
+                      t('Via'),
                       [shown.via, shown.token_name, shown.device]
                           .filter(Boolean)
                           .join(' · '),
                   ],
                   shown.ip_address
                       ? [
-                            'IP address',
+                            t('IP address'),
                             <span className="tabular-nums">
                                 {shown.ip_address}
                             </span>,
                         ]
                       : null,
-                  ['Event ID', <CopyId id={shown.id} />],
+                  [t('Event ID'), <CopyId id={shown.id} />],
               ] satisfies Fact[] as Fact[]
           ).filter((fact) => fact !== null)
         : [];
@@ -1133,19 +1168,19 @@ function EventDialog({
                                                     scope="col"
                                                     className="w-[52%]"
                                                 >
-                                                    Setting
+                                                    {t('Setting')}
                                                 </th>
                                                 <th
                                                     scope="col"
                                                     className="w-[24%]"
                                                 >
-                                                    Before
+                                                    {t('Before')}
                                                 </th>
                                                 <th
                                                     scope="col"
                                                     className="w-[24%]"
                                                 >
-                                                    After
+                                                    {t('After')}
                                                 </th>
                                             </tr>
                                         </thead>
@@ -1201,7 +1236,7 @@ function EventDialog({
                         </div>
                         <DialogFooter>
                             <DialogClose render={<Button variant="outline" />}>
-                                Close
+                                {t('Close')}
                             </DialogClose>
                         </DialogFooter>
                     </>
@@ -1218,15 +1253,15 @@ function CopyId({ id }: { id: string }) {
             <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Copy event ID"
+                aria-label={t('Copy event ID')}
                 onClick={async () => {
                     try {
                         await navigator.clipboard.writeText(id);
-                        toast.add({ title: 'Event ID copied' });
+                        toast.add({ title: t('Event ID copied') });
                     } catch {
                         toast.add({
-                            title: 'Couldn’t copy the event ID',
-                            description: 'Select it and copy it instead.',
+                            title: t('Couldn’t copy the event ID'),
+                            description: t('Select it and copy it instead.'),
                         });
                     }
                 }}
@@ -1290,34 +1325,38 @@ function ExportDialog({
                     size={16}
                     aria-hidden="true"
                 />
-                Export CSV
+                {t('Export CSV')}
             </DialogTrigger>
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>
-                        A CSV file that opens in Excel or Numbers, one row per
-                        event, times in Rome time.
+                        {t(
+                            'A CSV file that opens in Excel or Numbers, one row per event, times in Rome time.',
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col gap-5">
                     {filtered && (
                         <fieldset>
                             <legend className="mb-2.5 text-sm font-semibold">
-                                Events
+                                {t('Events')}
                             </legend>
                             <div className="flex flex-col gap-3">
                                 {(
                                     [
                                         [
                                             'filtered',
-                                            'The ones your filters show',
-                                            `${total.toLocaleString('en-GB')} ${total === 1 ? 'event' : 'events'} now`,
+                                            t('The ones your filters show'),
+                                            tChoice(
+                                                ':count event now|:count events now',
+                                                total,
+                                            ),
                                         ],
                                         [
                                             'all',
-                                            'Everything in the period',
-                                            'Every person and category',
+                                            t('Everything in the period'),
+                                            t('Every person and category'),
                                         ],
                                     ] as const
                                 ).map(([value, label, hint]) => (
@@ -1350,7 +1389,7 @@ function ExportDialog({
                             htmlFor="export-period"
                             className="text-sm font-semibold"
                         >
-                            Period
+                            {t('Period')}
                         </label>
                         <span className="relative inline-flex">
                             <select
@@ -1363,14 +1402,19 @@ function ExportDialog({
                             >
                                 {filters.period === 'custom' && (
                                     <option value="filters">
-                                        {filters.from} to {filters.to}
+                                        {t(':from to :to', {
+                                            from: filters.from ?? '',
+                                            to: filters.to ?? '',
+                                        })}
                                     </option>
                                 )}
                                 {Object.entries(periods).map(
                                     ([value, label]) => (
                                         <option key={value} value={value}>
                                             {value === '365'
-                                                ? 'Last year, all that’s kept'
+                                                ? t(
+                                                      'Last year, all that’s kept',
+                                                  )
                                                 : label}
                                         </option>
                                     ),
@@ -1385,9 +1429,12 @@ function ExportDialog({
                         </span>
                     </div>
                     <p className="m-0 text-sm text-slate-700">
-                        <strong className="text-foreground">Columns:</strong>{' '}
-                        time, person, email, role, event, item, details,
-                        organization, via, IP address, device, event ID.
+                        <strong className="text-foreground">
+                            {t('Columns:')}
+                        </strong>{' '}
+                        {t(
+                            'time, person, email, role, event, item, details, organization, via, IP address, device, event ID.',
+                        )}
                     </p>
                     {note && (
                         <p className="m-0 flex items-start gap-3 rounded-lg bg-muted px-4 py-3.5 text-sm text-slate-700">
@@ -1398,15 +1445,16 @@ function ExportDialog({
                                 aria-hidden="true"
                             />
                             <span>
-                                Exports are recorded in the audit log too, so
-                                the other admins can see who downloaded what.
+                                {t(
+                                    'Exports are recorded in the audit log too, so the other admins can see who downloaded what.',
+                                )}
                             </span>
                         </p>
                     )}
                 </div>
                 <DialogFooter>
                     <DialogClose render={<Button variant="outline" />}>
-                        Cancel
+                        {t('Cancel')}
                     </DialogClose>
                     <a
                         href={href}
@@ -1419,7 +1467,7 @@ function ExportDialog({
                             size={16}
                             aria-hidden="true"
                         />
-                        Download CSV
+                        {t('Download CSV')}
                     </a>
                 </DialogFooter>
             </DialogContent>

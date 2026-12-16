@@ -32,7 +32,14 @@ import {
 import { toast } from '@/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { rulesSummary, suggestedHandle } from '@/lib/drop';
-import { bytes, date, dateTime, relativeDay } from '@/lib/format';
+import {
+    bytes,
+    date,
+    dateTime,
+    daysFromToday,
+    relativeDay,
+} from '@/lib/format';
+import { intlLocale, t, tChoice, tx } from '@/lib/i18n';
 import type { Drop, DropLink, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { close, create, index } from '@/routes/drops';
@@ -41,12 +48,11 @@ import {
     edit as linkSettings,
 } from '@/routes/drops/link';
 import { index as received, show as receivedTransfer } from '@/routes/received';
-
 type Status = 'all' | 'open' | 'closed';
-const statuses: { value: Status; label: string; dot?: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'open', label: 'Open', dot: 'bg-emerald-600' },
-    { value: 'closed', label: 'Closed', dot: 'bg-slate-400' },
+const statuses = (): { value: Status; label: string; dot?: string }[] => [
+    { value: 'all', label: t('All') },
+    { value: 'open', label: t('Open'), dot: 'bg-emerald-600' },
+    { value: 'closed', label: t('Closed'), dot: 'bg-slate-400' },
 ];
 
 function deadline(drop: Drop): {
@@ -55,34 +61,38 @@ function deadline(drop: Drop): {
     soon: boolean;
 } {
     if (drop.open) {
-        const midnight = (value: string | number) =>
-            new Date(value).setHours(0, 0, 0, 0);
-        const daysLeft = Math.round(
-            (midnight(drop.closes_at) - midnight(Date.now())) / 86_400_000,
-        );
+        const daysLeft = daysFromToday(drop.closes_at);
         return daysLeft <= 3
             ? {
-                  label: `Closes ${relativeDay(drop.closes_at)}`,
-                  title: `Closes ${dateTime(drop.closes_at)}`,
+                  label: t('Closes :day', {
+                      day: relativeDay(drop.closes_at),
+                  }),
+                  title: t('Closes :date', {
+                      date: dateTime(drop.closes_at),
+                  }),
                   soon: true,
               }
-            : { label: `Open until ${dateTime(drop.closes_at)}`, soon: false };
+            : {
+                  label: t('Open until :date', {
+                      date: dateTime(drop.closes_at),
+                  }),
+                  soon: false,
+              };
     }
     if (!drop.closed_early) {
         return {
-            label: `Closed ${date(drop.closed_at)}`,
-            title: 'Reached its deadline',
+            label: t('Closed :date', { date: date(drop.closed_at) }),
+            title: t('Reached its deadline'),
             soon: false,
         };
     }
     return {
         label:
-            relativeDay(drop.closed_at) === 'today'
-                ? `Closed by you today, ${new Intl.DateTimeFormat('en-GB', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                  }).format(new Date(drop.closed_at))}`
-                : `Closed by you ${date(drop.closed_at)}`,
+            daysFromToday(drop.closed_at) === 0
+                ? t('Closed by you today, :time', {
+                      time: time(drop.closed_at),
+                  })
+                : t('Closed by you :date', { date: date(drop.closed_at) }),
         soon: false,
     };
 }
@@ -101,8 +111,11 @@ function DropRow({ drop }: { drop: Drop }) {
         } catch {
             toast.add({
                 type: 'error',
-                title: 'Link not copied',
-                description: `Copy is unavailable. Copy the link manually: ${drop.url}`,
+                title: t('Link not copied'),
+                description: t(
+                    'Copy is unavailable. Copy the link manually: :url',
+                    { url: drop.url },
+                ),
                 timeout: 0,
             });
             return;
@@ -152,12 +165,14 @@ function DropRow({ drop }: { drop: Drop }) {
                             href={received({ query: { search: drop.title } })}
                             className="font-semibold"
                         >
-                            {drop.uploads_count}{' '}
-                            {drop.uploads_count === 1 ? 'upload' : 'uploads'}
+                            {tChoice(
+                                ':count upload|:count uploads',
+                                drop.uploads_count,
+                            )}
                         </Link>
                     ) : (
                         <span className="text-muted-foreground">
-                            No uploads yet
+                            {t('No uploads yet')}
                         </span>
                     )}
                 </span>
@@ -187,7 +202,9 @@ function DropRow({ drop }: { drop: Drop }) {
                     <>
                         <Button
                             variant="outline"
-                            aria-label={`Copy link to ${drop.title}`}
+                            aria-label={t('Copy link to :title', {
+                                title: drop.title,
+                            })}
                             onClick={copy}
                         >
                             <HugeiconsIcon
@@ -201,30 +218,34 @@ function DropRow({ drop }: { drop: Drop }) {
                                         : undefined
                                 }
                             />
-                            {copied ? 'Copied' : 'Copy link'}
+                            {copied ? t('Copied') : t('Copy link')}
                         </Button>
                         <span role="status" className="sr-only">
-                            {copied ? 'Link copied to clipboard' : ''}
+                            {copied ? t('Link copied to clipboard') : ''}
                         </span>
                         <Dialog>
                             <DialogTrigger
                                 render={
                                     <Button
                                         variant="outline"
-                                        aria-label={`Close ${drop.title}`}
+                                        aria-label={t('Close :title', {
+                                            title: drop.title,
+                                        })}
                                     />
                                 }
                             >
-                                Close
+                                {t('Close')}
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Close this Drop?</DialogTitle>
+                                    <DialogTitle>
+                                        {t('Close this Drop?')}
+                                    </DialogTitle>
                                     <DialogDescription>
-                                        “{drop.title}” stops accepting files
-                                        now. Uploads already started may finish.
-                                        Everything you’ve received stays in
-                                        Received.
+                                        {t(
+                                            '“:title” stops accepting files now. Uploads already started may finish. Everything you’ve received stays in Received.',
+                                            { title: drop.title },
+                                        )}
                                     </DialogDescription>
                                 </DialogHeader>
                                 <Form
@@ -261,14 +282,14 @@ function DropRow({ drop }: { drop: Drop }) {
                                                         <Button variant="outline" />
                                                     }
                                                 >
-                                                    Keep open
+                                                    {t('Keep open')}
                                                 </DialogClose>
                                                 <Button
                                                     type="submit"
                                                     variant="destructive"
                                                     disabled={processing}
                                                 >
-                                                    Close Drop
+                                                    {t('Close Drop')}
                                                 </Button>
                                             </DialogFooter>
                                         </>
@@ -284,16 +305,18 @@ function DropRow({ drop }: { drop: Drop }) {
 }
 
 function time(value: string): string {
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(intlLocale(), {
         hour: '2-digit',
         minute: '2-digit',
     }).format(new Date(value));
 }
 
 /** "10:42" today, the full date and time before that. */
-function todayOrDateTime(value: string, prefix = ''): string {
-    return relativeDay(value) === 'today'
-        ? `${prefix}${time(value)}`
+function todayOrDateTime(value: string, withToday = false): string {
+    return daysFromToday(value) === 0
+        ? withToday
+            ? t('today, :time', { time: time(value) })
+            : time(value)
         : dateTime(value);
 }
 
@@ -316,19 +339,24 @@ function DropLinkOffCard({ dropDomain }: { dropDomain: string }) {
                     id="drop-link-title"
                     className="font-sans text-base font-semibold tracking-normal"
                 >
-                    Get a link that’s always open
+                    {t('Get a link that’s always open')}
                 </h2>
                 <p className="max-w-2xl text-sm text-muted-foreground">
-                    One address people can save, like{' '}
-                    <strong className="font-semibold text-foreground">
-                        {dropDomain}/{suggestedHandle(user?.name ?? '')}
-                    </strong>
-                    . They send you files whenever they need to, no account and
-                    no new Drop each time. Pause it whenever you like.
+                    {tx(
+                        'One address people can save, like :address. They send you files whenever they need to, no account and no new Drop each time. Pause it whenever you like.',
+                        {
+                            address: (
+                                <strong className="font-semibold text-foreground">
+                                    {dropDomain}/
+                                    {suggestedHandle(user?.name ?? '')}
+                                </strong>
+                            ),
+                        },
+                    )}
                 </p>
             </div>
             <Link href={turnOnLink()} className={cn(buttonVariants())}>
-                Turn on
+                {t('Turn on')}
             </Link>
         </section>
     );
@@ -364,7 +392,7 @@ function DropLinkCard({ link }: { link: DropLink }) {
                             id="drop-link-title"
                             className="font-sans text-base font-semibold tracking-normal"
                         >
-                            Your Drop link
+                            {t('Your Drop link')}
                         </h2>
                         <span
                             className={cn(
@@ -381,17 +409,25 @@ function DropLinkCard({ link }: { link: DropLink }) {
                                     paused ? 'bg-slate-400' : 'bg-emerald-600',
                                 )}
                             />
-                            {paused ? 'Paused' : 'Open'}
+                            {paused ? t('Paused') : t('Open')}
                         </span>
                     </div>
                     <p className="text-sm text-muted-foreground">
                         {link.paused_at
-                            ? `Paused since ${todayOrDateTime(link.paused_at, 'today, ')}. People who open it see that it isn’t accepting files. Your link and settings stay the same.`
+                            ? t(
+                                  'Paused since :when. People who open it see that it isn’t accepting files. Your link and settings stay the same.',
+                                  {
+                                      when: todayOrDateTime(
+                                          link.paused_at,
+                                          true,
+                                      ),
+                                  },
+                              )
                             : [
-                                  'Always open',
+                                  t('Always open'),
                                   rulesSummary(link),
                                   ...(link.require_email_code
-                                      ? ['senders confirm their email']
+                                      ? [t('senders confirm their email')]
                                       : []),
                               ].join(' · ')}
                     </p>
@@ -406,24 +442,31 @@ function DropLinkCard({ link }: { link: DropLink }) {
                             size={16}
                             aria-hidden="true"
                         />
-                        Settings
+                        {t('Settings')}
                     </Link>
                     {paused ? (
                         <ResumeLinkButton />
                     ) : (
                         <PauseLinkButton displayUrl={displayUrl}>
-                            Pause
+                            {t('Pause')}
                         </PauseLinkButton>
                     )}
                 </div>
             </div>
-            <CopyLink url={link.url} shareable hiddenLabel="Your Drop link" />
+            <CopyLink
+                url={link.url}
+                shareable
+                hiddenLabel={t('Your Drop link')}
+            />
             <dl className="grid grid-cols-1 gap-4 border-t pt-5 text-sm md:grid-cols-3">
                 <div className="flex flex-col gap-2">
-                    <dt className="text-muted-foreground">Today</dt>
+                    <dt className="text-muted-foreground">{t('Today')}</dt>
                     <dd className="flex flex-col gap-2">
                         <strong className="font-semibold tabular-nums">
-                            {link.today} of {link.daily_limit} submissions
+                            {t(':count of :limit submissions', {
+                                count: link.today,
+                                limit: link.daily_limit,
+                            })}
                         </strong>
                         <span
                             aria-hidden="true"
@@ -439,17 +482,19 @@ function DropLinkCard({ link }: { link: DropLink }) {
                     </dd>
                 </div>
                 <div className="flex flex-col gap-2">
-                    <dt className="text-muted-foreground">Last 7 days</dt>
+                    <dt className="text-muted-foreground">
+                        {t('Last 7 days')}
+                    </dt>
                     <dd className="font-semibold tabular-nums">
-                        {link.last_7_days.count}{' '}
-                        {link.last_7_days.count === 1
-                            ? 'submission'
-                            : 'submissions'}{' '}
+                        {tChoice(
+                            ':count submission|:count submissions',
+                            link.last_7_days.count,
+                        )}{' '}
                         · {bytes(link.last_7_days.size)}
                     </dd>
                 </div>
                 <div className="flex min-w-0 flex-col gap-2">
-                    <dt className="text-muted-foreground">Latest</dt>
+                    <dt className="text-muted-foreground">{t('Latest')}</dt>
                     <dd className="flex min-w-0 flex-wrap gap-x-1">
                         {latest ? (
                             <>
@@ -459,7 +504,7 @@ function DropLinkCard({ link }: { link: DropLink }) {
                                     className="min-w-0 truncate font-semibold"
                                 >
                                     {[
-                                        latest.sender_name ?? 'Someone',
+                                        latest.sender_name ?? t('Someone'),
                                         latest.sender_email,
                                     ]
                                         .filter(Boolean)
@@ -471,7 +516,7 @@ function DropLinkCard({ link }: { link: DropLink }) {
                             </>
                         ) : (
                             <span className="text-muted-foreground">
-                                No uploads yet
+                                {t('No uploads yet')}
                             </span>
                         )}
                     </dd>
@@ -526,28 +571,34 @@ export default function Index({
 
     return (
         <Shell active="drops">
-            <Head title="Drops" />
+            <Head title={t('Drops')} />
             <main className="mx-auto w-full max-w-6xl px-5 py-7 md:p-10">
                 <div className="mb-2 flex flex-col gap-1 md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-5">
                     <h1 id="drops-heading" tabIndex={-1}>
-                        Drops
+                        {t('Drops')}
                     </h1>
                     {statusCounts.all > 0 && (
                         <p className="text-muted-foreground">
-                            {statusCounts.all}{' '}
-                            {statusCounts.all === 1 ? 'Drop' : 'Drops'} ·{' '}
-                            {statusCounts.open} open
+                            {tChoice(
+                                ':count Drop|:count Drops',
+                                statusCounts.all,
+                            )}{' '}
+                            · {t(':count open', { count: statusCounts.open })}
                         </p>
                     )}
                 </div>
                 <p className="mb-6 max-w-2xl text-base text-muted-foreground">
-                    Links that let people send you files, no account needed.
+                    {t(
+                        'Links that let people send you files, no account needed.',
+                    )}
                     <br />
-                    What they send arrives in{' '}
-                    <Link href={received()} className="font-semibold">
-                        My transfers › Received
-                    </Link>
-                    .
+                    {tx('What they send arrives in :link.', {
+                        link: (
+                            <Link href={received()} className="font-semibold">
+                                {t('My transfers › Received')}
+                            </Link>
+                        ),
+                    })}
                 </p>
                 {dropLink ? (
                     <DropLinkCard link={dropLink} />
@@ -557,7 +608,7 @@ export default function Index({
                 {statusCounts.all > 0 && (
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <ToggleGroup
-                            aria-label="Filter by status"
+                            aria-label={t('Filter by status')}
                             value={[status]}
                             variant="status"
                             size="lg"
@@ -573,7 +624,7 @@ export default function Index({
                                 }
                             }}
                         >
-                            {statuses.map((option) => (
+                            {statuses().map((option) => (
                                 <ToggleGroupItem
                                     key={option.value}
                                     value={option.value}
@@ -601,8 +652,11 @@ export default function Index({
                 <div aria-busy={pending}>
                     <p role="status" className="sr-only">
                         {pending
-                            ? 'Updating Drops'
-                            : `${drops.meta.total} matching ${drops.meta.total === 1 ? 'Drop' : 'Drops'}`}
+                            ? t('Updating Drops')
+                            : tChoice(
+                                  ':count matching Drop|:count matching Drops',
+                                  drops.meta.total,
+                              )}
                     </p>
                     {!drops.data.length ? (
                         <div className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-input px-6 py-16 text-center">
@@ -613,10 +667,11 @@ export default function Index({
                                     aria-hidden="true"
                                 />
                             </span>
-                            <h2>No Drops here</h2>
+                            <h2>{t('No Drops here')}</h2>
                             <p className="max-w-sm text-base text-muted-foreground">
-                                Create a Drop whenever you need files from
-                                someone. They won’t need an account.
+                                {t(
+                                    'Create a Drop whenever you need files from someone. They won’t need an account.',
+                                )}
                             </p>
                             <Link
                                 href={create()}
@@ -627,7 +682,7 @@ export default function Index({
                                     size={16}
                                     aria-hidden="true"
                                 />
-                                New Drop
+                                {t('New Drop')}
                             </Link>
                         </div>
                     ) : (

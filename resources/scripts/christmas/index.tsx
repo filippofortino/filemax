@@ -13,9 +13,9 @@ import { PackageIcon, SnowflakeIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useSyncExternalStore, type CSSProperties } from 'react';
 import { Switch } from '@/components/ui/switch';
+import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import grinchPeeking from './grinch.webp';
-
 /** "stealing" and "returning" are the moments the hat leaves or comes back when Grinch Mode flips. */
 type Mode = 'off' | 'on' | 'stealing' | 'grinch' | 'returning';
 
@@ -187,9 +187,9 @@ export function BrandDecoration({ large = false }: { large?: boolean }) {
                         large ? 'left-11' : 'left-8 md:left-8.5',
                     )}
                 >
-                    <span>Ho</span>
-                    <span>ho</span>
-                    <span>ho!</span>
+                    <span>{t('Ho')}</span>
+                    <span>{t('ho')}</span>
+                    <span>{t('ho!')}</span>
                 </span>
             )}
         </>
@@ -432,25 +432,26 @@ export function ChristmasSettings() {
         >
             <div className="flex flex-col gap-1.5">
                 <h2 id="christmas-title" className="text-xl">
-                    Christmas
+                    {t('Christmas')}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    From 26 Nov to 6 Jan Filemax puts on a hat, some snow and a
-                    string of lights.
+                    {t(
+                        'From 26 Nov to 6 Jan Filemax puts on a hat, some snow and a string of lights.',
+                    )}
                 </p>
             </div>
             <div className="flex items-start justify-between gap-6">
                 <div className="flex flex-col gap-1">
                     <span id="grinch-label" className="font-semibold">
-                        Grinch Mode
+                        {t('Grinch Mode')}
                     </span>
                     <p
                         id="grinch-hint"
                         className="text-sm text-muted-foreground"
                     >
-                        Turn it on to take the decorations down: no hat, no
-                        snow, no lights. It only changes what you see in this
-                        browser. People opening your links keep theirs.
+                        {t(
+                            'Turn it on to take the decorations down: no hat, no snow, no lights. It only changes what you see in this browser. People opening your links keep theirs.',
+                        )}
                     </p>
                 </div>
                 <Switch
@@ -499,7 +500,7 @@ export function ChristmasSettings() {
                 </span>
                 <div className="flex flex-col gap-0.5" aria-live="polite">
                     <span className="text-xs text-muted-foreground">
-                        Right now
+                        {t('Right now')}
                     </span>
                     <span
                         className={cn(
@@ -508,8 +509,8 @@ export function ChristmasSettings() {
                         )}
                     >
                         {grinch
-                            ? 'Decorations packed away. Bah, humbug.'
-                            : 'Decorations are up'}
+                            ? t('Decorations packed away. Bah, humbug.')
+                            : t('Decorations are up')}
                     </span>
                 </div>
             </div>

@@ -21,17 +21,17 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { bytes, date, dateTime } from '@/lib/format';
+import { intlLocale, t, tChoice } from '@/lib/i18n';
 import type { SharedProps, Transfer } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { index, show } from '@/routes/transfers';
-
 type Status = 'all' | 'active' | 'soon' | 'expired';
-const statuses: { value: Status; label: string; dot?: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'active', label: 'Active', dot: 'bg-emerald-600' },
-    { value: 'soon', label: 'Expiring soon', dot: 'bg-amber-600' },
-    { value: 'expired', label: 'Expired', dot: 'bg-slate-400' },
+const statuses = (): { value: Status; label: string; dot?: string }[] => [
+    { value: 'all', label: t('All') },
+    { value: 'active', label: t('Active'), dot: 'bg-emerald-600' },
+    { value: 'soon', label: t('Expiring soon'), dot: 'bg-amber-600' },
+    { value: 'expired', label: t('Expired'), dot: 'bg-slate-400' },
 ];
 
 function TransferExpiry({
@@ -54,7 +54,9 @@ function TransferExpiry({
             title={
                 transfer.revoked_at
                     ? undefined
-                    : `Expires ${dateTime(transfer.expires_at)}`
+                    : t('Expires :date', {
+                          date: dateTime(transfer.expires_at),
+                      })
             }
         >
             {transfer.expiring_soon && (
@@ -66,20 +68,23 @@ function TransferExpiry({
                 />
             )}
             {transfer.revoked_at
-                ? 'Deleted'
+                ? t('Deleted')
                 : transfer.expiring_soon
-                  ? `Expires in ${transfer.expires_in}`
-                  : `${transfer.available ? 'Expires' : 'Expired'} ${
+                  ? t('Expires in :time', { time: transfer.expires_in ?? '' })
+                  : (transfer.available ? expiresOn : expiredOn)(
                         compact && transfer.expires_at
-                            ? new Intl.DateTimeFormat('en-GB', {
+                            ? new Intl.DateTimeFormat(intlLocale(), {
                                   day: 'numeric',
                                   month: 'short',
                               }).format(new Date(transfer.expires_at))
-                            : dateTime(transfer.expires_at)
-                    }`}
+                            : dateTime(transfer.expires_at),
+                    )}
         </span>
     );
 }
+
+const expiresOn = (date: string) => t('Expires :date', { date });
+const expiredOn = (date: string) => t('Expired :date', { date });
 
 type Props = {
     transfers: {
@@ -192,22 +197,24 @@ export default function Index({
     const audiences = personal
         ? []
         : [
-              { id: 'all', name: 'Everyone' },
-              { id: 'public', name: 'Public' },
-              { id: 'members', name: 'Members only' },
+              { id: 'all', name: t('Everyone') },
+              { id: 'public', name: t('Public') },
+              { id: 'members', name: t('Members only') },
           ];
 
     return (
         <Shell active="transfers">
-            <Head title="My transfers" />
+            <Head title={t('My transfers')} />
             <main className="mx-auto w-full max-w-6xl px-5 py-7 md:p-10">
                 <div className="mb-5 flex flex-col gap-1 md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-5">
-                    <h1>My transfers</h1>
+                    <h1>{t('My transfers')}</h1>
                     {totals.total > 0 && (
                         <p className="text-muted-foreground">
-                            {totals.total}{' '}
-                            {totals.total === 1 ? 'transfer' : 'transfers'} ·{' '}
-                            {totals.active} active
+                            {tChoice(
+                                ':count transfer|:count transfers',
+                                totals.total,
+                            )}{' '}
+                            · {t(':count active', { count: totals.active })}
                         </p>
                     )}
                 </div>
@@ -227,7 +234,7 @@ export default function Index({
                                     htmlFor="transfer-search"
                                     className="sr-only"
                                 >
-                                    Search transfers
+                                    {t('Search transfers')}
                                 </label>
                                 <HugeiconsIcon
                                     icon={Search01Icon}
@@ -238,7 +245,7 @@ export default function Index({
                                 <input
                                     id="transfer-search"
                                     type="search"
-                                    placeholder="Search transfers by title"
+                                    placeholder={t('Search transfers by title')}
                                     autoComplete="off"
                                     maxLength={255}
                                     className="pl-10"
@@ -261,7 +268,7 @@ export default function Index({
                                 />
                             </form>
                             <ToggleGroup
-                                aria-label="Filter by status"
+                                aria-label={t('Filter by status')}
                                 value={[status]}
                                 variant="status"
                                 size="lg"
@@ -276,7 +283,7 @@ export default function Index({
                                     }
                                 }}
                             >
-                                {statuses.map((option) => (
+                                {statuses().map((option) => (
                                     <ToggleGroupItem
                                         key={option.value}
                                         value={option.value}
@@ -295,7 +302,7 @@ export default function Index({
                                         {option.value === 'soon' ? (
                                             <>
                                                 <span className="md:hidden">
-                                                    Soon
+                                                    {t('Soon')}
                                                 </span>
                                                 <span className="hidden md:inline">
                                                     {option.label}
@@ -312,7 +319,7 @@ export default function Index({
                             </ToggleGroup>
                         </div>
                         <nav
-                            aria-label="Filter transfers"
+                            aria-label={t('Filter transfers')}
                             className="-mx-5 -mt-1 mb-4 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:mt-0 md:mb-5 md:flex-wrap md:overflow-visible md:px-0 md:py-0 [&::-webkit-scrollbar]:hidden"
                         >
                             {audiences.map((audience, position) => (
@@ -354,8 +361,11 @@ export default function Index({
                 <div aria-busy={pending}>
                     <p role="status" className="sr-only">
                         {pending
-                            ? 'Updating transfers'
-                            : `${transfers.meta.total} matching transfers`}
+                            ? t('Updating transfers')
+                            : tChoice(
+                                  ':count matching transfer|:count matching transfers',
+                                  transfers.meta.total,
+                              )}
                     </p>
                     {!transfers.data.length ? (
                         <div className="flex min-h-112 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-input px-6 py-16 text-center">
@@ -368,13 +378,17 @@ export default function Index({
                             </span>
                             <h2>
                                 {totals.total === 0
-                                    ? 'No transfers yet'
-                                    : 'No matching transfers'}
+                                    ? t('No transfers yet')
+                                    : t('No matching transfers')}
                             </h2>
                             <p className="max-w-sm text-base text-muted-foreground">
                                 {totals.total === 0
-                                    ? 'Drop some files on the New transfer page. Every link you create shows up here with its downloads and expiry.'
-                                    : 'Try a different search or filter, or create a transfer to share with this audience.'}
+                                    ? t(
+                                          'Drop some files on the New transfer page. Every link you create shows up here with its downloads and expiry.',
+                                      )
+                                    : t(
+                                          'Try a different search or filter, or create a transfer to share with this audience.',
+                                      )}
                             </p>
                             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
                                 {totals.total > 0 && (
@@ -385,12 +399,12 @@ export default function Index({
                                             visitFilters('', 'all', 'all');
                                         }}
                                     >
-                                        Clear filters
+                                        {t('Clear filters')}
                                     </Button>
                                 )}
                                 <Link
                                     href={home()}
-                                    aria-label="Create a transfer"
+                                    aria-label={t('Create a transfer')}
                                     className={cn(buttonVariants())}
                                 >
                                     <HugeiconsIcon
@@ -398,7 +412,7 @@ export default function Index({
                                         size={16}
                                         aria-hidden="true"
                                     />
-                                    New transfer
+                                    {t('New transfer')}
                                 </Link>
                             </div>
                         </div>
@@ -459,7 +473,7 @@ export default function Index({
                                                         size={13}
                                                         aria-hidden="true"
                                                     />
-                                                    Public
+                                                    {t('Public')}
                                                 </span>
                                             ) : (
                                                 <MembersBadge />
@@ -470,7 +484,7 @@ export default function Index({
                                         </span>
                                         <span
                                             className="flex items-center justify-end gap-1.5 text-sm md:justify-start"
-                                            title="Download-button clicks"
+                                            title={t('Download-button clicks')}
                                         >
                                             {transfer.first_opened_at ||
                                             transfer.download_count ? (
@@ -484,7 +498,7 @@ export default function Index({
                                                 </>
                                             ) : (
                                                 <span className="text-muted-foreground">
-                                                    Not opened
+                                                    {t('Not opened')}
                                                 </span>
                                             )}
                                         </span>

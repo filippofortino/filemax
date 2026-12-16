@@ -24,7 +24,7 @@ final class UpdateOrganizationBrandingRequest extends FormRequest
                 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1 && Organization::contrastWithWhite($value) < 4.5) {
-                        $fail('This color is too light to read on white. Pick a darker shade.');
+                        $fail(__('This color is too light to read on white. Pick a darker shade.'));
                     }
                 },
             ],
@@ -43,10 +43,10 @@ final class UpdateOrganizationBrandingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'brand_color.regex' => 'Enter six hex digits after the #, like #2140E0.',
-            'footer_url.url' => 'Use a full address that starts with https://.',
-            'wordmark.mimes' => 'The full logo must be a JPG or PNG.',
-            'wordmark.dimensions' => 'The full logo must be at least 600 px wide.',
+            'brand_color.regex' => __('Enter six hex digits after the #, like #2140E0.'),
+            'footer_url.url' => __('Use a full address that starts with https://.'),
+            'wordmark.mimes' => __('The full logo must be a JPG or PNG.'),
+            'wordmark.dimensions' => __('The full logo must be at least 600 px wide.'),
         ];
     }
 }

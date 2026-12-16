@@ -4,12 +4,12 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import switchAccount from '@/actions/App/Http/Controllers/SwitchAccountController';
 import { Shell } from '@/components/filemax';
 import { buttonVariants } from '@/components/ui/button';
+import { t, tx } from '@/lib/i18n';
 import type { Branding, SharedProps } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { show } from '@/routes/shared';
 import { notice } from '@/routes/verification';
-
 type DeniedProps = {
     sender: { name: string; email: string } | null;
     token: string;
@@ -30,13 +30,22 @@ export default function AccessDenied({
     const { auth } = usePage<SharedProps>().props;
     const returnTo = show.url(token);
     const firstName = sender?.name.split(' ')[0];
-    const subject = encodeURIComponent('Access to your Filemax transfer');
+    const subject = encodeURIComponent(t('Access to your Filemax transfer'));
     const body = encodeURIComponent(
-        `Hi ${firstName},\n\nCould you help me access the files in your Filemax transfer?\n${url}\n\nThanks!`,
+        t(
+            'Hi :name,\n\nCould you help me access the files in your Filemax transfer?\n:url\n\nThanks!',
+            { name: firstName ?? '', url },
+        ),
     );
+    const organizationName = (
+        <strong className="font-semibold text-foreground">
+            {organization}
+        </strong>
+    );
+    const email = <span className="break-all">{auth.user?.email}</span>;
     return (
         <Shell recipient recipientAccount branding={branding}>
-            <Head title="Access required">
+            <Head title={t('Access required')}>
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
             <main className="flex flex-1 items-center justify-center px-5 py-6 md:px-10 md:pb-2">
@@ -49,19 +58,29 @@ export default function AccessDenied({
                             aria-hidden="true"
                         />
                     </span>
-                    <h1>You don&apos;t have access to these files</h1>
+                    <h1>{t("You don't have access to these files")}</h1>
                     <p className="max-w-md text-base text-muted-foreground">
                         {sender
-                            ? `${sender.name} shared this transfer with members of `
-                            : 'This transfer is shared with members of '}
-                        <strong className="font-semibold text-foreground">
-                            {organization}
-                        </strong>{' '}
-                        only. You&apos;re signed in as{' '}
-                        <span className="break-all">{auth.user?.email}</span>,{' '}
+                            ? tx(
+                                  ':name shared this transfer with members of :organization only.',
+                                  {
+                                      name: sender.name,
+                                      organization: organizationName,
+                                  },
+                              )
+                            : tx(
+                                  'This transfer is shared with members of :organization only.',
+                                  { organization: organizationName },
+                              )}{' '}
                         {requires_verification
-                            ? 'which needs to be verified before opening members-only transfers.'
-                            : 'which isn’t a member.'}
+                            ? tx(
+                                  'You’re signed in as :email, which needs to be verified before opening members-only transfers.',
+                                  { email },
+                              )
+                            : tx(
+                                  'You’re signed in as :email, which isn’t a member.',
+                                  { email },
+                              )}
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                         {requires_verification ? (
@@ -69,7 +88,7 @@ export default function AccessDenied({
                                 href={notice()}
                                 className={cn(buttonVariants())}
                             >
-                                Verify your email
+                                {t('Verify your email')}
                             </Link>
                         ) : (
                             sender && (
@@ -77,7 +96,9 @@ export default function AccessDenied({
                                     className={cn(buttonVariants())}
                                     href={`mailto:${sender.email}?subject=${subject}&body=${body}`}
                                 >
-                                    Ask {firstName} for access
+                                    {t('Ask :name for access', {
+                                        name: firstName ?? '',
+                                    })}
                                 </a>
                             )
                         )}
@@ -87,11 +108,11 @@ export default function AccessDenied({
                                 buttonVariants({ variant: 'outline' }),
                             )}
                         >
-                            Go to Filemax
+                            {t('Go to Filemax')}
                         </Link>
                     </div>
                     <p className="pt-1 text-sm text-muted-foreground">
-                        Signed in as the wrong account?{' '}
+                        {t('Signed in as the wrong account?')}{' '}
                         <Link
                             href={switchAccount()}
                             method="post"
@@ -99,7 +120,7 @@ export default function AccessDenied({
                             as="button"
                             className="font-semibold"
                         >
-                            Switch account
+                            {t('Switch account')}
                         </Link>
                     </p>
                 </section>

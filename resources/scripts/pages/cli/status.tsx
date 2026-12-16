@@ -7,55 +7,48 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Head, Link } from '@inertiajs/react';
 import { Brand } from '@/components/filemax';
 import { buttonVariants } from '@/components/ui/button';
+import { t, tx } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
-
 const login = (
     <code className="rounded-md bg-muted px-1 font-mono text-sm whitespace-nowrap text-foreground">
         filemax login
     </code>
 );
 
-const screens = {
+const screens = () => ({
     'signed-in': {
         icon: Tick02Icon,
-        title: 'You’re signed in',
-        body: (
-            <>
-                The Filemax CLI can now act as you. Go back to your terminal;
-                you can close this tab.
-            </>
+        title: t('You’re signed in'),
+        body: t(
+            'The Filemax CLI can now act as you. Go back to your terminal; you can close this tab.',
         ),
     },
     cancelled: {
         icon: Cancel01Icon,
-        title: 'Sign-in cancelled',
-        body: (
-            <>
-                The CLI didn’t get access. You can close this tab, or run{' '}
-                {login} to try again.
-            </>
+        title: t('Sign-in cancelled'),
+        body: tx(
+            'The CLI didn’t get access. You can close this tab, or run :command to try again.',
+            { command: login },
         ),
     },
     broken: {
         icon: Unlink01Icon,
-        title: 'This sign-in link doesn’t work',
-        body: (
-            <>
-                It’s incomplete or was changed. Run {login} again and use the
-                page it opens.
-            </>
+        title: t('This sign-in link doesn’t work'),
+        body: tx(
+            'It’s incomplete or was changed. Run :command again and use the page it opens.',
+            { command: login },
         ),
     },
-} as const;
+});
 
 /** Where the browser ends up after "filemax login": the CLI's answer, or a link it can't use. */
 export default function CliStatus({
     reason,
 }: {
-    reason: keyof typeof screens;
+    reason: keyof ReturnType<typeof screens>;
 }) {
-    const screen = screens[reason];
+    const screen = screens()[reason];
     return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-8 bg-muted px-5 py-8 md:p-10">
             <Head title={screen.title}>
@@ -90,7 +83,7 @@ export default function CliStatus({
                             'mt-2',
                         )}
                     >
-                        Back to Filemax
+                        {t('Back to Filemax')}
                     </Link>
                 )}
             </section>
